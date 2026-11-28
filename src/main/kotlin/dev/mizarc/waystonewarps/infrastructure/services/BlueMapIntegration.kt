@@ -1,6 +1,7 @@
 package dev.mizarc.waystonewarps.infrastructure.services
 
 import de.bluecolored.bluemap.api.BlueMapAPI
+import de.bluecolored.bluemap.api.BlueMapWorld
 import de.bluecolored.bluemap.api.markers.MarkerSet
 import de.bluecolored.bluemap.api.markers.POIMarker
 import dev.mizarc.waystonewarps.WaystoneWarps
@@ -11,6 +12,7 @@ import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import org.bukkit.Bukkit
+import org.bukkit.World
 import org.bukkit.event.EventHandler
 import org.bukkit.event.HandlerList
 import org.bukkit.event.Listener
@@ -48,6 +50,9 @@ class BlueMapIntegration(
     private val visibleAccessLevels: Set<WarpAccess> = plugin.config.getStringList("bluemap.show_access_levels")
         .mapNotNull { name -> WarpAccess.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) } }
         .toSet()
+
+    // Worlds we already warned about, so the console isn't spammed. Only touched on the server thread.
+    private val warnedWorlds = mutableSetOf<UUID>()
 
     // The live BlueMap API, or null while BlueMap is not loaded.
     @Volatile
@@ -99,15 +104,23 @@ class BlueMapIntegration(
 
     private fun addAllMarkers() {
         val currentApi = api ?: return
-        try {
-            var count = 0
-            for (warp in warpRepository.getAll()) {
-                if (addMarker(currentApi, warp)) count++
+        warnedWorlds.clear()
+
+        plugin.logger.info("BlueMap: API ready. Maps: ${currentApi.maps.map { it.id }}, " +
+            "worlds: ${currentApi.worlds.map { it.id }}")
+
+        val warps = warpRepository.getAll()
+        val hiddenByAccess = warps.count { it.accessLevel !in visibleAccessLevels }
+        var added = 0
+        for (warp in warps) {
+            try {
+                if (addMarker(currentApi, warp)) added++
+            } catch (e: Exception) {
+                plugin.logger.warning("BlueMap: failed to add marker for waystone '${warp.name}': $e")
             }
-            plugin.logger.info("BlueMap: added $count waystone marker(s).")
-        } catch (e: Exception) {
-            plugin.logger.warning("BlueMap: failed to add waystone markers: ${e.message}")
         }
+        plugin.logger.info("BlueMap: added markers for $added of ${warps.size} waystone(s) " +
+            "($hiddenByAccess hidden by bluemap.show_access_levels).")
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -142,7 +155,14 @@ class BlueMapIntegration(
     private fun addMarker(currentApi: BlueMapAPI, warp: Warp): Boolean {
         if (warp.accessLevel !in visibleAccessLevels) return false
         val world = Bukkit.getWorld(warp.worldId) ?: return false
-        val blueMapWorld = currentApi.getWorld(world).orElse(null) ?: return false
+        val blueMapWorld = findBlueMapWorld(currentApi, world)
+        if (blueMapWorld == null) {
+            if (warnedWorlds.add(world.uid)) {
+                plugin.logger.warning("BlueMap: no BlueMap world matches server world '${world.name}', so its " +
+                    "waystones will not be shown. BlueMap's worlds: ${currentApi.worlds.map { it.id }}")
+            }
+            return false
+        }
 
         val detail = buildDetail(warp)
         var added = false
@@ -152,6 +172,27 @@ class BlueMapIntegration(
             added = true
         }
         return added
+    }
+
+    /**
+     * Finds the BlueMap world for a server world. BlueMap's own matching (by world folder + dimension)
+     * is tried first. If it fails, fall back to matching by dimension and world name, e.g. the server
+     * world "world_nether" and the BlueMap world "world_nether#minecraft:the_nether".
+     */
+    private fun findBlueMapWorld(currentApi: BlueMapAPI, world: World): BlueMapWorld? {
+        currentApi.getWorld(world).orElse(null)?.let { return it }
+
+        val dimension = when (world.environment) {
+            World.Environment.NORMAL -> "minecraft:overworld"
+            World.Environment.NETHER -> "minecraft:the_nether"
+            World.Environment.THE_END -> "minecraft:the_end"
+            else -> return null
+        }
+        val matches = currentApi.worlds.filter { candidate ->
+            candidate.id.endsWith("#$dimension") &&
+                candidate.id.substringBefore('#').split('/', '\\').contains(world.name)
+        }
+        return matches.singleOrNull()
     }
 
     private fun removeMarker(currentApi: BlueMapAPI, warpId: UUID) {
