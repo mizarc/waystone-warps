@@ -353,4 +353,4 @@ bluemap:
   # Markers fade out as you zoom out, and are fully hidden once about this many
   # blocks of map height are visible on screen (they start fading at half of this).
   # Set to 0 to never hide them.
-  hide_when_zoomed_out_blocks: 10000
+  hide_when_zoomed_out_blocks: 16000
