@@ -339,9 +339,18 @@ bluemap:
   # Show the owner's name in the marker popup.
   show_owner: true
 
-  # Marker icon. Leave empty ("") for BlueMap's default pin, or give a URL or a path
-  # relative to the BlueMap web root, e.g. "assets/waystone.png".
+  # Marker icon.
+  #   ""        - small built-in icon (see icon_size)
+  #   "default" - BlueMap's own large pin
+  #   anything else - a URL or path relative to the BlueMap web root, e.g. "assets/waystone.png"
   icon: ""
-  # Pixel inside the icon image that sits on the waystone (custom icons only).
+  # Size in pixels of the built-in icon.
+  icon_size: 20
+  # Pixel inside a custom icon image that sits on the waystone (custom icons only).
   icon_anchor_x: 16
   icon_anchor_y: 16
+
+  # Markers fade out as you zoom out, and are fully hidden once about this many
+  # blocks of map height are visible on screen (they start fading at half of this).
+  # Set to 0 to never hide them.
+  hide_when_zoomed_out_blocks: 2000
