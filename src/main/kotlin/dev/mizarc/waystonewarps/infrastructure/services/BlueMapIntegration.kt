@@ -170,9 +170,15 @@ class BlueMapIntegration(
 
     private fun buildMarker(warp: Warp, detail: String): POIMarker {
         // Same height as the hologram, centred on the block. BlueMap escapes the label itself.
+        //
+        // maxDistance = Double.MAX_VALUE turns off BlueMap's distance-based fading entirely. With the
+        // default (10,000,000) the web app fades markers by their distance to the camera plane, and in
+        // flat/2D views that distance can come out negative (the camera sits "below" the marker's
+        // height), which hides the marker. MAX_VALUE makes the web app skip that calculation.
         val builder = POIMarker.builder()
             .label(warp.name)
             .position(warp.position.x + 0.5, warp.position.y + 1.5, warp.position.z + 0.5)
+            .maxDistance(Double.MAX_VALUE)
             .detail(detail)
 
         if (iconAddress.isNotBlank()) {
