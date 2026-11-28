@@ -99,6 +99,7 @@ class WaystoneWarps: JavaPlugin() {
     private var economy: Economy? = null
     private var townyService: TownyService? = null
     private var worldGroupService: WorldGroupService? = null
+    private var blueMapIntegration: BlueMapIntegration? = null
 
     // Storage
     private lateinit var storage: Storage<Database>
@@ -170,6 +171,10 @@ class WaystoneWarps: JavaPlugin() {
         registerDependencies()
         registerCommands()
         registerEvents()
+        if (config.getBoolean("bluemap.enabled", true) && Bukkit.getPluginManager().getPlugin("BlueMap") != null) {
+            blueMapIntegration = BlueMapIntegration(this, warpRepository).also { it.enable() }
+            logger.info("BlueMap detected; waystone markers enabled.")
+        }
         AddAllDisplays(warpRepository, structureBuilderService, hologramService).execute()
 
         // Initialise API
@@ -184,6 +189,7 @@ class WaystoneWarps: JavaPlugin() {
     }
 
     override fun onDisable() {
+        blueMapIntegration?.disable()
         RemoveAllDisplays(warpRepository, structureBuilderService, hologramService).execute()
         logger.info("WaystoneWarps has been Disabled")
     }
