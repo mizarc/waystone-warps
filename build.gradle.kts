@@ -45,6 +45,10 @@ repositories {
     maven {
         url = uri("https://jitpack.io")
     }
+    maven {
+        name = "bluecolored"
+        url = uri("https://repo.bluecolored.de/releases")
+    }
 }
 
 dependencies {
@@ -61,6 +65,7 @@ dependencies {
     compileOnly("me.xdrop:fuzzywuzzy:1.4.0")
     compileOnly("org.mvplugins.multiverse.inventories:multiverse-inventories:5.3.5")
     compileOnly("com.github.TownyAdvanced:Towny:0.102.0.13")
+    compileOnly("de.bluecolored:bluemap-api:2.7.6")
 }
 
 java {
