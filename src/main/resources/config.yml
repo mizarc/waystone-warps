@@ -321,3 +321,27 @@ platform_replace_blocks:
   - BAMBOO_BUTTON
   - CRIMSON_BUTTON
   - WARPED_BUTTON
+
+# BlueMap integration. Requires the BlueMap plugin to be installed.
+# Adds a marker for each waystone to every BlueMap map of the waystone's world.
+bluemap:
+  # Set to false to disable the integration entirely.
+  enabled: true
+
+  # Name of the toggleable marker layer shown in BlueMap's menu.
+  marker_set_label: "Waystones"
+
+  # Which access levels appear on the map: PUBLIC, PRIVATE, GLOBAL.
+  show_access_levels:
+    - PUBLIC
+    - GLOBAL
+
+  # Show the owner's name in the marker popup.
+  show_owner: true
+
+  # Marker icon. Leave empty ("") for BlueMap's default pin, or give a URL or a path
+  # relative to the BlueMap web root, e.g. "assets/waystone.png".
+  icon: ""
+  # Pixel inside the icon image that sits on the waystone (custom icons only).
+  icon_anchor_x: 16
+  icon_anchor_y: 16
