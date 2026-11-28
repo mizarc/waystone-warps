@@ -1,6 +1,7 @@
 package dev.mizarc.waystonewarps.infrastructure.services
 
 import de.bluecolored.bluemap.api.BlueMapAPI
+import de.bluecolored.bluemap.api.BlueMapMap
 import de.bluecolored.bluemap.api.BlueMapWorld
 import de.bluecolored.bluemap.api.markers.MarkerSet
 import de.bluecolored.bluemap.api.markers.POIMarker
@@ -39,17 +40,33 @@ class BlueMapIntegration(
 
     private companion object {
         const val MARKER_SET_ID = "waystonewarps"
+
+        // BlueMap's web app uses a 75 degree field of view, so in the flat view the visible map height is
+        // 2 * tan(37.5 deg) = ~1.5346 times the camera distance. Used to turn "blocks on screen" into a distance.
+        const val VIEW_HEIGHT_PER_DISTANCE = 1.5346
     }
+
+    /** An icon image plus the pixel inside it that sits on the waystone. */
+    private class IconSpec(val address: String, val anchorX: Int, val anchorY: Int)
 
     // Settings, read once when the integration is created.
     private val markerSetLabel = plugin.config.getString("bluemap.marker_set_label") ?: "Waystones"
     private val showOwner = plugin.config.getBoolean("bluemap.show_owner", true)
-    private val iconAddress = plugin.config.getString("bluemap.icon") ?: ""
+    private val iconSetting = plugin.config.getString("bluemap.icon") ?: ""
+    private val iconSize = plugin.config.getInt("bluemap.icon_size", 20).coerceIn(8, 64)
     private val iconAnchorX = plugin.config.getInt("bluemap.icon_anchor_x", 16)
     private val iconAnchorY = plugin.config.getInt("bluemap.icon_anchor_y", 16)
     private val visibleAccessLevels: Set<WarpAccess> = plugin.config.getStringList("bluemap.show_access_levels")
         .mapNotNull { name -> WarpAccess.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) } }
         .toSet()
+
+    // Markers are fully hidden once roughly this many blocks of map height are visible, and start fading
+    // out at half of that. 0 (or less) disables hiding entirely.
+    private val maxMarkerDistance: Double = plugin.config.getInt("bluemap.hide_when_zoomed_out_blocks", 5000)
+        .let { blocks -> if (blocks > 0) blocks / VIEW_HEIGHT_PER_DISTANCE else Double.MAX_VALUE }
+
+    // Icon per BlueMap map id (null = use BlueMap's default pin). Only touched on the server thread.
+    private val iconSpecs = mutableMapOf<String, IconSpec?>()
 
     // Worlds we already warned about, so the console isn't spammed. Only touched on the server thread.
     private val warnedWorlds = mutableSetOf<UUID>()
@@ -105,6 +122,7 @@ class BlueMapIntegration(
     private fun addAllMarkers() {
         val currentApi = api ?: return
         warnedWorlds.clear()
+        iconSpecs.clear()
 
         plugin.logger.info("BlueMap: API ready. Maps: ${currentApi.maps.map { it.id }}, " +
             "worlds: ${currentApi.worlds.map { it.id }}")
@@ -168,7 +186,7 @@ class BlueMapIntegration(
         var added = false
         for (blueMap in blueMapWorld.maps) {
             val markerSet = blueMap.markerSets.getOrPut(MARKER_SET_ID) { createMarkerSet() }
-            markerSet.put(warp.id.toString(), buildMarker(warp, detail))
+            markerSet.put(warp.id.toString(), buildMarker(warp, detail, getIcon(blueMap)))
             added = true
         }
         return added
@@ -209,24 +227,66 @@ class BlueMapIntegration(
             .build()
     }
 
-    private fun buildMarker(warp: Warp, detail: String): POIMarker {
+    private fun buildMarker(warp: Warp, detail: String, icon: IconSpec?): POIMarker {
         // Same height as the hologram, centred on the block. BlueMap escapes the label itself.
-        //
-        // maxDistance = Double.MAX_VALUE turns off BlueMap's distance-based fading entirely. With the
-        // default (10,000,000) the web app fades markers by their distance to the camera plane, and in
-        // flat/2D views that distance can come out negative (the camera sits "below" the marker's
-        // height), which hides the marker. MAX_VALUE makes the web app skip that calculation.
+        // maxDistance makes the web app fade the marker out as the camera moves away (zooming out).
         val builder = POIMarker.builder()
             .label(warp.name)
             .position(warp.position.x + 0.5, warp.position.y + 1.5, warp.position.z + 0.5)
-            .maxDistance(Double.MAX_VALUE)
+            .maxDistance(maxMarkerDistance)
             .detail(detail)
 
-        if (iconAddress.isNotBlank()) {
-            builder.icon(iconAddress, iconAnchorX, iconAnchorY)
+        if (icon != null) {
+            builder.icon(icon.address, icon.anchorX, icon.anchorY)
         }
         return builder.build()
     }
+
+    // ---------------------------------------------------------------------------------------------
+    // Icon
+    // ---------------------------------------------------------------------------------------------
+
+    private fun getIcon(blueMap: BlueMapMap): IconSpec? {
+        if (iconSpecs.containsKey(blueMap.id)) return iconSpecs[blueMap.id]
+        val icon = createIcon(blueMap)
+        iconSpecs[blueMap.id] = icon
+        return icon
+    }
+
+    /**
+     * bluemap.icon = ""        -> small built-in icon, written into the map's asset storage
+     * bluemap.icon = "default" -> BlueMap's own (large) pin
+     * anything else            -> used as the image address
+     */
+    private fun createIcon(blueMap: BlueMapMap): IconSpec? {
+        if (iconSetting.equals("default", ignoreCase = true)) return null
+        if (iconSetting.isNotBlank()) return IconSpec(iconSetting, iconAnchorX, iconAnchorY)
+
+        return try {
+            // The size is part of the file name so changing icon_size is not hidden by browser caching.
+            val fileName = "waystonewarps-icon-$iconSize.svg"
+            blueMap.assetStorage.writeAsset(fileName).use { out ->
+                out.write(buildIconSvg().toByteArray(Charsets.UTF_8))
+            }
+            IconSpec(blueMap.assetStorage.getAssetUrl(fileName), iconSize / 2, iconSize / 2)
+        } catch (e: Exception) {
+            plugin.logger.warning("BlueMap: could not write the waystone icon for map '${blueMap.id}', " +
+                "using BlueMap's default pin instead: $e")
+            null
+        }
+    }
+
+    /** A small diamond with a dot in the middle, anchored at its centre. */
+    private fun buildIconSvg(): String {
+        return """<svg xmlns="http://www.w3.org/2000/svg" width="$iconSize" height="$iconSize" viewBox="0 0 24 24">""" +
+            """<path d="M12 1.5 L22.5 12 L12 22.5 L1.5 12 Z" fill="#8fd3ff" stroke="#10243a" stroke-width="2" stroke-linejoin="round"/>""" +
+            """<circle cx="12" cy="12" r="3" fill="#10243a"/>""" +
+            """</svg>"""
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Popup + threading
+    // ---------------------------------------------------------------------------------------------
 
     /** The popup shown when clicking a marker. This is HTML, so user-controlled text must be escaped. */
     private fun buildDetail(warp: Warp): String {
