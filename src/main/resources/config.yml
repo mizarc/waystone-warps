@@ -354,3 +354,7 @@ bluemap:
   # blocks of map height are visible on screen (they start fading at half of this).
   # Set to 0 to never hide them.
   hide_when_zoomed_out_blocks: 16000
+
+# Bedrock (GeyserMC) support. Requires Floodgate to be installed alongside Geyser.
+bedrock:
+  forms_enabled: true
