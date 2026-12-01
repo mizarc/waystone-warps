@@ -71,7 +71,7 @@ dependencies {
     compileOnly("com.github.TownyAdvanced:Towny:0.102.0.13")
     compileOnly("de.bluecolored:bluemap-api:2.7.6")
     compileOnly("org.geysermc.floodgate:api:2.2.2-SNAPSHOT")
-    compileOnly('org.geysermc.geyser:api:2.11.2-SNAPSHOT')
+    compileOnly("org.geysermc.geyser:api:2.11.2-SNAPSHOT")
 }
 
 java {
