@@ -9,6 +9,8 @@ import org.geysermc.cumulus.form.ModalForm
 import org.geysermc.cumulus.form.SimpleForm
 import org.geysermc.cumulus.util.FormImage
 import org.geysermc.floodgate.api.FloodgateApi
+import org.geysermc.geyser.api.GeyserApi
+import java.util.UUID
 
 /**
  * Small helpers for building and sending Bedrock forms.
@@ -112,7 +114,12 @@ internal object BedrockForms {
      */
     fun send(player: Player, form: Form) {
         try {
-            FloodgateApi.getInstance().sendForm(player.uniqueId, form)
+            val sent = if (BedrockSupport.isGeyserPlayer(player.uniqueId)) {
+                GeyserFormSender.send(player.uniqueId, form)
+            } else {
+                FloodgateFormSender.send(player.uniqueId, form)
+            }
+            if (!sent) BedrockSupport.plugin.logger.warning("A Bedrock form could not be delivered to ${player.name}.")
         } catch (e: Throwable) {
             BedrockSupport.plugin.logger.warning("Could not send a Bedrock form to ${player.name}: ${e.message}")
         }
@@ -137,4 +144,14 @@ internal object BedrockForms {
             word.replaceFirstChar { it.uppercase() }
         }
     }
+}
+
+/** Delivers forms through Geyser. Only used when Geyser's API is present. */
+private object GeyserFormSender {
+    fun send(playerId: UUID, form: Form): Boolean = GeyserApi.api().sendForm(playerId, form)
+}
+
+/** Delivers forms through Floodgate. Only used when Floodgate's API is present. */
+private object FloodgateFormSender {
+    fun send(playerId: UUID, form: Form): Boolean = FloodgateApi.getInstance().sendForm(playerId, form)
 }
