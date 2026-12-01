@@ -1,6 +1,6 @@
 ![Banner](branding/banner.png)
 
-# Waystone Warps - untitled-fork
+# Waystones
 
 Many thanks to the original plugin creator, Mizarc.
 
