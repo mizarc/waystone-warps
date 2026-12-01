@@ -4,7 +4,7 @@
 
 Many thanks to the original plugin creator, Mizarc.
 
-Transform your travels with the Waystone Warps plugin! Craft and place waystones to set up teleportation points throughout your world. Discover new waystones placed by others as you explore and easily teleport between them. Streamline your journey across the world knowing you can always teleport back home in a snap, or simply visit your friends in an instant.
+Transform your travels with the Waystones plugin! Craft and place waystones to set up teleportation points throughout your world. Discover new waystones placed by others as you explore and easily teleport between them. Streamline your journey across the world knowing you can always teleport back home in a snap, or simply visit your friends in an instant.
 
 Here are some of the cool features you can expect:
 - **Physically Grounded** - Warps are bound via a physical waystone structure in the world, making the experience much more immersive.
@@ -38,8 +38,8 @@ Additionally cross-world warps can be limited to world groups if [Multiverse-Inv
 
 ## Getting Started
 
-To establish a waystone warp, place down a lodestone on top of a smooth stone block, then right click the lodestone. This opens up a creation menu where you are able to 
-name your warp. Once the waystone warp is established, you will be presented with various options to do with warp management.
+To establish a waystone, place down a lodestone on top of a smooth stone block, then right click the lodestone. This opens up a creation menu where you are able to 
+name your warp. Once the waystone is established, you will be presented with various options to do with warp management.
 
 To discover waystones made by other players, right click a waystone and watch the particles change colours.
 
@@ -96,7 +96,7 @@ Here are the different limits you can set:
 
 | Permission Node                   | Description |
 |-----------------------------------|-------------|
-| `waystonewarps.warp_limit`        | Defines how many waystone warps a player can create. |
+| `waystonewarps.warp_limit`        | Defines how many waystones a player can create. |
 | `waystonewarps.teleport_cost`     | Defines how much it costs to teleport. |
 | `waystonewarps.teleport_timer`    | Defines how long it takes to teleport. |
 | `waystonewarps.teleport_cooldown` | Defines how long it takes to teleport. |
@@ -141,4 +141,4 @@ If you encounter any bugs, crashes, or unexpected behaviour, please [open an iss
 
 ## License
 
-Waystone Warps is licensed under the permissive MIT license. Please view [LICENSE](LICENSE) for more info.
+Waystones is licensed under the permissive MIT license. Please view [LICENSE](LICENSE) for more info.
