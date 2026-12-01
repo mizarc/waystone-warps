@@ -27,6 +27,7 @@ import dev.mizarc.waystonewarps.interaction.bedrock.BedrockWarpMenu
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.utils.nameKey
+import dev.mizarc.waystonewarps.interaction.utils.wrapText
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
@@ -164,13 +165,24 @@ class WarpMenu(
 
         if (showNotificationButton) {
             val mode = getNotificationMode.execute(player.uniqueId)
+            // Lore lines are kept no wider than the longest possible title, "Discovery Notifications: Chat and Action Bar"
+            val widestNotificationName = NotificationMode.entries.maxOf { entry ->
+                localizationProvider.get(
+                    player.uniqueId,
+                    LocalizationKeys.MENU_WARP_ITEM_NOTIFICATIONS_NAME,
+                    localizationProvider.get(player.uniqueId, entry.nameKey())
+                ).length
+            }
             val notificationItem = ItemStack(if (mode == NotificationMode.NONE) Material.BARRIER else Material.BELL)
                 .name(localizationProvider.get(
                     player.uniqueId,
                     LocalizationKeys.MENU_WARP_ITEM_NOTIFICATIONS_NAME,
                     localizationProvider.get(player.uniqueId, mode.nameKey())
                 ))
-                .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_NOTIFICATIONS_LORE))
+                .lore(wrapText(
+                    localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_NOTIFICATIONS_LORE),
+                    widestNotificationName
+                ))
             val notificationPane = StaticPane(1, 1)
             notificationPane.addItem(GuiItem(notificationItem) {
                 cycleNotificationMode.execute(player.uniqueId)

@@ -356,7 +356,7 @@ class BlueMapIntegration(
      * The popup shown when clicking a marker. This is HTML, so user-controlled text must be escaped.
      *
      * Layout: the name in bold at normal size, the owner on its own line indented and at 80%, and the
-     * coordinates at 50% on a single line. The box has a fixed width so it doesn't change size between waystones.
+     * coordinates at 50%, centred on a single line after a blank 50% line. The box has a fixed width so it doesn't change size between waystones.
      */
     private fun buildDetail(warp: Warp, displayName: String): String {
         val html = StringBuilder()
@@ -370,7 +370,9 @@ class BlueMapIntegration(
                     .append(escapeHtml(ownerName)).append("</div>")
             }
         }
-        html.append("<div style=\"font-size:50%;white-space:nowrap\">")
+        // A blank line at the same 50% size separates the coordinates from the name and owner
+        html.append("<div style=\"font-size:50%\">&nbsp;</div>")
+        html.append("<div style=\"font-size:50%;white-space:nowrap;text-align:center\">")
             .append("X: ${warp.position.x}  Y: ${warp.position.y}  Z: ${warp.position.z}")
             .append("</div>")
         html.append("</div>")

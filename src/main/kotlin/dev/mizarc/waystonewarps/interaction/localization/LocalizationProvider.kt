@@ -21,4 +21,9 @@ interface LocalizationProvider {
      * @return The localized and formatted message.
      */
     fun getConsole(key: String, vararg args: Any?): String
+
+    /**
+     * Re-reads the language files from disk.
+     */
+    fun reload() {}
 }

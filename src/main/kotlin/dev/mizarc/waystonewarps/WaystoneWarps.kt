@@ -60,6 +60,7 @@ import dev.mizarc.waystonewarps.domain.world.WorldService
 import dev.mizarc.waystonewarps.infrastructure.localization.PropertiesLocalizationProvider
 import net.milkbowl.vault.chat.Chat
 import org.bukkit.plugin.java.JavaPlugin
+import dev.mizarc.waystonewarps.interaction.commands.ReloadCommand
 import dev.mizarc.waystonewarps.interaction.commands.WarpGroupsCommand
 import dev.mizarc.waystonewarps.interaction.commands.WarpMenuCommand
 import dev.mizarc.waystonewarps.infrastructure.persistence.discoveries.DiscoveryRepositorySQLite
@@ -181,20 +182,18 @@ class WaystoneWarps: JavaPlugin() {
 
         // Initialise everything else
         initialiseConfig()
+        // Language files must be on disk before the localization provider reads them in initialiseServices()
+        initialiseLang()
         BedrockSupport.initialize(this)
         initialiseVaultDependency()
         initialiseTownyDependency()
         initialiseMultiverseInventoriesDependency()
         initialiseRepositories()
         initialiseServices()
-        initialiseLang()
         registerDependencies()
         registerCommands()
         registerEvents()
-        if (config.getBoolean("bluemap.enabled", true) && Bukkit.getPluginManager().getPlugin("BlueMap") != null) {
-            blueMapIntegration = BlueMapIntegration(this, warpRepository).also { it.enable() }
-            logger.info("BlueMap detected; waystone markers enabled.")
-        }
+        initialiseBlueMapIntegration()
         AddAllDisplays(warpRepository, structureBuilderService, hologramService).execute()
 
         // Initialise API
@@ -280,7 +279,7 @@ class WaystoneWarps: JavaPlugin() {
 
     private fun initialiseServices() {
         movementMonitorService = MovementMonitorServiceBukkit()
-        configService = ConfigServiceBukkit(this.config)
+        configService = ConfigServiceBukkit { config }
         playerAttributeService = if (::metadata.isInitialized) {
             PlayerAttributeServiceVault(configService, metadata)
         } else {
@@ -300,6 +299,36 @@ class WaystoneWarps: JavaPlugin() {
         playerLocaleService = PlayerLocaleServicePaper()
         localizationProvider = PropertiesLocalizationProvider(configService, dataFolder, PlayerLocaleServicePaper())
         playerCountdownService = PlayerCountdownServiceBukkit(this, localizationProvider, playerAttributeService, configService)
+    }
+
+    private fun initialiseBlueMapIntegration() {
+        if (config.getBoolean("bluemap.enabled", true) && Bukkit.getPluginManager().getPlugin("BlueMap") != null) {
+            blueMapIntegration = BlueMapIntegration(this, warpRepository).also { it.enable() }
+            logger.info("BlueMap detected; waystone markers enabled.")
+        }
+    }
+
+    /**
+     * Re-reads config.yml and the language files without restarting the server. Config values are read live, so
+     * they apply straight away, and the BlueMap and Bedrock integrations are set up again to pick up their options.
+     *
+     * @return true if everything reloaded.
+     */
+    fun reloadSettings(): Boolean {
+        return try {
+            reloadConfig()
+            mergeConfig()
+            initialiseLang()
+            localizationProvider.reload()
+            BedrockSupport.initialize(this)
+            blueMapIntegration?.disable()
+            blueMapIntegration = null
+            initialiseBlueMapIntegration()
+            true
+        } catch (e: Exception) {
+            logger.severe("Failed to reload settings: ${e.message}")
+            false
+        }
     }
 
     fun initialiseLang() {
@@ -389,6 +418,7 @@ class WaystoneWarps: JavaPlugin() {
         commandManager.registerCommand(InvalidsCommand())
         commandManager.registerCommand(WarpCreateCommand())
         commandManager.registerCommand(WarpGroupsCommand())
+        commandManager.registerCommand(ReloadCommand())
     }
 
 

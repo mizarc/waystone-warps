@@ -22,6 +22,7 @@ import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.utils.applyIconMeta
 import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
+import dev.mizarc.waystonewarps.interaction.utils.wrapText
 import dev.mizarc.waystonewarps.interaction.utils.getWarpMoveTool
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
@@ -269,11 +270,19 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         val coOwnerItem = ItemStack(Material.EMERALD)
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS))
         if (canManageCoOwners) {
-            coOwnerItem.lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS_LORE, coOwnerIds.size.toString()))
+            coOwnerItem.lore(wrapText(
+                localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS_LORE, coOwnerIds.size.toString()),
+                LORE_WIDTH
+            ))
         } else {
             coOwnerItem.lore(
-                localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS_LORE, coOwnerIds.size.toString()),
-                localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)
+                wrapText(
+                    localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS_LORE, coOwnerIds.size.toString()),
+                    LORE_WIDTH
+                ) + wrapText(
+                    localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION),
+                    LORE_WIDTH
+                )
             )
         }
         val guiCoOwnerItem = GuiItem(coOwnerItem) {
@@ -293,7 +302,10 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
             }
             val notificationItem = ItemStack(Material.BELL)
                 .name(localizationProvider.get(player.uniqueId, notificationKey))
-                .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_NOTIFICATIONS_LORE))
+                .lore(wrapText(
+                    localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_NOTIFICATIONS_LORE),
+                    LORE_WIDTH
+                ))
             val guiNotificationItem = GuiItem(notificationItem) {
                 toggleDiscoveryNotification.execute(warp.id, player.uniqueId)
                 open()
@@ -312,5 +324,10 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
             }
         }
         player.inventory.addItem(getWarpMoveTool(warp))
+    }
+
+    private companion object {
+        // Longest line of wrapped lore, in characters, for the items this menu adds
+        const val LORE_WIDTH = 32
     }
 }

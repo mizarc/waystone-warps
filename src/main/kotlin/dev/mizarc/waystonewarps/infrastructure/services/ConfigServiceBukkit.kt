@@ -4,7 +4,11 @@ import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
 import org.bukkit.configuration.file.FileConfiguration
 
-class ConfigServiceBukkit(private val configFile: FileConfiguration) : ConfigService {
+class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : ConfigService {
+    // Plugin code reads the config through here, so a reload is picked up straight away
+    private val configFile: FileConfiguration get() = configSource()
+
+    constructor(configFile: FileConfiguration) : this({ configFile })
 
     override fun getPluginLanguage(): String {
         return configFile.getString("plugin_language", "en").toString()

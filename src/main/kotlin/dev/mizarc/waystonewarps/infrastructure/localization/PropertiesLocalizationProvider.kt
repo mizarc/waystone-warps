@@ -14,11 +14,16 @@ class PropertiesLocalizationProvider(private val config: ConfigService,
 private val dataFolder: File,
 private val playerLocaleService: PlayerLocaleService
 ): LocalizationProvider {
-    private val languages: MutableMap<String, Properties> = mutableMapOf()
+    @Volatile
+    private var languages: Map<String, Properties> = emptyMap()
     private val baseDefaultLanguageCode = "en"
     private val logger = Logger.getLogger("WaystoneWarps")
 
     init {
+        loadLayeredProperties()
+    }
+
+    override fun reload() {
         loadLayeredProperties()
     }
 
@@ -98,6 +103,7 @@ private val playerLocaleService: PlayerLocaleService
 
         // Find all language codes present in the defaults and overrides folders
         val availableLanguages = findAvailableLanguages(defaultsFolder, overridesFolder)
+        val loaded = mutableMapOf<String, Properties>()
 
         availableLanguages.forEach { locale ->
             val properties = Properties()
@@ -122,8 +128,11 @@ private val playerLocaleService: PlayerLocaleService
                 }
             }
 
-            languages[locale] = properties
+            loaded[locale] = properties
         }
+
+        // Swap in the finished set in one go so lookups never see a half-loaded state
+        languages = loaded
     }
 
     private fun findAvailableLanguages(defaultsFolder: File, overridesFolder: File): Set<String> {

@@ -23,6 +23,7 @@ import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
 import dev.mizarc.waystonewarps.interaction.utils.createHead
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
+import dev.mizarc.waystonewarps.interaction.utils.wrapText
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -97,7 +98,7 @@ class WarpCoOwnerMenu(
 
         val addItem = ItemStack(Material.NAME_TAG)
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_COOWNER_ITEM_ADD_NAME))
-            .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_COOWNER_ITEM_ADD_LORE))
+            .lore(wrapText(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_COOWNER_ITEM_ADD_LORE), 32))
         controlsPane.addItem(GuiItem(addItem) {
             menuNavigator.openMenu(WarpCoOwnerAddMenu(player, menuNavigator, warp, localizationProvider, editor))
         }, 1, 0)

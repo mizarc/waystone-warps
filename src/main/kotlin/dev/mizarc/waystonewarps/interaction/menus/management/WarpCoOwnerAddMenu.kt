@@ -15,6 +15,7 @@ import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.utils.createHead
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
+import dev.mizarc.waystonewarps.interaction.utils.wrapText
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
@@ -96,14 +97,17 @@ class WarpCoOwnerAddMenu(
         // The heads of everyone who could be chosen
         val headPane = OutlinePane(7, 3)
         if (candidates.isEmpty()) {
+            // The explanation is long, so the first line is the title and the rest is lore
+            val emptyLines = wrapText(text(LocalizationKeys.MENU_WARP_COOWNER_ADD_EMPTY), 32)
             val emptyItem = ItemStack(Material.PAPER)
-                .name(text(LocalizationKeys.MENU_WARP_COOWNER_ADD_EMPTY), PrimaryColourPalette.INFO.color!!)
+                .name(emptyLines.firstOrNull() ?: "", PrimaryColourPalette.INFO.color!!)
+                .lore(emptyLines.drop(1))
             headPane.addItem(GuiItem(emptyItem) { it.isCancelled = true })
         }
         for (candidate in candidates.drop((page - 1) * HEADS_PER_PAGE).take(HEADS_PER_PAGE)) {
             val headItem = createHead(candidate)
                 .name(candidate.name ?: "?")
-                .lore(text(LocalizationKeys.MENU_WARP_COOWNER_ADD_ITEM_LORE))
+                .lore(wrapText(text(LocalizationKeys.MENU_WARP_COOWNER_ADD_ITEM_LORE), 32))
             headPane.addItem(GuiItem(headItem) {
                 editor.add(candidate)
                 menuNavigator.goBack()

@@ -282,4 +282,8 @@ object LocalizationKeys {
     const val MENU_NOTIFICATION_MODE_ACTION_BAR = "menu.notification_mode.action_bar"
     const val MENU_NOTIFICATION_MODE_CHAT = "menu.notification_mode.chat"
     const val MENU_NOTIFICATION_MODE_NONE = "menu.notification_mode.none"
+
+    // Reload command
+    const val COMMAND_RELOAD_SUCCESS = "command.reload.success"
+    const val COMMAND_RELOAD_FAILED = "command.reload.failed"
 }
