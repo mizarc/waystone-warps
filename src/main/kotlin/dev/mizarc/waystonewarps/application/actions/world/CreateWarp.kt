@@ -10,6 +10,7 @@ import dev.mizarc.waystonewarps.domain.discoveries.Discovery
 import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import dev.mizarc.waystonewarps.domain.warps.Warp
+import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import java.time.Instant
 import java.util.*
@@ -51,16 +52,18 @@ class CreateWarp(private val warpRepository: WarpRepository,
             return CreateWarpResult.LimitExceeded
         }
 
-        if (name.isBlank()) {
+        // Players type colour codes with an ampersand, the stored name uses the real codes
+        val warpName = WarpNames.fromTyped(name)
+        if (WarpNames.plain(warpName).isBlank()) {
             return CreateWarpResult.NameCannotBeBlank
         }
 
-        val existingWarp = warpRepository.getByName(playerId, name)
+        val existingWarp = warpRepository.getByName(playerId, warpName)
         if (existingWarp != null) {
             return CreateWarpResult.NameAlreadyExists
         }
 
-        val newWarp = Warp(worldId, playerId, position3D, name, baseBlock)
+        val newWarp = Warp(worldId, playerId, position3D, warpName, baseBlock)
         val discovery = Discovery(newWarp.id, playerId, Instant.now())
         warpRepository.add(newWarp)
         discoveryRepository.add(discovery)

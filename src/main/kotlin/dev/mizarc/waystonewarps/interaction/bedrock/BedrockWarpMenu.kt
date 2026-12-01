@@ -8,6 +8,7 @@ import dev.mizarc.waystonewarps.application.actions.notifications.CycleNotificat
 import dev.mizarc.waystonewarps.application.actions.notifications.GetNotificationMode
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
+import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
@@ -68,13 +69,13 @@ internal class BedrockWarpMenu(
             0 -> getPlayerWarpAccess.execute(player.uniqueId)
             1 -> getFavouritedWarpAccess.execute(player.uniqueId)
             else -> getOwnedWarps.execute(player.uniqueId)
-        }.sortedBy { it.name }
+        }.sortedBy { WarpNames.plain(it.name) }
         if (groupId != null) warps = warps.filter { it.groupId == groupId }
 
         if (warpNameSearch.isNotBlank()) {
-            val names = warps.map { it.name }
+            val names = warps.map { WarpNames.plain(it.name) }
             val matches = FuzzySearch.extractAll(warpNameSearch, names).filter { it.score >= 60 }
-            warps = matches.mapNotNull { result -> warps.find { it.name == result.string } }
+            warps = matches.mapNotNull { result -> warps.find { WarpNames.plain(it.name) == result.string } }
         }
 
         val buttons = mutableListOf<BedrockForms.Button>()
@@ -128,7 +129,7 @@ internal class BedrockWarpMenu(
                 "§8$ownerName  •  ${access.locationText(warp)}"
             }
 
-            buttons.add(BedrockForms.Button("$prefix§r§l${warp.name}§r\n$subtitle", BedrockForms.Icons.WAYSTONE) {
+            buttons.add(BedrockForms.Button("$prefix§r§l${WarpNames.forBedrock(warp.name)}§r\n$subtitle", BedrockForms.Icons.WAYSTONE) {
                 if (usability.isLocked) {
                     player.sendActionBar(Component.text(reason ?: ""))
                     open()

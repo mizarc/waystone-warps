@@ -4,6 +4,7 @@ import dev.mizarc.waystonewarps.application.actions.discovery.IsPlayerFavouriteW
 import dev.mizarc.waystonewarps.application.actions.discovery.RevokeDiscovery
 import dev.mizarc.waystonewarps.application.actions.discovery.ToggleFavouriteDiscovery
 import dev.mizarc.waystonewarps.domain.warps.Warp
+import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.infrastructure.mappers.toLocation
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
@@ -75,7 +76,7 @@ internal class BedrockWarpOptionsMenu(
         // Owners can't remove their own waystone from their list, everyone else can
         if (warp.playerId != player.uniqueId) {
             buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_OPTIONS_ITEM_DELETE_NAME), BedrockForms.Icons.DELETE) {
-                val confirmMessage = text(LocalizationKeys.MENU_WARP_OPTIONS_CONFIRM_DELETE, warp.name)
+                val confirmMessage = text(LocalizationKeys.MENU_WARP_OPTIONS_CONFIRM_DELETE, WarpNames.forBedrock(warp.name))
                 menuNavigator.openMenu(ConfirmationMenu(menuNavigator, player, confirmMessage) {
                     revokeDiscovery.execute(player.uniqueId, warp.id)
                     menuNavigator.goBack()
@@ -87,7 +88,7 @@ internal class BedrockWarpOptionsMenu(
             menuNavigator.goBack()
         })
 
-        BedrockForms.menu(player, warp.name, content.joinToString("\n"), buttons)
+        BedrockForms.menu(player, WarpNames.forBedrock(warp.name), content.joinToString("\n"), buttons)
     }
 
     private fun givePlayerLodestoneCompass() {

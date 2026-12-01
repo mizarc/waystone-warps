@@ -20,6 +20,7 @@ import dev.mizarc.waystonewarps.application.services.WorldGroupService
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.notifications.NotificationMode
 import dev.mizarc.waystonewarps.domain.warps.Warp
+import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockWarpMenu
@@ -105,16 +106,16 @@ class WarpMenu(
             1 -> getFavouritedWarpAccess.execute(player.uniqueId)
             2 -> getOwnedWarps.execute(player.uniqueId)
             else -> emptyList()
-        }.sortedBy { it.name }
+        }.sortedBy { WarpNames.plain(it.name) }
             .let { list -> if (groupId != null) list.filter { it.groupId == groupId } else list }
 
         // Filter by warp name if specified
         val filteredWarps = if (warpNameSearch.isNotBlank()) {
-            val playerNames = warps.map { it.name }
+            val playerNames = warps.map { WarpNames.plain(it.name) }
             val searchResults = FuzzySearch.extractAll(warpNameSearch, playerNames)
                 .filter { it.score >= 60 }
                 .take(21)
-            searchResults.mapNotNull { result -> warps.find { it.name == result.string } }
+            searchResults.mapNotNull { result -> warps.find { WarpNames.plain(it.name) == result.string } }
         } else {
             warps
         }

@@ -8,6 +8,7 @@ import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpName
 import dev.mizarc.waystonewarps.application.results.UpdateWarpNameResult
 import dev.mizarc.waystonewarps.domain.warps.Warp
+import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
@@ -67,7 +68,7 @@ class WarpRenamingMenu(
         // Add lodestone menu item
         val firstPane = StaticPane(1, 1)
         val lodestoneItem = ItemStack(Material.LODESTONE)
-            .name(warp.name)
+            .name(WarpNames.toTyped(warp.name))
             .lore("${warp.position.x}, ${warp.position.y}, ${warp.position.z}")
         val guiItem = GuiItem(lodestoneItem) { guiEvent -> guiEvent.isCancelled = true }
         firstPane.addItem(guiItem, 0, 0)
@@ -83,7 +84,7 @@ class WarpRenamingMenu(
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_CONFIRM_NAME), PrimaryColourPalette.SUCCESS.color!!)
         val confirmGuiItem = GuiItem(confirmItem) { guiEvent ->
             // Go back to edit menu if the name hasn't changed
-            if (name == warp.name) {
+            if (WarpNames.fromTyped(name) == warp.name) {
                 menuNavigator.goBack()
                 return@GuiItem
             }
@@ -146,10 +147,10 @@ class WarpRenamingMenu(
             player = player,
             title = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_RENAMING_TITLE),
             label = localizationProvider.get(player.uniqueId, LocalizationKeys.BEDROCK_INPUT_WARP_NAME),
-            default = warp.name,
+            default = WarpNames.toTyped(warp.name),
             onCancel = { menuNavigator.goBack() }
         ) { input ->
-            if (input == warp.name) {
+            if (WarpNames.fromTyped(input) == warp.name) {
                 // Nothing changed
                 menuNavigator.goBack()
             } else {

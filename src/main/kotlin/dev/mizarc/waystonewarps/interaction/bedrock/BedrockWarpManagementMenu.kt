@@ -9,6 +9,7 @@ import dev.mizarc.waystonewarps.application.actions.notifications.ToggleDiscover
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
+import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
@@ -151,7 +152,7 @@ internal class BedrockWarpManagementMenu(
 
         BedrockForms.menu(
             player,
-            text(LocalizationKeys.MENU_WARP_MANAGEMENT_TITLE, warp.name),
+            text(LocalizationKeys.MENU_WARP_MANAGEMENT_TITLE, WarpNames.forBedrock(warp.name)),
             text(descriptionKey),
             buttons
         )

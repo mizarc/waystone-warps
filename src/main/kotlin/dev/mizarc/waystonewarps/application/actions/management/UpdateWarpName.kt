@@ -4,6 +4,7 @@ import dev.mizarc.waystonewarps.application.results.UpdateWarpNameResult
 import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
+import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import java.util.*
 
@@ -19,7 +20,9 @@ class UpdateWarpName(
         name: String,
         bypassOwnership: Boolean = false,
     ): UpdateWarpNameResult {
-        if (name.isBlank()) return UpdateWarpNameResult.NAME_BLANK
+        // Players type colour codes with an ampersand, the stored name uses the real codes
+        val newName = WarpNames.fromTyped(name)
+        if (WarpNames.plain(newName).isBlank()) return UpdateWarpNameResult.NAME_BLANK
 
         val warp = warpRepository.getById(warpId) ?: return UpdateWarpNameResult.WARP_NOT_FOUND
 
@@ -29,12 +32,12 @@ class UpdateWarpName(
         }
 
         // Use the warp owner's ID to check for duplicate names
-        if (warpRepository.getByName(warp.playerId, name) != null) {
+        if (warpRepository.getByName(warp.playerId, newName) != null) {
              return UpdateWarpNameResult.NAME_ALREADY_TAKEN
         }
 
         val oldWarp = warp.copy()
-        warp.name = name
+        warp.name = newName
         warpRepository.update(warp)
         hologramService.updateHologram(warp)
         warpEventPublisher.warpModified(oldWarp, warp)
