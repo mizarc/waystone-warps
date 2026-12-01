@@ -355,6 +355,6 @@ bluemap:
   # Set to 0 to never hide them.
   hide_when_zoomed_out_blocks: 16000
 
-# Bedrock (GeyserMC) support. Requires Floodgate to be installed alongside Geyser.
+# Bedrock (GeyserMC) support. Requires either Geyser-Spigot and/or Floodgate to be installed correctly.
 bedrock:
   forms_enabled: true
