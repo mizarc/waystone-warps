@@ -1,8 +1,8 @@
-### ⚠️ [20 May 2026] Action Required: Upstream History Rewritten. If you have previously forked the project, please refer to this discussion page for further information: https://github.com/mizarc/waystone-warps/discussions/128
-
 ![Banner](branding/banner.png)
 
-# Waystone Warps
+# Waystone Warps - untitled-fork
+
+Many thanks to the original plugin creator, Mizarc.
 
 Transform your travels with the Waystone Warps plugin! Craft and place waystones to set up teleportation points throughout your world. Discover new waystones placed by others as you explore and easily teleport between them. Streamline your journey across the world knowing you can always teleport back home in a snap, or simply visit your friends in an instant.
 
@@ -12,13 +12,27 @@ Here are some of the cool features you can expect:
 - **Manage Access Easily** - Limit your waystones to only you, open it up to your friends, or leave it out there for the public to find.
 - **Teleportation Fees** - Let your players work for it! Change teleportation costs between xp, items, or even a provided economy plugin.
 
+Features added by this fork:
+- **Bluemap Integration** - Public waystones show up live as markers on bluemap, letting players explore to find waystones.
+- **Bedrock Support*** - GeyserMC or Floodgate players can interact with waystones using built-in Bedrock menus.
+- **Co-owners** - Let trusted friends manage your waystones, even when you're away.
+- **Bug fixes** - Some bug fixes from the original, and updates to make the plugin work on 26.2+.
+
+<sub> * Bedrock menus are currently in pre-release builds only. </sub>
+
+Planned (not yet added - will mostly be configurable and can be disabled):
+- **Full Menu Customization** - Customization of all menu icons via icons.yml file.
+- **Waystone Skins Revamp** - More customization of waystone appearances, and easier skin installation via skin packs.
+- **Warp-limit Rebalance** - Warps past the limit can be allowed with configurable costs that can increase the more warps you have.
+- **Home & Warps Replacement** - Completely remove the need for any teleportation plugin.
+- **Teleport Cost Rebalance** - Teleportation costs take dimensionality into account—travel relating to the Nether should cost more.
+- **Folia Support** - Self-explanatory. Feels like a can of worms. Don't expect it, but I'll try.
+
 ## Installation
 
 Download the latest release (.jar file) from the releases tab and place it in your server's plugins folder. 
 
-For additional functionality such as per player/rank permissions and warp limits, you must install 
-[Vault](https://www.spigotmc.org/resources/vault.34315/) as well as a compatible permission and chat
-metadata provider. [LuckPerms](https://luckperms.net/) is a recommended plugin for handling both.
+For additional functionality such as per player/rank permissions and warp limits, you must install [Vault](https://www.spigotmc.org/resources/vault.34315/) as well as a compatible permission and chat metadata provider. [LuckPerms](https://luckperms.net/) is a recommended plugin for handling both.
 
 Additionally cross-world warps can be limited to world groups if [Multiverse-Inventories](https://mvplugins.org/inventories/) is installed.
 
@@ -50,6 +64,7 @@ To teleport to waystones, right click with a compass in hand. This will bring up
 | `waystonewarps.admin.invalids.removeall` | Allows usage of removeall command. |
 | `waystonewarps.admin.global_warp`        | Allows setting a waystone to global access level. |
 | `waystonewarps.admin.manage_groups`      | Allows managing global warp groups. |
+| `waystonewarps.admin.reload`             | Allows usage of reload command. |
 | `waystonewarps.teleport`                 | Allows teleportation |
 | `waystonewarps.teleport.interworld`      | Allows teleportation between different worlds |
 | `waystonewarps.teleport.interworldgroup` | Allows teleportation between different worlds of same world group (requires [Multiverse-Inventories](https://mvplugins.org/inventories/)) |
@@ -107,7 +122,7 @@ Here are the different permissions you can set:
 
 ### Requirements
 
-- Java JDK 21 or newer
+- Java JDK 25 or newer
 - Git
 
 ### Compiling
