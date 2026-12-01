@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.listeners
 
+import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpSkin
 import dev.mizarc.waystonewarps.application.actions.world.GetWarpAtPosition
 import dev.mizarc.waystonewarps.application.results.UpdateWarpSkinResult
@@ -29,6 +30,7 @@ import org.koin.core.component.inject
 class WaystoneBaseInteractListener: Listener, KoinComponent {
     private val getWarpAtPosition: GetWarpAtPosition by inject()
     private val updateWarpSkin: UpdateWarpSkin by inject()
+    private val listCoOwners: ListCoOwners by inject()
     private val localizationProvider: LocalizationProvider by inject()
 
     @EventHandler
@@ -52,8 +54,8 @@ class WaystoneBaseInteractListener: Listener, KoinComponent {
         // Check for existing warp
         val warp = getWarpAtPosition.execute(blockAbove.location.toPosition3D(), blockAbove.world.uid) ?: return
 
-        // Check if player owns warp
-        if (warp.playerId != player.uniqueId) return
+        // Check if player owns or co-owns the warp
+        if (warp.playerId != player.uniqueId && !listCoOwners.execute(warp.id).contains(player.uniqueId)) return
 
         // Swap out block type if block is compatible
         val existingBlock = Material.valueOf(warp.block)

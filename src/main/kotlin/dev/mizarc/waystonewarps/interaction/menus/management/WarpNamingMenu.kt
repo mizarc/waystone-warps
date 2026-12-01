@@ -7,6 +7,8 @@ import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import dev.mizarc.waystonewarps.application.actions.world.CreateWarp
 import dev.mizarc.waystonewarps.application.results.CreateWarpResult
 import dev.mizarc.waystonewarps.infrastructure.mappers.toPosition3D
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -37,6 +39,11 @@ class WarpNamingMenu(
     private var isConfirming = false
 
     override fun open() {
+        if (BedrockSupport.isBedrock(player)) {
+            openBedrockForm()
+            return
+        }
+
         val title = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_NAMING_TITLE)
         val gui = AnvilGui(title)
         gui.setOnTopClick { guiEvent -> guiEvent.isCancelled = true }
@@ -137,5 +144,41 @@ class WarpNamingMenu(
         pane.addItem(guiPaperItem, 0, 0)
         isConfirming = true
         gui.update()
+    }
+
+    /** Bedrock players name the new waystone in a text box instead of an anvil. */
+    private fun openBedrockForm() {
+        val title = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_NAMING_TITLE)
+        BedrockForms.input(
+            player = player,
+            title = title,
+            label = localizationProvider.get(player.uniqueId, LocalizationKeys.BEDROCK_INPUT_WARP_NAME)
+        ) { input ->
+            val belowLocation = location.clone().subtract(0.0, 1.0, 0.0)
+            val result = createWarp.execute(
+                player.uniqueId,
+                input,
+                location.toPosition3D(),
+                location.world.uid,
+                location.world.getBlockAt(belowLocation).type.name
+            )
+            when (result) {
+                is CreateWarpResult.Success -> {
+                    location.world.playSound(location, Sound.BLOCK_VAULT_OPEN_SHUTTER, SoundCategory.BLOCKS, 1.0f, 1.0f)
+                    menuNavigator.openMenu(WarpManagementMenu(player, menuNavigator, result.warp))
+                }
+                is CreateWarpResult.LimitExceeded -> player.sendMessage(
+                    "§c${localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_LIMIT)}"
+                )
+                is CreateWarpResult.NameAlreadyExists -> {
+                    player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_EXISTING, input)}")
+                    openBedrockForm()
+                }
+                is CreateWarpResult.NameCannotBeBlank -> {
+                    player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_BLANK)}")
+                    openBedrockForm()
+                }
+            }
+        }
     }
 }

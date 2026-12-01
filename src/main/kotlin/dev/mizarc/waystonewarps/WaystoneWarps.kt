@@ -11,6 +11,13 @@ import dev.mizarc.waystonewarps.application.actions.discovery.GetFavouritedWarpA
 import dev.mizarc.waystonewarps.application.actions.teleport.LogPlayerMovement
 import dev.mizarc.waystonewarps.application.actions.teleport.TeleportPlayer
 import dev.mizarc.waystonewarps.application.actions.teleport.TeleportPlayerImmediately
+import dev.mizarc.waystonewarps.application.actions.coowner.AddCoOwner
+import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
+import dev.mizarc.waystonewarps.application.actions.coowner.RemoveCoOwner
+import dev.mizarc.waystonewarps.application.actions.notifications.CycleNotificationMode
+import dev.mizarc.waystonewarps.application.actions.notifications.GetNotificationMode
+import dev.mizarc.waystonewarps.application.actions.notifications.IsDiscoveryNotificationEnabled
+import dev.mizarc.waystonewarps.application.actions.notifications.ToggleDiscoveryNotification
 import dev.mizarc.waystonewarps.application.actions.world.BreakWarpBlock
 import dev.mizarc.waystonewarps.application.actions.world.CreateWarp
 import dev.mizarc.waystonewarps.application.actions.discovery.GetPlayerWarpAccess
@@ -45,6 +52,9 @@ import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
 import dev.mizarc.waystonewarps.domain.playerstate.PlayerStateRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpGroupRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerAwareWhitelistRepository
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
+import dev.mizarc.waystonewarps.domain.notifications.DiscoveryNotificationRepository
 import dev.mizarc.waystonewarps.domain.whitelist.WhitelistRepository
 import dev.mizarc.waystonewarps.domain.world.WorldService
 import dev.mizarc.waystonewarps.infrastructure.localization.PropertiesLocalizationProvider
@@ -59,6 +69,11 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration0
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration1_AddWarpIconMeta
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration2_AddWarpAccessLevel
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration3_AddWarpGroups
+import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration4_CreateCoOwnerTable
+import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration5_CreateDiscoveryNotificationTables
+import dev.mizarc.waystonewarps.infrastructure.persistence.coowner.CoOwnerRepositorySQLite
+import dev.mizarc.waystonewarps.infrastructure.persistence.notifications.DiscoveryNotificationRepositorySQLite
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.SchemaMigrator
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.SQLiteStorage
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
@@ -109,6 +124,8 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var discoveryRepository: DiscoveryRepository
     private lateinit var playerStateRepository: PlayerStateRepository
     private lateinit var whitelistRepository: WhitelistRepository
+    private lateinit var coOwnerRepository: CoOwnerRepository
+    private lateinit var discoveryNotificationRepository: DiscoveryNotificationRepository
     private lateinit var warpGroupRepository: WarpGroupRepository
 
     // Services
@@ -148,6 +165,8 @@ class WaystoneWarps: JavaPlugin() {
                     Migration1_AddWarpIconMeta(),
                     Migration2_AddWarpAccessLevel(),
                     Migration3_AddWarpGroups(),
+                    Migration4_CreateCoOwnerTable(),
+                    Migration5_CreateDiscoveryNotificationTables(),
                 ),
             ).migrateToLatest()
         } catch (ex: Exception) {
@@ -162,6 +181,7 @@ class WaystoneWarps: JavaPlugin() {
 
         // Initialise everything else
         initialiseConfig()
+        BedrockSupport.initialize(this)
         initialiseVaultDependency()
         initialiseTownyDependency()
         initialiseMultiverseInventoriesDependency()
@@ -251,7 +271,10 @@ class WaystoneWarps: JavaPlugin() {
         warpRepository = WarpRepositorySQLite(storage)
         discoveryRepository = DiscoveryRepositorySQLite(storage)
         playerStateRepository = PlayerStateRepositoryMemory()
-        whitelistRepository = WhitelistRepositorySQLite(storage)
+        coOwnerRepository = CoOwnerRepositorySQLite(storage)
+        discoveryNotificationRepository = DiscoveryNotificationRepositorySQLite(storage)
+        // Co-owners count as whitelisted everywhere, so private waystones stay usable by the people who help run them
+        whitelistRepository = CoOwnerAwareWhitelistRepository(WhitelistRepositorySQLite(storage), coOwnerRepository)
         warpGroupRepository = WarpGroupRepositorySQLite(storage)
     }
 
@@ -298,6 +321,8 @@ class WaystoneWarps: JavaPlugin() {
             single<DiscoveryRepository> { discoveryRepository }
             single<PlayerStateRepository> { playerStateRepository }
             single<WhitelistRepository> { whitelistRepository }
+            single<CoOwnerRepository> { coOwnerRepository }
+            single<DiscoveryNotificationRepository> { discoveryNotificationRepository }
             single<WarpGroupRepository> { warpGroupRepository }
             single<ConfigService> { configService }
             single<TeleportationService> { teleportationService }
@@ -310,20 +335,28 @@ class WaystoneWarps: JavaPlugin() {
                 discoveryRepository, structureParticleService, hologramService, warpEventPublisher) }
             single { GetWarpPlayerAccess(discoveryRepository) }
             single { GetPlayerWarpAccess(discoveryRepository, warpRepository) }
-            single { UpdateWarpIcon(warpRepository, warpEventPublisher) }
-            single { UpdateWarpName(warpRepository, hologramService, warpEventPublisher) }
+            single { UpdateWarpIcon(warpRepository, warpEventPublisher, coOwnerRepository) }
+            single { UpdateWarpName(warpRepository, hologramService, warpEventPublisher, coOwnerRepository) }
             single { GetWarpAtPosition(warpRepository) }
             single { BreakWarpBlock(warpRepository, structureBuilderService,
-                discoveryRepository, whitelistRepository, structureParticleService, hologramService, warpEventPublisher) }
+                discoveryRepository, whitelistRepository, structureParticleService, hologramService, warpEventPublisher,
+                coOwnerRepository, discoveryNotificationRepository) }
             single { TeleportPlayerImmediately(teleportationService) }
             single { TeleportPlayer(teleportationService, playerAttributeService, playerParticleService, playerCountdownService,
                 discoveryRepository, warpEventPublisher, get(), playerStateRepository)}
             single { LogPlayerMovement(movementMonitorService) }
             single { DiscoverWarp(discoveryRepository, warpEventPublisher) }
-            single { MoveWarp(warpRepository, structureBuilderService, structureParticleService, hologramService, warpEventPublisher, configService) }
-            single { ToggleLock(warpRepository, warpEventPublisher) }
+            single { MoveWarp(warpRepository, structureBuilderService, structureParticleService, hologramService, warpEventPublisher, configService, coOwnerRepository) }
+            single { ToggleLock(warpRepository, warpEventPublisher, coOwnerRepository) }
             single { GetWhitelistedPlayers(whitelistRepository) }
-            single { ToggleWhitelist(whitelistRepository, warpRepository) }
+            single { ToggleWhitelist(whitelistRepository, warpRepository, coOwnerRepository) }
+            single { AddCoOwner(coOwnerRepository, warpRepository, discoveryRepository) }
+            single { RemoveCoOwner(coOwnerRepository, warpRepository, discoveryNotificationRepository) }
+            single { ListCoOwners(coOwnerRepository) }
+            single { ToggleDiscoveryNotification(discoveryNotificationRepository) }
+            single { IsDiscoveryNotificationEnabled(discoveryNotificationRepository) }
+            single { GetNotificationMode(discoveryNotificationRepository) }
+            single { CycleNotificationMode(discoveryNotificationRepository) }
             single { RevokeDiscovery(discoveryRepository) }
             single { IsPositionInTeleportZone(warpRepository) }
             single { UpdateWarpSkin(warpRepository, structureBuilderService, configService, warpEventPublisher) }
@@ -342,7 +375,7 @@ class WaystoneWarps: JavaPlugin() {
             single { DeleteWarpGroup(warpGroupRepository, warpRepository) }
             single { RenameWarpGroup(warpGroupRepository) }
             single { GetAllWarpGroups(warpGroupRepository) }
-            single { AssignWarpGroup(warpRepository, warpGroupRepository) }
+            single { AssignWarpGroup(warpRepository, warpGroupRepository, coOwnerRepository) }
 
 
             single<LocalizationProvider> { PropertiesLocalizationProvider(configService, dataFolder, playerLocaleService) }
@@ -368,5 +401,9 @@ class WaystoneWarps: JavaPlugin() {
         server.pluginManager.registerEvents(TeleportZoneProtectionListener(), this)
         server.pluginManager.registerEvents(WarpItemListener(configService), this)
         server.pluginManager.registerEvents(WaystoneBaseInteractListener(), this)
+        server.pluginManager.registerEvents(
+            DiscoveryNotificationListener(discoveryNotificationRepository, coOwnerRepository, warpRepository, localizationProvider),
+            this
+        )
     }
 }

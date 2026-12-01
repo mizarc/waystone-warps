@@ -4,6 +4,8 @@ import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.AnvilGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -27,6 +29,17 @@ class PlayerSearchMenu(
     override fun open() {
         // Create menu
         val title = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_PLAYER_SEARCH_TITLE)
+
+        if (BedrockSupport.isBedrock(player)) {
+            BedrockForms.input(
+                player = player,
+                title = title,
+                label = localizationProvider.get(player.uniqueId, LocalizationKeys.BEDROCK_INPUT_PLAYER_NAME),
+                onCancel = { menuNavigator.goBack() }
+            ) { input -> menuNavigator.goBackWithData(input) }
+            return
+        }
+
         val gui = AnvilGui(title)
         gui.setOnTopClick { guiEvent -> guiEvent.isCancelled = true }
         gui.setOnBottomClick { guiEvent -> if (guiEvent.click == ClickType.SHIFT_LEFT ||

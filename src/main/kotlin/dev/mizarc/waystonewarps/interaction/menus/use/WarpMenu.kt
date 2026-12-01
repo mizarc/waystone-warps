@@ -11,14 +11,21 @@ import dev.mizarc.waystonewarps.application.actions.discovery.GetFavouritedWarpA
 import dev.mizarc.waystonewarps.application.actions.teleport.TeleportPlayer
 import dev.mizarc.waystonewarps.application.actions.discovery.GetPlayerWarpAccess
 import dev.mizarc.waystonewarps.application.actions.management.GetOwnedWarps
+import dev.mizarc.waystonewarps.application.actions.notifications.CycleNotificationMode
+import dev.mizarc.waystonewarps.application.actions.notifications.GetNotificationMode
 import dev.mizarc.waystonewarps.application.actions.whitelist.GetWhitelistedPlayers
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.TeleportationService
 import dev.mizarc.waystonewarps.application.services.WorldGroupService
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
+import dev.mizarc.waystonewarps.domain.notifications.NotificationMode
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockWarpMenu
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
+import dev.mizarc.waystonewarps.interaction.utils.nameKey
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
@@ -52,6 +59,9 @@ class WarpMenu(
     private val getWhitelistedPlayers: GetWhitelistedPlayers by inject()
     private val getFavouritedWarpAccess: GetFavouritedWarpAccess by inject()
     private val getOwnedWarps: GetOwnedWarps by inject()
+    private val coOwnerRepository: CoOwnerRepository by inject()
+    private val getNotificationMode: GetNotificationMode by inject()
+    private val cycleNotificationMode: CycleNotificationMode by inject()
     private val teleportationService: TeleportationService by inject()
     private val configService: ConfigService by inject()
     private val worldGroupService: WorldGroupService? by inject()
@@ -61,7 +71,21 @@ class WarpMenu(
     private var warpNameSearch: String = ""
     private var usableOnly = true  // if true filters out unusable (other world, locked, etc.)
 
+    // Bedrock players get a native form instead of the inventory menu
+    private val bedrockMenu by lazy {
+        if (BedrockSupport.isBedrock(player)) {
+            BedrockWarpMenu(player, menuNavigator, localizationProvider, groupId, groupName)
+        } else {
+            null
+        }
+    }
+
     override fun open() {
+        bedrockMenu?.let {
+            it.open()
+            return
+        }
+
         val title = if (groupName != null) {
             localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_TITLE_GROUPED, groupName)
         } else {
@@ -109,12 +133,19 @@ class WarpMenu(
     }
 
     override fun passData(data: Any?) {
+        bedrockMenu?.passData(data)
         if (data is String) {
             warpNameSearch = data
         }
     }
 
     private fun addControlsSection(gui: ChestGui): StaticPane {
+        // The notification button only matters to people who own or co-own a waystone. It sits in the middle of the
+        // bottom border, so that row of the border gets a gap for it.
+        val showNotificationButton = getOwnedWarps.execute(player.uniqueId).isNotEmpty() ||
+                coOwnerRepository.warpsCoOwnedBy(player.uniqueId).isNotEmpty()
+        val bottomBorder = if (showNotificationButton) "111101111" else "111111111"
+
         // Add outline
         val outlinePane = OutlinePane(9, 5)
         val dividerItem = ItemStack(Material.BLACK_STAINED_GLASS_PANE).name(" ")
@@ -124,11 +155,28 @@ class WarpMenu(
             "100000001",
             "100000001",
             "100000001",
-            "111111111"
+            bottomBorder
         ))
         outlinePane.addItem(guiDividerItem)
         outlinePane.setRepeat(true)
         gui.addPane(Slot.fromXY(0, 1), outlinePane)
+
+        if (showNotificationButton) {
+            val mode = getNotificationMode.execute(player.uniqueId)
+            val notificationItem = ItemStack(if (mode == NotificationMode.NONE) Material.BARRIER else Material.BELL)
+                .name(localizationProvider.get(
+                    player.uniqueId,
+                    LocalizationKeys.MENU_WARP_ITEM_NOTIFICATIONS_NAME,
+                    localizationProvider.get(player.uniqueId, mode.nameKey())
+                ))
+                .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_NOTIFICATIONS_LORE))
+            val notificationPane = StaticPane(1, 1)
+            notificationPane.addItem(GuiItem(notificationItem) {
+                cycleNotificationMode.execute(player.uniqueId)
+                open()
+            }, 0, 0)
+            gui.addPane(Slot.fromXY(4, 5), notificationPane)
+        }
 
         // Add controls pane
         val controlsPane = StaticPane(6, 1)

@@ -4,6 +4,8 @@ import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.HopperGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -27,6 +29,22 @@ class ConfirmationMenu(
     private val localizationProvider: LocalizationProvider by inject()
 
     override fun open() {
+        if (BedrockSupport.isBedrock(player)) {
+            // Same outcome as the Java menu: yes runs the action then steps back, no just steps back
+            BedrockForms.confirm(
+                player = player,
+                title = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_CONFIRM_NAME),
+                content = title,
+                yesText = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_CONFIRMATION_ITEM_YES_NAME),
+                noText = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_CONFIRMATION_ITEM_NO_NAME),
+                onNo = { menuNavigator.goBack() }
+            ) {
+                callbackAction()
+                menuNavigator.goBack()
+            }
+            return
+        }
+
         // Create menu
         val gui = HopperGui(title)
         val pane = StaticPane(3, 1)

@@ -3,13 +3,15 @@ package dev.mizarc.waystonewarps.application.actions.management
 import dev.mizarc.waystonewarps.application.results.UpdateWarpNameResult
 import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import java.util.*
 
 class UpdateWarpName(
     private val warpRepository: WarpRepository, 
     private val hologramService: HologramService,
-    private val warpEventPublisher: WarpEventPublisher
+    private val warpEventPublisher: WarpEventPublisher,
+    private val coOwnerRepository: CoOwnerRepository
 ) {
     fun execute(
         warpId: UUID,
@@ -21,8 +23,8 @@ class UpdateWarpName(
 
         val warp = warpRepository.getById(warpId) ?: return UpdateWarpNameResult.WARP_NOT_FOUND
 
-        // Check if the editor owns the warp
-        if (warp.playerId != editorPlayerId && !bypassOwnership) {
+        // Check if the editor owns or co-owns the warp
+        if (warp.playerId != editorPlayerId && !bypassOwnership && !coOwnerRepository.isCoOwner(warpId, editorPlayerId)) {
             return UpdateWarpNameResult.NOT_AUTHORIZED
         }
 

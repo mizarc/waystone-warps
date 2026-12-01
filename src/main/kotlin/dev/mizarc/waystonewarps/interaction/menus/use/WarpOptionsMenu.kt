@@ -9,6 +9,8 @@ import dev.mizarc.waystonewarps.application.actions.discovery.RevokeDiscovery
 import dev.mizarc.waystonewarps.application.actions.discovery.ToggleFavouriteDiscovery
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.infrastructure.mappers.toLocation
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockWarpOptionsMenu
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -36,7 +38,21 @@ class WarpOptionsMenu(
     private val isPlayerFavouriteWarp: IsPlayerFavouriteWarp by inject()
     private val toggleFavouriteDiscovery: ToggleFavouriteDiscovery by inject()
 
+    // Bedrock players get a native form instead of the inventory menu
+    private val bedrockMenu by lazy {
+        if (BedrockSupport.isBedrock(player)) {
+            BedrockWarpOptionsMenu(player, menuNavigator, warp, localizationProvider)
+        } else {
+            null
+        }
+    }
+
     override fun open() {
+        bedrockMenu?.let {
+            it.open()
+            return
+        }
+
         // Create menu
         val gui = HopperGui(localizationProvider.get(
             player.uniqueId,

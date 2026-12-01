@@ -44,6 +44,22 @@ class BlueMapIntegration(
         // BlueMap's web app uses a 75 degree field of view, so in the flat view the visible map height is
         // 2 * tan(37.5 deg) = ~1.5346 times the camera distance. Used to turn "blocks on screen" into a distance.
         const val VIEW_HEIGHT_PER_DISTANCE = 1.5346
+
+        // Fill colour of the built-in icon when the waystone's name has no colour code.
+        const val DEFAULT_ICON_COLOUR = 0x8FD3FF
+
+        // Fixed width of the popup, in em. Wide enough for the longest owner line ("   by " plus a 16 character
+        // username at 80%) and the widest coordinates ("X: -25000  Y: 380  Z: -25000" at 50%), so neither ever
+        // wraps. The waystone name wraps at spaces only when it would be wider than this.
+        const val POPUP_WIDTH_EM = 10
+
+        // Minecraft's sixteen legacy colour codes.
+        val LEGACY_COLOURS = mapOf(
+            '0' to 0x000000, '1' to 0x0000AA, '2' to 0x00AA00, '3' to 0x00AAAA,
+            '4' to 0xAA0000, '5' to 0xAA00AA, '6' to 0xFFAA00, '7' to 0xAAAAAA,
+            '8' to 0x555555, '9' to 0x5555FF, 'a' to 0x55FF55, 'b' to 0x55FFFF,
+            'c' to 0xFF5555, 'd' to 0xFF55FF, 'e' to 0xFFFF55, 'f' to 0xFFFFFF
+        )
     }
 
     /** An icon image plus the pixel inside it that sits on the waystone. */
@@ -182,11 +198,13 @@ class BlueMapIntegration(
             return false
         }
 
-        val detail = buildDetail(warp)
+        val displayName = stripColourCodes(warp.name)
+        val colour = parseNameColour(warp.name)
+        val detail = buildDetail(warp, displayName)
         var added = false
         for (blueMap in blueMapWorld.maps) {
             val markerSet = blueMap.markerSets.getOrPut(MARKER_SET_ID) { createMarkerSet() }
-            markerSet.put(warp.id.toString(), buildMarker(warp, detail, getIcon(blueMap)))
+            markerSet.put(warp.id.toString(), buildMarker(warp, displayName, detail, getIcon(blueMap, colour)))
             added = true
         }
         return added
@@ -227,11 +245,11 @@ class BlueMapIntegration(
             .build()
     }
 
-    private fun buildMarker(warp: Warp, detail: String, icon: IconSpec?): POIMarker {
+    private fun buildMarker(warp: Warp, displayName: String, detail: String, icon: IconSpec?): POIMarker {
         // Same height as the hologram, centred on the block. BlueMap escapes the label itself.
         // maxDistance makes the web app fade the marker out as the camera moves away (zooming out).
         val builder = POIMarker.builder()
-            .label(warp.name)
+            .label(displayName)
             .position(warp.position.x + 0.5, warp.position.y + 1.5, warp.position.z + 0.5)
             .maxDistance(maxMarkerDistance)
             .detail(detail)
@@ -246,27 +264,30 @@ class BlueMapIntegration(
     // Icon
     // ---------------------------------------------------------------------------------------------
 
-    private fun getIcon(blueMap: BlueMapMap): IconSpec? {
-        if (iconSpecs.containsKey(blueMap.id)) return iconSpecs[blueMap.id]
-        val icon = createIcon(blueMap)
-        iconSpecs[blueMap.id] = icon
+    private fun getIcon(blueMap: BlueMapMap, colour: Int?): IconSpec? {
+        val fill = colour ?: DEFAULT_ICON_COLOUR
+        val cacheKey = "${blueMap.id}|$fill"
+        if (iconSpecs.containsKey(cacheKey)) return iconSpecs[cacheKey]
+        val icon = createIcon(blueMap, fill)
+        iconSpecs[cacheKey] = icon
         return icon
     }
 
     /**
-     * bluemap.icon = ""        -> small built-in icon, written into the map's asset storage
+     * bluemap.icon = ""        -> small built-in icon, coloured to match the waystone name, written into the
+     *                             map's asset storage
      * bluemap.icon = "default" -> BlueMap's own (large) pin
      * anything else            -> used as the image address
      */
-    private fun createIcon(blueMap: BlueMapMap): IconSpec? {
+    private fun createIcon(blueMap: BlueMapMap, fill: Int): IconSpec? {
         if (iconSetting.equals("default", ignoreCase = true)) return null
         if (iconSetting.isNotBlank()) return IconSpec(iconSetting, iconAnchorX, iconAnchorY)
 
         return try {
-            // The size is part of the file name so changing icon_size is not hidden by browser caching.
-            val fileName = "waystonewarps-icon-$iconSize.svg"
+            // Size and colour are part of the file name so changes are not hidden by browser caching.
+            val fileName = "waystonewarps-icon-$iconSize-${"%06x".format(fill)}.svg"
             blueMap.assetStorage.writeAsset(fileName).use { out ->
-                out.write(buildIconSvg().toByteArray(Charsets.UTF_8))
+                out.write(buildIconSvg(fill).toByteArray(Charsets.UTF_8))
             }
             IconSpec(blueMap.assetStorage.getAssetUrl(fileName), iconSize / 2, iconSize / 2)
         } catch (e: Exception) {
@@ -277,28 +298,81 @@ class BlueMapIntegration(
     }
 
     /** A small diamond with a dot in the middle, anchored at its centre. */
-    private fun buildIconSvg(): String {
+    private fun buildIconSvg(fill: Int): String {
+        val red = (fill shr 16) and 0xFF
+        val green = (fill shr 8) and 0xFF
+        val blue = fill and 0xFF
+        // Dark fills get a white outline and dot so the icon stays visible
+        val isDark = (0.299 * red + 0.587 * green + 0.114 * blue) < 90
+        val line = if (isDark) "#ffffff" else "#10243a"
         return """<svg xmlns="http://www.w3.org/2000/svg" width="$iconSize" height="$iconSize" viewBox="0 0 24 24">""" +
-            """<path d="M12 1.5 L22.5 12 L12 22.5 L1.5 12 Z" fill="#8fd3ff" stroke="#10243a" stroke-width="2" stroke-linejoin="round"/>""" +
-            """<circle cx="12" cy="12" r="3" fill="#10243a"/>""" +
+            """<path d="M12 1.5 L22.5 12 L12 22.5 L1.5 12 Z" fill="#${"%06x".format(fill)}" stroke="$line" stroke-width="2" stroke-linejoin="round"/>""" +
+            """<circle cx="12" cy="12" r="3" fill="$line"/>""" +
             """</svg>"""
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Colour codes in waystone names
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * The first colour in a name, or null. Understands the legacy section-sign codes (e.g. a gold name starts
+     * with the section sign followed by 6) and the hex form (section sign, x, then six more pairs).
+     * Formatting codes such as bold or italic are ignored.
+     */
+    private fun parseNameColour(name: String): Int? {
+        var i = 0
+        while (i < name.length - 1) {
+            if (name[i] == '§') {
+                val code = name[i + 1].lowercaseChar()
+                if (code == 'x') {
+                    val digits = StringBuilder()
+                    var j = i + 2
+                    while (digits.length < 6 && j + 1 < name.length && name[j] == '§') {
+                        digits.append(name[j + 1])
+                        j += 2
+                    }
+                    if (digits.length == 6) digits.toString().toIntOrNull(16)?.let { return it }
+                } else {
+                    LEGACY_COLOURS[code]?.let { return it }
+                }
+            }
+            i++
+        }
+        return null
+    }
+
+    /** The name as plain text, so codes never show up in the marker label or popup. */
+    private fun stripColourCodes(name: String): String {
+        val plain = name.replace(Regex("§."), "").trim()
+        return plain.ifEmpty { name }
     }
 
     // ---------------------------------------------------------------------------------------------
     // Popup + threading
     // ---------------------------------------------------------------------------------------------
 
-    /** The popup shown when clicking a marker. This is HTML, so user-controlled text must be escaped. */
-    private fun buildDetail(warp: Warp): String {
+    /**
+     * The popup shown when clicking a marker. This is HTML, so user-controlled text must be escaped.
+     *
+     * Layout: the name in bold at normal size, the owner on its own line indented and at 80%, and the
+     * coordinates at 50% on a single line. The box has a fixed width so it doesn't change size between waystones.
+     */
+    private fun buildDetail(warp: Warp, displayName: String): String {
         val html = StringBuilder()
-        html.append("<div><b>").append(escapeHtml(warp.name)).append("</b>")
+        html.append("<div style=\"width:${POPUP_WIDTH_EM}em;line-height:1.3\">")
+        html.append("<div style=\"font-weight:bold;overflow-wrap:break-word\">")
+            .append(escapeHtml(displayName)).append("</div>")
         if (showOwner) {
             val ownerName = Bukkit.getOfflinePlayer(warp.playerId).name
             if (ownerName != null) {
-                html.append("<br>Owner: ").append(escapeHtml(ownerName))
+                html.append("<div style=\"font-size:80%;white-space:nowrap\">&nbsp;&nbsp;&nbsp;by ")
+                    .append(escapeHtml(ownerName)).append("</div>")
             }
         }
-        html.append("<br>X: ${warp.position.x}  Y: ${warp.position.y}  Z: ${warp.position.z}")
+        html.append("<div style=\"font-size:50%;white-space:nowrap\">")
+            .append("X: ${warp.position.x}  Y: ${warp.position.y}  Z: ${warp.position.z}")
+            .append("</div>")
         html.append("</div>")
         return html.toString()
     }

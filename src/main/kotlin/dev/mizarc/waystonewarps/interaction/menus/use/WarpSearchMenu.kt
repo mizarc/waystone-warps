@@ -4,6 +4,8 @@ import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.AnvilGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -24,6 +26,16 @@ class WarpSearchMenu(
 ): Menu, KoinComponent {
 
     override fun open() {
+        if (BedrockSupport.isBedrock(player)) {
+            BedrockForms.input(
+                player = player,
+                title = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_SEARCH_TITLE),
+                label = localizationProvider.get(player.uniqueId, LocalizationKeys.BEDROCK_FILTER_SEARCH),
+                onCancel = { menuNavigator.goBack() }
+            ) { input -> menuNavigator.goBackWithData(input) }
+            return
+        }
+
         // Create menu
         val gui = AnvilGui(localizationProvider.get(
             player.uniqueId, 

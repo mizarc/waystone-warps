@@ -4,9 +4,12 @@ import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.AnvilGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
+import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpName
 import dev.mizarc.waystonewarps.application.results.UpdateWarpNameResult
 import dev.mizarc.waystonewarps.domain.warps.Warp
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -29,16 +32,22 @@ class WarpRenamingMenu(
     private val localizationProvider: LocalizationProvider
 ): Menu, KoinComponent {
     private val updateWarpName: UpdateWarpName by inject()
+    private val listCoOwners: ListCoOwners by inject()
 
     private var name = ""
     private var isConfirming = false
 
     override fun open() {
         // Check if the player has permission to rename this warp
-        val canRename = PermissionHelper.canRename(player, warp.playerId)
+        val canRename = PermissionHelper.canRename(player, warp.playerId, listCoOwners.execute(warp.id))
         if (!canRename) {
             player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)}")
             menuNavigator.goBack()
+            return
+        }
+
+        if (BedrockSupport.isBedrock(player)) {
+            openBedrockForm()
             return
         }
 
@@ -129,5 +138,44 @@ class WarpRenamingMenu(
         thirdPane.addItem(confirmGuiItem, 0, 0)
         gui.resultComponent.addPane(Slot.fromXY(0, 0), thirdPane)
         gui.show(player)
+    }
+
+    /** Bedrock players rename the waystone in a text box instead of an anvil. */
+    private fun openBedrockForm() {
+        BedrockForms.input(
+            player = player,
+            title = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_RENAMING_TITLE),
+            label = localizationProvider.get(player.uniqueId, LocalizationKeys.BEDROCK_INPUT_WARP_NAME),
+            default = warp.name,
+            onCancel = { menuNavigator.goBack() }
+        ) { input ->
+            if (input == warp.name) {
+                // Nothing changed
+                menuNavigator.goBack()
+            } else {
+                val result = updateWarpName.execute(
+                    warpId = warp.id,
+                    editorPlayerId = player.uniqueId,
+                    name = input,
+                    bypassOwnership = player.hasPermission("waystonewarps.bypass.rename"),
+                )
+                when (result) {
+                    UpdateWarpNameResult.SUCCESS -> menuNavigator.goBack()
+                    UpdateWarpNameResult.NAME_BLANK -> menuNavigator.goBack()
+                    UpdateWarpNameResult.WARP_NOT_FOUND -> {
+                        player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_NOT_FOUND)}")
+                        menuNavigator.goBack()
+                    }
+                    UpdateWarpNameResult.NAME_ALREADY_TAKEN -> {
+                        player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_EXISTING, input)}")
+                        openBedrockForm()
+                    }
+                    UpdateWarpNameResult.NOT_AUTHORIZED -> {
+                        player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_NO_PERMISSION)}")
+                        menuNavigator.goBack()
+                    }
+                }
+            }
+        }
     }
 }
