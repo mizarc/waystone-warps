@@ -5,7 +5,9 @@ import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.application.services.StructureBuilderService
 import dev.mizarc.waystonewarps.application.services.StructureParticleService
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
+import dev.mizarc.waystonewarps.domain.notifications.DiscoveryNotificationRepository
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import dev.mizarc.waystonewarps.domain.whitelist.WhitelistRepository
@@ -18,7 +20,9 @@ class BreakWarpBlock(
     private val whitelistRepository: WhitelistRepository,
     private val structureParticleService: StructureParticleService,
     private val hologramService: HologramService,
-    private val warpEventPublisher: WarpEventPublisher
+    private val warpEventPublisher: WarpEventPublisher,
+    private val coOwnerRepository: CoOwnerRepository,
+    private val discoveryNotificationRepository: DiscoveryNotificationRepository
 ) {
     fun execute(position: Position3D, worldId: UUID): BreakWarpResult  {
         val warp = warpRepository.getByPosition(position, worldId) ?: return BreakWarpResult.WarpNotFound
@@ -42,6 +46,10 @@ class BreakWarpBlock(
         
         // Remove all whitelist entries for this warp
         whitelistRepository.removeByWarp(warp.id)
+
+        // Remove all co-owners and discovery notification settings for this warp
+        coOwnerRepository.revokeAll(warp.id)
+        discoveryNotificationRepository.clearWarp(warp.id)
         
         structureBuilderService.revertStructure(warp)
         structureParticleService.removeParticles(warp)

@@ -9,6 +9,8 @@ import com.github.stefvanschie.inventoryframework.pane.util.Mask
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import dev.mizarc.waystonewarps.application.actions.discovery.GetPlayerWarpAccess
 import dev.mizarc.waystonewarps.application.actions.groups.GetAllWarpGroups
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -34,6 +36,11 @@ class WarpGroupBrowseMenu(
     private var page = 1
 
     override fun open() {
+        if (BedrockSupport.isBedrock(player)) {
+            openBedrockForm()
+            return
+        }
+
         val gui = ChestGui(6, localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUPS_TITLE))
         gui.setOnTopClick { it.isCancelled = true }
         gui.setOnBottomClick { guiEvent -> if (guiEvent.click == ClickType.SHIFT_LEFT ||
@@ -168,5 +175,31 @@ class WarpGroupBrowseMenu(
 
         updatePaginator()
         gui.addPane(Slot.fromXY(6, 0), paginatorPane)
+    }
+
+    /** Bedrock players browse groups from a list of buttons. */
+    private fun openBedrockForm() {
+        fun text(key: String, vararg args: Any?) = localizationProvider.get(player.uniqueId, key, *args)
+
+        val warpCountByGroup = getPlayerWarpAccess.execute(player.uniqueId)
+            .filter { it.groupId != null }
+            .groupBy { it.groupId!! }
+            .mapValues { it.value.size }
+
+        val buttons = mutableListOf<BedrockForms.Button>()
+        for (group in getAllWarpGroups.execute()) {
+            val count = warpCountByGroup[group.id] ?: 0
+            buttons.add(BedrockForms.Button(
+                "${group.name}\n§8${text(LocalizationKeys.MENU_WARP_GROUPS_ITEM_WARP_COUNT, count.toString())}",
+                BedrockForms.Icons.BOOK
+            ) {
+                menuNavigator.openMenu(WarpMenu(player, menuNavigator, localizationProvider, group.id, group.name))
+            })
+        }
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), BedrockForms.Icons.BACK) {
+            menuNavigator.goBack()
+        })
+
+        BedrockForms.menu(player, text(LocalizationKeys.MENU_WARP_GROUPS_TITLE), "", buttons)
     }
 }

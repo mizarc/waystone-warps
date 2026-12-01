@@ -1,0 +1,49 @@
+package dev.mizarc.waystonewarps.infrastructure.persistence.coowner
+
+import co.aikar.idb.Database
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
+import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
+import java.util.UUID
+
+class CoOwnerRepositorySQLite(private val storage: Storage<Database>) : CoOwnerRepository {
+    // Every (warp, player) grant, mirrored in memory so reads never touch the database.
+    private val grants = LinkedHashSet<Pair<UUID, UUID>>()
+
+    init {
+        val rows = storage.connection.getResults("SELECT warpId, playerId FROM warp_coowners")
+        for (row in rows) {
+            grants.add(UUID.fromString(row.getString("warpId")) to UUID.fromString(row.getString("playerId")))
+        }
+    }
+
+    override fun isCoOwner(warpId: UUID, playerId: UUID): Boolean = grants.contains(warpId to playerId)
+
+    override fun coOwnersOf(warpId: UUID): List<UUID> {
+        return grants.filter { (warp, _) -> warp == warpId }.map { (_, player) -> player }
+    }
+
+    override fun warpsCoOwnedBy(playerId: UUID): List<UUID> {
+        return grants.filter { (_, player) -> player == playerId }.map { (warp, _) -> warp }
+    }
+
+    override fun grant(warpId: UUID, playerId: UUID) {
+        if (!grants.add(warpId to playerId)) return
+        storage.connection.executeUpdate(
+            "INSERT OR IGNORE INTO warp_coowners (warpId, playerId) VALUES (?, ?)",
+            warpId.toString(), playerId.toString()
+        )
+    }
+
+    override fun revoke(warpId: UUID, playerId: UUID) {
+        if (!grants.remove(warpId to playerId)) return
+        storage.connection.executeUpdate(
+            "DELETE FROM warp_coowners WHERE warpId = ? AND playerId = ?",
+            warpId.toString(), playerId.toString()
+        )
+    }
+
+    override fun revokeAll(warpId: UUID) {
+        grants.removeAll { (warp, _) -> warp == warpId }
+        storage.connection.executeUpdate("DELETE FROM warp_coowners WHERE warpId = ?", warpId.toString())
+    }
+}

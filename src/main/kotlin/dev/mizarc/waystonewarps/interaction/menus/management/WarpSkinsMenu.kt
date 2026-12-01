@@ -6,6 +6,8 @@ import com.github.stefvanschie.inventoryframework.pane.OutlinePane
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import dev.mizarc.waystonewarps.application.actions.management.GetAllWarpSkins
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -28,6 +30,11 @@ class WarpSkinsMenu(
     private val getAllWarpSkins: GetAllWarpSkins by inject()
 
     override fun open() {
+        if (BedrockSupport.isBedrock(player)) {
+            openBedrockForm()
+            return
+        }
+
         // Create menu
         val gui = ChestGui(3, localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_SKINS_TITLE))
         gui.setOnTopClick { guiEvent -> guiEvent.isCancelled = true }
@@ -77,5 +84,30 @@ class WarpSkinsMenu(
             blockListPane.addItem(blockGuiItem)
         }
         gui.addPane(Slot.fromXY(2, 0), blockListPane)
+    }
+
+    /** Bedrock players see the tooltip and the list of skin blocks as text. */
+    private fun openBedrockForm() {
+        fun text(key: String) = localizationProvider.get(player.uniqueId, key)
+
+        val blockNames = getAllWarpSkins.execute()
+            .mapNotNull { name -> runCatching { Material.valueOf(name) }.getOrNull() }
+            .joinToString("\n") { "• ${BedrockForms.prettyName(it)}" }
+
+        val content = listOf(
+            text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_1),
+            text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_2),
+            text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_3),
+            text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_4)
+        ).joinToString("\n") + "\n\n" + blockNames
+
+        BedrockForms.menu(
+            player,
+            text(LocalizationKeys.MENU_WARP_SKINS_TITLE),
+            content,
+            listOf(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), BedrockForms.Icons.BACK) {
+                menuNavigator.goBack()
+            })
+        )
     }
 }

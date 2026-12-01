@@ -9,11 +9,14 @@ import com.github.stefvanschie.inventoryframework.pane.PaginatedPane
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Mask
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
+import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.discovery.GetWarpPlayerAccess
 import dev.mizarc.waystonewarps.application.actions.discovery.RevokeDiscovery
 import dev.mizarc.waystonewarps.application.actions.whitelist.GetWhitelistedPlayers
 import dev.mizarc.waystonewarps.application.actions.whitelist.ToggleWhitelist
 import dev.mizarc.waystonewarps.domain.warps.Warp
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockWarpPlayerMenu
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -40,13 +43,28 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
     private val getPlayerWhitelistForWarp: GetWhitelistedPlayers by inject()
     private val toggleWhitelist: ToggleWhitelist by inject()
     private val revokeDiscovery: RevokeDiscovery by inject()
+    private val listCoOwners: ListCoOwners by inject()
 
     private var viewMode = 0  // 0 = Discovered, 1 = Whitelisted, 2 = All
     private var page = 1
     private var playerNameSearch: String = ""
 
+    // Bedrock players get a native form instead of the inventory menu
+    private val bedrockMenu by lazy {
+        if (BedrockSupport.isBedrock(player)) {
+            BedrockWarpPlayerMenu(player, menuNavigator, warp, localizationProvider)
+        } else {
+            null
+        }
+    }
+
     override fun open() {
-        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId)
+        bedrockMenu?.let {
+            it.open()
+            return
+        }
+
+        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId, listCoOwners.execute(warp.id))
         if (!canManageWhitelist) {
             player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_ITEM_PLAYER_LORE_NO_PERMISSION)}")
             menuNavigator.goBack()
@@ -96,6 +114,7 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
     }
 
     override fun passData(data: Any?) {
+        bedrockMenu?.passData(data)
         if (data is String) {
             playerNameSearch = data
         }
@@ -235,7 +254,7 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
 
         val whitelisted = getPlayerWhitelistForWarp.execute(warp.id)
         val discovered = getWarpPlayerAccess.execute(warp.id)
-        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId)
+        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId, listCoOwners.execute(warp.id))
         val stockLore = if (canManageWhitelist) {
             listOf(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_ITEM_PLAYER_LORE_TOGGLE_WHITELIST))
         } else {

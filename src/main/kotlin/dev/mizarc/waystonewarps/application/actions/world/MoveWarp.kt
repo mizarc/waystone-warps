@@ -6,6 +6,7 @@ import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.application.services.StructureBuilderService
 import dev.mizarc.waystonewarps.application.services.StructureParticleService
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import java.util.UUID
@@ -16,7 +17,8 @@ class MoveWarp(private val warpRepository: WarpRepository,
                private val structureParticleService: StructureParticleService,
                private val hologramService: HologramService,
                private val warpEventPublisher: WarpEventPublisher,
-               private val configService: ConfigService
+               private val configService: ConfigService,
+               private val coOwnerRepository: CoOwnerRepository
 ) {
     // Nether distances travel at 8x their overworld equivalent (matches vanilla portal linking).
     private val netherToOverworldScale = 8.0
@@ -32,7 +34,8 @@ class MoveWarp(private val warpRepository: WarpRepository,
     ): MoveWarpResult {
         val warp = warpRepository.getById(warpId) ?: return MoveWarpResult.WARP_NOT_FOUND
 
-        if (warp.playerId != playerId && !bypassOwnership) {
+        // Co-owners may relocate the warp, but only the bypass permission lifts the move radius below
+        if (warp.playerId != playerId && !bypassOwnership && !coOwnerRepository.isCoOwner(warpId, playerId)) {
             return MoveWarpResult.NOT_OWNER
         }
 

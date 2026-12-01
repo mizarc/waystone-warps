@@ -9,6 +9,8 @@ import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import dev.mizarc.waystonewarps.application.actions.groups.GetAllWarpGroups
 import dev.mizarc.waystonewarps.application.actions.management.AssignWarpGroup
 import dev.mizarc.waystonewarps.domain.warps.Warp
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -35,6 +37,11 @@ class WarpGroupPickerMenu(
     private var page = 1
 
     override fun open() {
+        if (BedrockSupport.isBedrock(player)) {
+            openBedrockForm()
+            return
+        }
+
         val gui = ChestGui(4, localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUP_PICKER_TITLE))
         gui.setOnTopClick { it.isCancelled = true }
         gui.setOnBottomClick { guiEvent -> if (guiEvent.click == ClickType.SHIFT_LEFT ||
@@ -170,5 +177,35 @@ class WarpGroupPickerMenu(
         updatePaginator()
         gui.addPane(Slot.fromXY(6, 0), paginatorPane)
         gui.show(player)
+    }
+
+    /** Bedrock players pick the group from a list of buttons. */
+    private fun openBedrockForm() {
+        fun text(key: String) = localizationProvider.get(player.uniqueId, key)
+
+        fun assign(groupId: java.util.UUID?) {
+            assignWarpGroup.execute(
+                editorPlayerId = player.uniqueId,
+                warpId = warp.id,
+                groupId = groupId,
+                bypassOwnership = player.hasPermission("waystonewarps.bypass.rename")
+            )
+            menuNavigator.goBack()
+        }
+
+        val buttons = mutableListOf<BedrockForms.Button>()
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_GROUP_PICKER_ITEM_NONE_NAME), BedrockForms.Icons.DELETE) {
+            assign(null)
+        })
+        for (group in getAllWarpGroups.execute()) {
+            val isCurrent = warp.groupId == group.id
+            val label = if (isCurrent) "${group.name}\n§8${text(LocalizationKeys.MENU_WARP_GROUP_PICKER_ITEM_CURRENT)}" else group.name
+            buttons.add(BedrockForms.Button(label, BedrockForms.Icons.BOOK) { assign(group.id) })
+        }
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), BedrockForms.Icons.BACK) {
+            menuNavigator.goBack()
+        })
+
+        BedrockForms.menu(player, text(LocalizationKeys.MENU_WARP_GROUP_PICKER_TITLE), "", buttons)
     }
 }

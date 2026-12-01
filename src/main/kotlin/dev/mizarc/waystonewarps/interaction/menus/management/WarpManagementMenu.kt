@@ -4,12 +4,17 @@ import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
+import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.discovery.GetWarpPlayerAccess
 import dev.mizarc.waystonewarps.application.actions.groups.GetAllWarpGroups
 import dev.mizarc.waystonewarps.application.actions.management.ToggleLock
+import dev.mizarc.waystonewarps.application.actions.notifications.IsDiscoveryNotificationEnabled
+import dev.mizarc.waystonewarps.application.actions.notifications.ToggleDiscoveryNotification
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockWarpManagementMenu
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -37,8 +42,26 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
     private val getAllWarpGroups: GetAllWarpGroups by inject()
     private val localizationProvider: LocalizationProvider by inject()
     private val configService: ConfigService by inject()
+    private val listCoOwners: ListCoOwners by inject()
+    private val isDiscoveryNotificationEnabled: IsDiscoveryNotificationEnabled by inject()
+    private val toggleDiscoveryNotification: ToggleDiscoveryNotification by inject()
+
+    // Bedrock players get a native form instead of the inventory menu
+    private val bedrockMenu by lazy {
+        if (BedrockSupport.isBedrock(player)) {
+            BedrockWarpManagementMenu(player, menuNavigator, warp, localizationProvider)
+        } else {
+            null
+        }
+    }
 
     override fun open() {
+        bedrockMenu?.let {
+            it.open()
+            return
+        }
+
+        val coOwnerIds = listCoOwners.execute(warp.id)
         val title = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_TITLE, warp.name)
         val gui = ChestGui(1, title)
         gui.setOnTopClick { guiEvent -> guiEvent.isCancelled = true }
@@ -49,7 +72,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         gui.addPane(Slot.fromXY(0, 0), pane)
 
         // Add privacy modes
-        val canChangeAccess = PermissionHelper.canChangeAccessControl(player, warp.playerId)
+        val canChangeAccess = PermissionHelper.canChangeAccessControl(player, warp.playerId, coOwnerIds)
         val canSetServer = player.hasPermission("waystonewarps.admin.global_warp")
         // GLOBAL warps can only be toggled by someone who has the permission
         val canToggleAccess = canChangeAccess && (warp.accessLevel != WarpAccess.GLOBAL || canSetServer)
@@ -132,7 +155,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         pane.addItem(guiPrivacyItem, 0, 0)
 
         // Add player count icon
-        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId)
+        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId, coOwnerIds)
         val playerCount = getWarpPlayerAccess.execute(warp.id).count() - 1
         val playerCountItem = ItemStack(Material.PLAYER_HEAD)
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_PLAYERS))
@@ -152,7 +175,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         pane.addItem(guiPlayerCountItem, 1, 0)
 
         // Add renaming icon
-        val canRename = PermissionHelper.canRename(player, warp.playerId)
+        val canRename = PermissionHelper.canRename(player, warp.playerId, coOwnerIds)
         val renamingItem = ItemStack(Material.NAME_TAG)
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_RENAME))
         if (canRename) {
@@ -171,7 +194,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         pane.addItem(guiRenamingItem, 3, 0)
 
         // Add icon editor button
-        val canChangeIcon = PermissionHelper.canChangeIcon(player, warp.playerId)
+        val canChangeIcon = PermissionHelper.canChangeIcon(player, warp.playerId, coOwnerIds)
         val iconEditorItem = ItemStack(Material.valueOf(warp.icon)).applyIconMeta(warp.iconMeta)
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_ICON))
         if (canChangeIcon) {
@@ -203,7 +226,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
             val currentGroup = warp.groupId?.let { getAllWarpGroups.execute().firstOrNull { g -> g.id == it } }
             val groupLabel = currentGroup?.name
                 ?: localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP_NONE)
-            val canAssignGroup = PermissionHelper.canRename(player, warp.playerId)
+            val canAssignGroup = PermissionHelper.canRename(player, warp.playerId, coOwnerIds)
             val groupItem = ItemStack(Material.BOOKSHELF)
                 .name("${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP)}: $groupLabel")
             if (canAssignGroup) {
@@ -223,7 +246,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         }
 
         // Add move icon
-        val canRelocate = PermissionHelper.canRelocate(player, warp.playerId)
+        val canRelocate = PermissionHelper.canRelocate(player, warp.playerId, coOwnerIds)
         val moveItem = ItemStack(Material.PISTON)
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_MOVE))
         if (canRelocate) {
@@ -240,6 +263,43 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
             }
         }
         pane.addItem(guiMoveItem, 8, 0)
+
+        // Add co-owner button (only the owner can appoint co-owners)
+        val canManageCoOwners = PermissionHelper.canManageCoOwners(player, warp.playerId)
+        val coOwnerItem = ItemStack(Material.EMERALD)
+            .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS))
+        if (canManageCoOwners) {
+            coOwnerItem.lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS_LORE, coOwnerIds.size.toString()))
+        } else {
+            coOwnerItem.lore(
+                localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS_LORE, coOwnerIds.size.toString()),
+                localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)
+            )
+        }
+        val guiCoOwnerItem = GuiItem(coOwnerItem) {
+            if (canManageCoOwners) {
+                menuNavigator.openMenu(WarpCoOwnerMenu(player, menuNavigator, warp, localizationProvider))
+            }
+        }
+        pane.addItem(guiCoOwnerItem, 2, 0)
+
+        // Add discovery notification toggle (owner and co-owners)
+        if (player.uniqueId == warp.playerId || coOwnerIds.contains(player.uniqueId)) {
+            val notificationsEnabled = isDiscoveryNotificationEnabled.execute(warp.id, player.uniqueId)
+            val notificationKey = if (notificationsEnabled) {
+                LocalizationKeys.MENU_WARP_MANAGEMENT_NOTIFICATIONS_ON
+            } else {
+                LocalizationKeys.MENU_WARP_MANAGEMENT_NOTIFICATIONS_OFF
+            }
+            val notificationItem = ItemStack(Material.BELL)
+                .name(localizationProvider.get(player.uniqueId, notificationKey))
+                .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_NOTIFICATIONS_LORE))
+            val guiNotificationItem = GuiItem(notificationItem) {
+                toggleDiscoveryNotification.execute(warp.id, player.uniqueId)
+                open()
+            }
+            pane.addItem(guiNotificationItem, 7, 0)
+        }
 
         gui.show(player)
     }

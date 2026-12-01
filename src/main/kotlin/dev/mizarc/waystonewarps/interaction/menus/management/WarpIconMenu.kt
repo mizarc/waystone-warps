@@ -1,13 +1,14 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
-import IconMeta
-import com.destroystokyo.paper.profile.ProfileProperty
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.FurnaceGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
+import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpIcon
 import dev.mizarc.waystonewarps.domain.warps.Warp
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -16,18 +17,11 @@ import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
-import io.papermc.paper.datacomponent.DataComponentTypes
-import io.papermc.paper.registry.RegistryAccess
-import io.papermc.paper.registry.RegistryKey
+import dev.mizarc.waystonewarps.interaction.utils.toIconMeta
+import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
-import org.bukkit.inventory.meta.ArmorMeta
-import org.bukkit.inventory.meta.BannerMeta
-import org.bukkit.inventory.meta.FireworkEffectMeta
-import org.bukkit.inventory.meta.LeatherArmorMeta
-import org.bukkit.inventory.meta.PotionMeta
-import org.bukkit.inventory.meta.SkullMeta
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import kotlin.concurrent.thread
@@ -38,14 +32,20 @@ class WarpIconMenu(
     private val warp: Warp
 ): Menu, KoinComponent {
     private val updateWarpIcon: UpdateWarpIcon by inject()
+    private val listCoOwners: ListCoOwners by inject()
     private val localizationProvider: LocalizationProvider by inject()
 
     @Suppress("UnstableApiUsage")
     override fun open() {
         // Check if the player has permission to change the icon
-        val canChangeIcon = PermissionHelper.canChangeIcon(player, warp.playerId)
+        val canChangeIcon = PermissionHelper.canChangeIcon(player, warp.playerId, listCoOwners.execute(warp.id))
         if (!canChangeIcon) {
             menuNavigator.goBack()
+            return
+        }
+
+        if (BedrockSupport.isBedrock(player)) {
+            openBedrockForm()
             return
         }
 
@@ -92,84 +92,10 @@ class WarpIconMenu(
         val confirmGuiItem = GuiItem(confirmItem) { guiEvent ->
             guiEvent.isCancelled = true
             val newIcon = inputPane.getItem(Slot.fromXY(0, 0))?.item
-            val registryAccess = RegistryAccess.registryAccess()
 
             // Set icon if the item in slot
             if (newIcon != null) {
-                // Get potion type
-                val potionTypeKey = (newIcon.itemMeta as? PotionMeta)
-                    ?.basePotionType
-                    ?.key
-                    ?.toString()
-
-                // Get leather armour colour
-                val leatherColorRgb = (newIcon.itemMeta as? LeatherArmorMeta)
-                    ?.color
-                    ?.asRGB()
-
-                // Get armour trim pattern and material
-                val armorTrim = (newIcon.itemMeta as? ArmorMeta)?.trim
-                val patternRegistry = registryAccess.getRegistry(RegistryKey.TRIM_PATTERN)
-                val materialRegistry = registryAccess.getRegistry(RegistryKey.TRIM_MATERIAL)
-                val trimPatternKey = armorTrim?.let { patternRegistry.getKey(it.pattern).toString() }
-                val trimMaterialKey = armorTrim?.let { materialRegistry.getKey(it.material).toString() }
-
-                // Get banner pattern and colour
-                val bannerPatternRegistry = registryAccess.getRegistry(RegistryKey.BANNER_PATTERN)
-                val bannerMeta = newIcon.itemMeta as? BannerMeta
-                val bannerPatterns = bannerMeta?.patterns?.mapNotNull { p ->
-                    val patternKey = bannerPatternRegistry.getKey(p.pattern)
-                    if (patternKey != null) {
-                        "${patternKey}|${p.color.name}"
-                    } else {
-                        null
-                    }
-                } ?: emptyList()
-
-                // Get skull skin
-                val skullMeta = newIcon.itemMeta as? SkullMeta
-                val textures: ProfileProperty? = skullMeta
-                    ?.playerProfile
-                    ?.properties
-                    ?.firstOrNull { it.name.equals("textures", ignoreCase = true) }
-                val skullTextureValue = textures?.value
-                val skullTextureSignature = textures?.signature
-
-                // Get firework colour
-                val fireworkStarColorRgb = (newIcon.itemMeta as? FireworkEffectMeta)
-                    ?.effect
-                    ?.colors
-                    ?.firstOrNull()
-                    ?.asRGB()
-
-                val paperCmd = newIcon.getData(DataComponentTypes.CUSTOM_MODEL_DATA)
-                val iconMeta = if (paperCmd != null) {
-                    IconMeta(
-                        strings = paperCmd.strings(),
-                        floats = paperCmd.floats(),
-                        flags = paperCmd.flags(),
-                        colorsArgb = paperCmd.colors().map { it.asARGB() },
-                        potionTypeKey = potionTypeKey,
-                        leatherColorRgb = leatherColorRgb,
-                        trimPatternKey = trimPatternKey,
-                        trimMaterialKey = trimMaterialKey,
-                        bannerPatterns = bannerPatterns,
-                        skullTextureValue = skullTextureValue,
-                        skullTextureSignature = skullTextureSignature,
-                        fireworkStarColorRgb = fireworkStarColorRgb
-                    )
-                } else {
-                    IconMeta(
-                        potionTypeKey = potionTypeKey,
-                        leatherColorRgb = leatherColorRgb,
-                        trimPatternKey = trimPatternKey,
-                        trimMaterialKey = trimMaterialKey,
-                        bannerPatterns = bannerPatterns,
-                        skullTextureValue = skullTextureValue,
-                        skullTextureSignature = skullTextureSignature,
-                        fireworkStarColorRgb = fireworkStarColorRgb
-                    )
-                }
+                val iconMeta = newIcon.toIconMeta()
 
                 val result = updateWarpIcon.execute(
                     editorPlayerId = player.uniqueId,
@@ -186,5 +112,45 @@ class WarpIconMenu(
         outputPane.addItem(confirmGuiItem, 0, 0)
         gui.outputComponent.addPane(Slot.fromXY(0, 0), outputPane)
         gui.show(player)
+    }
+
+    /**
+     * Bedrock players can't drag an item into a slot, so they hold the item they want and tap a button instead.
+     */
+    private fun openBedrockForm() {
+        val buttons = listOf(
+            BedrockForms.Button(
+                localizationProvider.get(player.uniqueId, LocalizationKeys.BEDROCK_ICON_USE_HELD),
+                BedrockForms.Icons.WAYSTONE
+            ) {
+                val heldItem = player.inventory.itemInMainHand
+                if (heldItem.type == Material.AIR) {
+                    player.sendActionBar(Component.text(
+                        localizationProvider.get(player.uniqueId, LocalizationKeys.BEDROCK_ICON_EMPTY_HAND)
+                    ).color(PrimaryColourPalette.FAILED.color))
+                    openBedrockForm()
+                } else {
+                    updateWarpIcon.execute(
+                        editorPlayerId = player.uniqueId,
+                        warpId = warp.id,
+                        materialName = heldItem.type.name,
+                        iconMeta = heldItem.toIconMeta(),
+                        bypassOwnership = player.hasPermission("waystonewarps.bypass.icon"),
+                    )
+                    menuNavigator.goBack()
+                }
+            },
+            BedrockForms.Button(
+                localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME),
+                BedrockForms.Icons.BACK
+            ) { menuNavigator.goBack() }
+        )
+
+        BedrockForms.menu(
+            player,
+            localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ICON_TITLE),
+            localizationProvider.get(player.uniqueId, LocalizationKeys.BEDROCK_ICON_INSTRUCTIONS),
+            buttons
+        )
     }
 }

@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.listeners
 
+import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.discovery.DiscoverWarp
 import dev.mizarc.waystonewarps.application.actions.whitelist.GetWhitelistedPlayers
 import dev.mizarc.waystonewarps.application.actions.world.GetWarpAtPosition
@@ -40,6 +41,7 @@ class WaystoneInteractListener(private val configService: ConfigService): Listen
     private val getWarpAtPosition: GetWarpAtPosition by inject()
     private val discoverWarp: DiscoverWarp by inject()
     private val getWhitelistedPlayers: GetWhitelistedPlayers by inject()
+    private val listCoOwners: ListCoOwners by inject()
     private val isValidWarpBase: IsValidWarpBase by inject()
     private val localizationProvider: LocalizationProvider by inject()
     private val warpEventPublisher: WarpEventPublisher by inject()
@@ -67,8 +69,9 @@ class WaystoneInteractListener(private val configService: ConfigService): Listen
             player.swingMainHand()
             event.isCancelled = true
             val isOwner = warp.playerId == player.uniqueId
+            val isCoOwner = listCoOwners.execute(warp.id).contains(player.uniqueId)
             val canOpenOtherMenu = player.hasPermission(openOtherMenuPermission)
-            val isAdminMenuOpenAttempt = !isOwner && canOpenOtherMenu && player.isSneaking
+            val isAdminMenuOpenAttempt = !isOwner && !isCoOwner && canOpenOtherMenu && player.isSneaking
 
             if (warp.accessLevel == WarpAccess.PRIVATE && !isOwner && !isAdminMenuOpenAttempt
                     && !player.hasPermission("waystonewarps.bypass.private_access")
@@ -87,8 +90,8 @@ class WaystoneInteractListener(private val configService: ConfigService): Listen
             particleLocation.y += 0.5
             particleLocation.z += 0.5
 
-            // Waystone owner path.
-            if (it.playerId == player.uniqueId) {
+            // Waystone owner or co-owner path.
+            if (isOwner || isCoOwner) {
                 if (configService.allowWarpsMenuViaWaystone()) {
                     if (event.player.isSneaking) {
                         menuNavigator.openMenu(WarpManagementMenu(player, menuNavigator, it))

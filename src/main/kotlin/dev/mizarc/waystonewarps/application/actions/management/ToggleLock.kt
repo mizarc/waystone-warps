@@ -1,17 +1,19 @@
 package dev.mizarc.waystonewarps.application.actions.management
 
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import java.util.UUID
 
 class ToggleLock(private val warpRepository: WarpRepository,
-                 private val warpEventPublisher: WarpEventPublisher) {
+                 private val warpEventPublisher: WarpEventPublisher,
+                 private val coOwnerRepository: CoOwnerRepository) {
     fun execute(playerId: UUID, warpId: UUID, bypassOwnership: Boolean = false, canSetServer: Boolean = false): Result<Unit> {
         val warp = warpRepository.getById(warpId) ?: return Result.failure(Exception("Warp not found"))
 
-        // Check if the player owns the warp
-        if (warp.playerId != playerId && !bypassOwnership) {
+        // Check if the player owns or co-owns the warp
+        if (warp.playerId != playerId && !bypassOwnership && !coOwnerRepository.isCoOwner(warpId, playerId)) {
             return Result.failure(Exception("Not authorized"))
         }
 
