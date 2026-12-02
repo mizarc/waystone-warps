@@ -6,7 +6,6 @@ on:
       - main
       - staging
       - release/*
-      - development
   pull_request:
     branches:
       - '**'
