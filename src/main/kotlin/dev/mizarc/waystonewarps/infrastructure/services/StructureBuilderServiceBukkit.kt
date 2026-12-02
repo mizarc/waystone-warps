@@ -71,19 +71,38 @@ class StructureBuilderServiceBukkit(private val scheduler: PlatformScheduler, pr
         }
     }
 
+    /** Skins that were already reported as missing, so the log isn't flooded on every rebuild. */
+    private val reportedMissingSkins = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * The blocks for the waystone's skin. A skin that is no longer in the config (or is malformed) is replaced by
+     * the default skin from the config, and by plain smooth stone if that is broken too. Only what is built changes.
+     * The waystone's saved skin is left alone, so it looks right again if the skin is added back to the config.
+     */
     private fun getStructureBlocks(warp: Warp): List<Material> {
-        val defaultStructureBlocks = listOf(Material.SMOOTH_STONE, Material.LODESTONE, Material.SMOOTH_STONE,
-            Material.SMOOTH_STONE, Material.SMOOTH_STONE_SLAB
-        )
+        readSkin(warp.block)?.let { return it }
+
+        val defaultName = configService.getDefaultSkin()
+        if (reportedMissingSkins.add(warp.block)) {
+            Bukkit.getLogger().warning("The waystone skin '${warp.block}' is missing from waystone_skins in config.yml " +
+                "or is not 5 valid blocks. Waystones using it are shown with the default skin '$defaultName' instead.")
+        }
+        readSkin(defaultName)?.let { return it }
+        if (reportedMissingSkins.add("default:$defaultName")) {
+            Bukkit.getLogger().warning("default_waystone_skin '$defaultName' is not a valid skin in waystone_skins. " +
+                "Using smooth stone.")
+        }
+        return listOf(Material.SMOOTH_STONE, Material.LODESTONE, Material.SMOOTH_STONE,
+            Material.SMOOTH_STONE, Material.SMOOTH_STONE_SLAB)
+    }
+
+    /** The five blocks of a skin, or null if the skin doesn't exist or isn't made of five valid blocks. */
+    private fun readSkin(name: String): List<Material>? {
         return try {
-            val blocks = configService.getStructureBlocks(warp.block)
-            if (blocks.count() == 5) {
-                blocks.map { Material.valueOf(it) }
-            } else {
-                defaultStructureBlocks
-            }
+            val blocks = configService.getStructureBlocks(name)
+            if (blocks.size == 5) blocks.map { Material.valueOf(it) } else null
         } catch (_: IllegalArgumentException) {
-            defaultStructureBlocks
+            null
         }
     }
 

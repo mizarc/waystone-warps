@@ -27,6 +27,9 @@ interface ConfigService {
     fun isExtraWarpCostMenu(): Boolean
     fun getPlatformReplaceBlocks(): Set<String>
     fun getAllSkinTypes(): List<String>
+
+    /** The skin used when a waystone's own skin no longer exists. The name of an entry in the skin list. */
+    fun getDefaultSkin(): String
     fun getStructureBlocks(blockType: String): List<String>
     fun allowWarpsMenuViaCompass(): Boolean
     fun allowWarpsMenuViaWaystone(): Boolean

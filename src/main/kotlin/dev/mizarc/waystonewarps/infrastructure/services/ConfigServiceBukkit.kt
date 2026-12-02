@@ -135,6 +135,10 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
         return configFile.getConfigurationSection("waystone_skins")?.getKeys(false)?.toList() ?: emptyList()
     }
 
+    override fun getDefaultSkin(): String {
+        return configFile.getString("default_waystone_skin", "SMOOTH_STONE").toString().trim()
+    }
+
     override fun getStructureBlocks(blockType: String): List<String> {
         if (blockType !in getAllSkinTypes()) return emptyList()
         return configFile.getStringList("waystone_skins.$blockType")

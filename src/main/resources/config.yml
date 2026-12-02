@@ -6,7 +6,7 @@
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 1
+config_version: 2
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -184,7 +184,7 @@ warp_groups_enabled: false
 
 # The skins players can choose for their waystone. Each entry is a name (shown to players) followed by the five
 # blocks that make up the waystone. Use Bukkit material names, and add your own entries in the same format.
-# Changing a skin uses up one of the skin's primary block. The five blocks must be in the following order:
+# The five blocks must be in the following order:
 #
 #    ------    < 1 Upper Block
 #   --------
@@ -285,6 +285,12 @@ waystone_skins:
     - WAXED_OXIDIZED_CUT_COPPER
     - WAXED_OXIDIZED_CUT_COPPER
     - WAXED_OXIDIZED_CUT_COPPER_SLAB
+
+# The skin shown for a waystone whose own skin is missing from the list above (for example a skin that was removed
+# from this file after waystones were already using it). Must be one of the names listed under waystone_skins.
+# Only what is shown changes; the waystone keeps its saved skin and looks right again if the skin is added back.
+# If this name is not in the list either, smooth stone is used.
+default_waystone_skin: SMOOTH_STONE
 
 # Blocks that will be replaced with a solid platform when teleport to a waystone
 # occurs. A list of Bukkit material names. It is recommended to add blocks that players are able to fall through
