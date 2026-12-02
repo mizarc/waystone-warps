@@ -1,2 +1,2 @@
-rootProject.name = "WaystoneWarps"
+rootProject.name = "Waystones"
 
