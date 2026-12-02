@@ -20,6 +20,8 @@ import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
+import dev.mizarc.waystonewarps.application.services.PaymentService
+import dev.mizarc.waystonewarps.interaction.utils.CostText
 import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
 import org.bukkit.block.BlockFace
 
@@ -29,6 +31,7 @@ import org.bukkit.block.BlockFace
 class WarpCreateCommand : BaseCommand(), KoinComponent {
 
     private val createWarp: CreateWarp by inject()
+    private val paymentService: PaymentService by inject()
     private val localization: LocalizationProvider by inject()
     private val configService: ConfigService by inject()
     private val isValidWarpBase: IsValidWarpBase by inject()
@@ -93,7 +96,8 @@ class WarpCreateCommand : BaseCommand(), KoinComponent {
             name = name,
             position3D = position,
             worldId = worldId,
-            baseBlock = baseBlockType
+            baseBlock = baseBlockType,
+            itemPayment = CreateWarp.ItemPayment.FROM_INVENTORY
         )
 
         when (result) {
@@ -117,6 +121,16 @@ class WarpCreateCommand : BaseCommand(), KoinComponent {
                     localization.get(playerId, LocalizationKeys.CONDITION_NAMING_EXISTING)
                 )
             }
+            is CreateWarpResult.CannotAfford -> {
+                player.sendMessage(
+                    localization.get(
+                        playerId, LocalizationKeys.CONDITION_NAMING_CANNOT_AFFORD,
+                        CostText.describe(result.cost, playerId, localization, paymentService)
+                    )
+                )
+            }
+            // Item costs are taken straight from the inventory here, so the player is never asked to hand them over
+            is CreateWarpResult.PaymentRequired -> {}
         }
 
     }

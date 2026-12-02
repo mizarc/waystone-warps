@@ -10,4 +10,10 @@ sealed class CreateWarpResult {
     data object NameAlreadyExists : CreateWarpResult()
     data object NameCannotBeBlank : CreateWarpResult()
     data object LimitExceeded : CreateWarpResult()
+
+    /** The waystone costs items, and the player has to hand them over first. Nothing was created. */
+    data class PaymentRequired(val cost: PaymentCost) : CreateWarpResult()
+
+    /** The player can't afford the cost of an extra waystone. Nothing was created or charged. */
+    data class CannotAfford(val cost: PaymentCost) : CreateWarpResult()
 }

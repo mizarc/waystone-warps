@@ -15,9 +15,8 @@ import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
 import dev.mizarc.waystonewarps.domain.whitelist.WhitelistRepository
 import dev.mizarc.waystonewarps.infrastructure.mappers.toLocation
-import io.papermc.paper.datacomponent.DataComponentTypes
-import net.kyori.adventure.key.Key
-import net.milkbowl.vault.economy.Economy
+import dev.mizarc.waystonewarps.application.results.PaymentCost
+import dev.mizarc.waystonewarps.application.services.PaymentService
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
@@ -35,7 +34,7 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
                                  private val whitelistRepository: WhitelistRepository,
                                  private val playerStateRepository: PlayerStateRepository,
                                  private val scheduler: SchedulerService,
-                                 private val economy: Economy?,
+                                 private val paymentService: PaymentService,
                                  private val townyService: TownyService?,
                                  private val worldGroupService: WorldGroupService?): TeleportationService {
     private val activeTeleportations = ConcurrentHashMap<UUID, PendingTeleport>()
@@ -252,95 +251,23 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
         return (min + (max - min) * ratio).toInt().coerceIn(min, max).toDouble()
     }
 
+    private fun teleportCost(warp: Warp, player: Player): PaymentCost = PaymentCost(
+        type = configService.getTeleportCostType(),
+        item = configService.getTeleportCostItem(),
+        itemModel = configService.getTeleportCostItemModel().takeIf { it.isNotBlank() },
+        amount = calculateCostInternal(player, warp)
+    )
+
     private fun hasCost(player: Player, warp: Warp): Boolean {
         if (!configService.isTeleportCostEnabled()) return true
         if (player.hasPermission("waystonewarps.bypass.cost")) return true
-        val teleportCost = calculateCostInternal(player, warp)
-
-        return when (configService.getTeleportCostType()) {
-            CostType.ITEM -> {
-                val material = try {
-                    Material.valueOf(configService.getTeleportCostItem())
-                } catch (_: IllegalArgumentException) {
-                    Material.ENDER_PEARL
-                }
-                val itemModel = configService.getTeleportCostItemModel().takeIf { it.isNotBlank() }
-                hasEnoughItems(player, material, teleportCost, itemModel)
-            }
-            CostType.MONEY -> hasEnoughMoney(player, teleportCost)
-            CostType.XP -> hasEnoughXp(player, teleportCost)
-        }
+        return paymentService.canAfford(player.uniqueId, teleportCost(warp, player))
     }
 
     private fun deductCost(player: Player, warp: Warp) {
         if (!configService.isTeleportCostEnabled()) return
         if (player.hasPermission("waystonewarps.bypass.cost")) return
-        val teleportCost = calculateCostInternal(player, warp)
-        when (configService.getTeleportCostType()) {
-            CostType.ITEM -> {
-                val material = try {
-                    Material.valueOf(configService.getTeleportCostItem())
-                } catch (_: IllegalArgumentException) {
-                    Material.ENDER_PEARL
-                }
-                val itemModel = configService.getTeleportCostItemModel().takeIf { it.isNotBlank() }
-                removeItems(player, material, teleportCost, itemModel)
-            }
-            CostType.MONEY -> subtractMoney(player, teleportCost)
-            CostType.XP -> subtractXp(player, teleportCost)
-        }
-    }
-
-    private fun itemMatches(item: org.bukkit.inventory.ItemStack, itemMaterial: Material, itemModel: String?): Boolean {
-        if (item.type != itemMaterial) return false
-        if (itemModel == null) return true
-        val model = item.getData(DataComponentTypes.ITEM_MODEL) ?: return false
-        return model == Key.key(itemModel)
-    }
-
-    private fun hasEnoughItems(player: Player, itemMaterial: Material, teleportCost: Double, itemModel: String?): Boolean {
-        var count = teleportCost.toInt()
-        if (count <= 0) return true
-        for (item in player.inventory.contents.filterNotNull()) {
-            if (itemMatches(item, itemMaterial, itemModel)) {
-                val removeAmount = minOf(item.amount, count)
-                count -= removeAmount
-                if (count <= 0) {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-
-    private fun removeItems(player: Player, itemMaterial: Material, teleportCost: Double, itemModel: String?) {
-        var count = teleportCost.toInt()
-        for (item in player.inventory.contents.filterNotNull()) {
-            if (itemMatches(item, itemMaterial, itemModel)) {
-                val removeAmount = minOf(item.amount, count)
-                item.amount -= removeAmount
-                count -= removeAmount
-                if (count <= 0) {
-                    break
-                }
-            }
-        }
-    }
-
-    private fun hasEnoughMoney(player: Player, teleportCost: Double): Boolean {
-        return economy?.has(player, teleportCost) == true
-    }
-
-    private fun subtractMoney(player: Player, teleportCost: Double) {
-        economy?.withdrawPlayer(player, teleportCost)
-    }
-
-    private fun hasEnoughXp(player: Player, teleportCost: Double): Boolean {
-        return player.level >= teleportCost
-    }
-
-    private fun subtractXp(player: Player, teleportCost: Double) {
-        player.giveExpLevels(-teleportCost.toInt())
+        paymentService.charge(player.uniqueId, teleportCost(warp, player))
     }
 
     private fun getLandingOffset(playerYaw: Float): Pair<Int, Int> {

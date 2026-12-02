@@ -1,6 +1,7 @@
 package dev.mizarc.waystonewarps.infrastructure.services
 
 import dev.mizarc.waystonewarps.application.services.ConfigService
+import dev.mizarc.waystonewarps.application.services.ExtraCostScaleMode
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
 import org.bukkit.configuration.file.FileConfiguration
 
@@ -62,6 +63,50 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
 
     override fun getTeleportCostScaleDistance(): Double {
         return configFile.getDouble("teleport_cost_scale_distance", 10000.0)
+    }
+
+    override fun getMaximumWarpLimit(): Int {
+        return configFile.getInt("maximum_warp_limit", 0)
+    }
+
+    override fun getExtraWarpCostType(): CostType {
+        return runCatching {
+            CostType.valueOf(configFile.getString("extra_warp_cost_type", "ITEM").toString().uppercase())
+        }.getOrDefault(CostType.ITEM)
+    }
+
+    override fun getExtraWarpCostItem(): String {
+        return configFile.getString("extra_warp_cost_item", "DIAMOND").toString()
+    }
+
+    override fun getExtraWarpCostItemModel(): String {
+        return configFile.getString("extra_warp_cost_item_model", "").toString()
+    }
+
+    override fun getExtraWarpCostStart(): Double {
+        return configFile.getDouble("extra_warp_cost_start", 5.0).coerceAtLeast(0.0)
+    }
+
+    override fun getExtraWarpCostIncrease(): Double {
+        return configFile.getDouble("extra_warp_cost_increase", 1.2).coerceAtLeast(0.0)
+    }
+
+    override fun getExtraWarpCostScaleEvery(): Int {
+        return configFile.getInt("extra_warp_cost_scale_every", 1).coerceAtLeast(0)
+    }
+
+    override fun getExtraWarpCostScaleMode(): ExtraCostScaleMode {
+        return runCatching {
+            ExtraCostScaleMode.valueOf(configFile.getString("extra_warp_cost_scale_mode", "ADDITIVE").toString().uppercase())
+        }.getOrDefault(ExtraCostScaleMode.ADDITIVE)
+    }
+
+    override fun isExtraWarpCostRefund(): Boolean {
+        return configFile.getBoolean("extra_warp_cost_refund", true)
+    }
+
+    override fun isExtraWarpCostMenu(): Boolean {
+        return configFile.getBoolean("extra_warp_cost_menu", true)
     }
 
     override fun getPlatformReplaceBlocks(): Set<String> {

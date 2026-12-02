@@ -7,6 +7,53 @@ plugin_language: EN
 # Players can override this with a numeric permission, such as waystone.4 or waystone.19.
 warp_limit: 3
 
+# Extra waystones: players can pay for waystones past their warp limit.
+# Treat the warp limit above as the number of free waystones. Past it, each extra waystone costs something, which
+# grows with every extra one the player owns. The settings below only apply when maximum_warp_limit is not 0.
+#
+# The most waystones a player can own in total, counting the free ones:
+#   0  - Off. The warp limit above is a hard limit.
+#   -1 - No ceiling. Players can keep paying for more.
+#   any other number - The hard limit, such as 10 for 3 free waystones and 7 paid ones.
+maximum_warp_limit: 0
+
+# What extra waystones are paid with. This can be set to ITEM, XP or MONEY. MONEY needs Vault and an economy plugin.
+extra_warp_cost_type: ITEM
+
+# The item used when the cost type is ITEM.
+extra_warp_cost_item: DIAMOND
+
+# If set, only items with this exact item_model component are accepted. Leave empty to accept any item of the
+# material above.
+extra_warp_cost_item_model: ""
+
+# What the first extra waystone costs. This is the amount of items, of xp levels, or of money.
+extra_warp_cost_start: 5
+
+# How much the cost grows each time it scales. It cannot be negative.
+extra_warp_cost_increase: 1.2
+
+# The cost scales after this many extra waystones. 1 scales it with every new waystone, 2 with every second one.
+# 0 means the cost never scales. It cannot be negative.
+extra_warp_cost_scale_every: 1
+
+# How the increase is applied each time the cost scales. This can be set to:
+# - ADDITIVE: The increase is added to the cost. Costs are rounded up when charged.
+# - MULTIPLICATIVE: The cost is multiplied by the increase. Costs are rounded up when charged.
+# - ROUNDED: The same as MULTIPLICATIVE, but costs are rounded to the nearest whole number when charged.
+# Only what the player pays is rounded. The cost behind it keeps its decimals, so a cost of 6.4 charges 7 (or 6 when
+# ROUNDED), and the next cost is still worked out from 6.4. Money is never rounded to whole numbers, only to cents.
+extra_warp_cost_scale_mode: MULTIPLICATIVE
+
+# If a player is paid back when they remove an extra waystone. They get back what their next extra waystone would
+# cost, so placing it again costs the same amount.
+extra_warp_cost_refund: true
+
+# If an ITEM cost is paid in an anvil menu where the player puts the items in. Costs bigger than one stack are paid
+# with shulker boxes, which are given back once the waystone is placed. When false, the items are taken straight from
+# the player's inventory.
+extra_warp_cost_menu: true
+
 # The time it takes for the teleport to occur.
 teleport_timer: 5
 

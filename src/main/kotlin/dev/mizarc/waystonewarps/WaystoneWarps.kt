@@ -1,5 +1,8 @@
 package dev.mizarc.waystonewarps
 
+import dev.mizarc.waystonewarps.application.actions.cost.CalculateExtraWarpCost
+import dev.mizarc.waystonewarps.application.actions.cost.RefundExtraWarpCost
+import dev.mizarc.waystonewarps.infrastructure.services.payment.PaymentServiceBukkit
 import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import co.aikar.commands.PaperCommandManager
 import co.aikar.idb.Database
@@ -142,6 +145,7 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var worldService: WorldService
     private lateinit var hologramService: HologramService
     private lateinit var configService: ConfigService
+    private lateinit var paymentService: PaymentService
     private lateinit var scheduler: SchedulerService
     private lateinit var warpEventPublisher: WarpEventPublisher
     private lateinit var playerLocaleService: PlayerLocaleService
@@ -291,9 +295,10 @@ class WaystoneWarps: JavaPlugin() {
         }
         structureBuilderService = StructureBuilderServiceBukkit(this, configService)
         scheduler = SchedulerServiceBukkit(this)
+        paymentService = PaymentServiceBukkit(economy)
         teleportationService = TeleportationServiceBukkit(
             playerAttributeService, configService, movementMonitorService, whitelistRepository,
-            playerStateRepository, scheduler, economy, townyService, worldGroupService
+            playerStateRepository, scheduler, paymentService, townyService, worldGroupService
         )
         structureParticleService = StructureParticleServiceBukkit(this, discoveryRepository, whitelistRepository)
         playerParticleService = PlayerParticleServiceBukkit(this, playerAttributeService)
@@ -359,14 +364,19 @@ class WaystoneWarps: JavaPlugin() {
             single<DiscoveryNotificationRepository> { discoveryNotificationRepository }
             single<WarpGroupRepository> { warpGroupRepository }
             single<ConfigService> { configService }
+            single<PaymentService> { paymentService }
+            single<SchedulerService> { scheduler }
             single<TeleportationService> { teleportationService }
             single<WarpEventPublisher> { warpEventPublisher }
             single<WorldGroupService?> { worldGroupService }
         }
 
         val actions = module {
-            single { CreateWarp(warpRepository, playerAttributeService, structureBuilderService,
+            single { CalculateExtraWarpCost(warpRepository, playerAttributeService, configService) }
+            single { RefundExtraWarpCost(get(), paymentService, configService) }
+            single { CreateWarp(warpRepository, structureBuilderService,
                 discoveryRepository, structureParticleService, hologramService, warpEventPublisher,
+                get(), paymentService,
                 { MenuIcons.material("default.waystone_icon").name }) }
             single { GetWarpPlayerAccess(discoveryRepository) }
             single { GetPlayerWarpAccess(discoveryRepository, warpRepository) }

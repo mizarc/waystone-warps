@@ -16,6 +16,16 @@ interface ConfigService {
     fun getTeleportCostMin(): Int
     fun getTeleportCostMax(): Int
     fun getTeleportCostScaleDistance(): Double
+    fun getMaximumWarpLimit(): Int
+    fun getExtraWarpCostType(): CostType
+    fun getExtraWarpCostItem(): String
+    fun getExtraWarpCostItemModel(): String
+    fun getExtraWarpCostStart(): Double
+    fun getExtraWarpCostIncrease(): Double
+    fun getExtraWarpCostScaleEvery(): Int
+    fun getExtraWarpCostScaleMode(): ExtraCostScaleMode
+    fun isExtraWarpCostRefund(): Boolean
+    fun isExtraWarpCostMenu(): Boolean
     fun getPlatformReplaceBlocks(): Set<String>
     fun getAllSkinTypes(): List<String>
     fun getStructureBlocks(blockType: String): List<String>

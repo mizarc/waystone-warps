@@ -1,7 +1,10 @@
 package dev.mizarc.waystonewarps.interaction.listeners
 
 import com.destroystokyo.paper.event.block.BlockDestroyEvent
+import dev.mizarc.waystonewarps.application.actions.cost.RefundExtraWarpCost
 import dev.mizarc.waystonewarps.application.actions.world.BreakWarpBlock
+import dev.mizarc.waystonewarps.application.services.PaymentService
+import dev.mizarc.waystonewarps.interaction.utils.CostText
 import dev.mizarc.waystonewarps.application.actions.world.GetWarpAtPosition
 import dev.mizarc.waystonewarps.application.results.BreakWarpResult
 import dev.mizarc.waystonewarps.domain.warps.Warp
@@ -33,6 +36,8 @@ import java.util.*
 class WaystoneDestructionListener: Listener, KoinComponent {
     private val getWarpAtPosition: GetWarpAtPosition by inject()
     private val breakWarpBlock: BreakWarpBlock by inject()
+    private val refundExtraWarpCost: RefundExtraWarpCost by inject()
+    private val paymentService: PaymentService by inject()
     private val localizationProvider: LocalizationProvider by inject()
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -177,5 +182,16 @@ class WaystoneDestructionListener: Listener, KoinComponent {
         player.sendActionBar(
             Component.text(message)
                 .color(TextColor.color(85, 255, 85)))
+
+        // Owners get back what an extra waystone cost, if the server pays that back
+        if (warp.playerId == player.uniqueId) {
+            refundExtraWarpCost.execute(player.uniqueId)?.let { cost ->
+                player.sendMessage(Component.text(localizationProvider.get(
+                    player.uniqueId,
+                    LocalizationKeys.FEEDBACK_WAYSTONE_REFUNDED,
+                    CostText.describe(cost, player.uniqueId, localizationProvider, paymentService)
+                )).color(TextColor.color(85, 255, 85)))
+            }
+        }
     }
 }
