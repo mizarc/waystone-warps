@@ -1,10 +1,21 @@
-# The language of text elements.
-# EN - Original
-# add more <?>.properties files in the override folder to
+# Waystone Warps configuration.
+# Run "/waystonewarps reload" (alias "/ww reload", permission waystonewarps.admin.reload) after editing this file.
+# The reload also re-reads the language files, icons.yml, BlueMap and Bedrock settings.
+# Other files in the plugin folder:
+#   icons.yml        - the item shown for each menu button. Only list the buttons you want to change.
+#   lang/overrides/  - copy a language file from lang/defaults here to change any text.
+
+# The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
+# zh_cn.properties). To change only some texts, use lang/overrides instead.
 plugin_language: EN
 
-# The amount of waystone warps a player is allowed to create.
-# Players can override this with a numeric permission, such as waystone.4 or waystone.19.
+# ----------------------------------------------------------------------------------------------------------------
+# Waystone limits
+# ----------------------------------------------------------------------------------------------------------------
+
+# The amount of waystones a player can own for free.
+# Players can get a different amount with the numeric permission waystonewarps.warp_limit.<number>,
+# for example waystonewarps.warp_limit.10. Whole number, 0 or higher.
 warp_limit: 3
 
 # Extra waystones: players can pay for waystones past their warp limit.
@@ -20,7 +31,7 @@ maximum_warp_limit: 0
 # What extra waystones are paid with. This can be set to ITEM, XP or MONEY. MONEY needs Vault and an economy plugin.
 extra_warp_cost_type: ITEM
 
-# The item used when the cost type is ITEM.
+# The item used when the cost type is ITEM. Any Bukkit material name, such as DIAMOND or EMERALD.
 extra_warp_cost_item: DIAMOND
 
 # If set, only items with this exact item_model component are accepted. Leave empty to accept any item of the
@@ -28,6 +39,7 @@ extra_warp_cost_item: DIAMOND
 extra_warp_cost_item_model: ""
 
 # What the first extra waystone costs. This is the amount of items, of xp levels, or of money.
+# Can have decimals. Cannot be negative.
 extra_warp_cost_start: 5
 
 # How much the cost grows each time it scales. It cannot be negative.
@@ -45,33 +57,44 @@ extra_warp_cost_scale_every: 1
 # ROUNDED), and the next cost is still worked out from 6.4. Money is never rounded to whole numbers, only to cents.
 extra_warp_cost_scale_mode: MULTIPLICATIVE
 
-# If a player is paid back when they remove an extra waystone. They get back what their next extra waystone would
-# cost, so placing it again costs the same amount.
+# If a player is paid back when they remove an extra waystone. They get back exactly what they paid for it.
+# Waystones that were free, or placed before this was recorded, refund nothing. XP is refunded as experience points.
+# true or false.
 extra_warp_cost_refund: true
 
 # If an ITEM cost is paid in an anvil menu where the player puts the items in. Costs bigger than one stack are paid
 # with shulker boxes, which are given back once the waystone is placed. When false, the items are taken straight from
-# the player's inventory.
+# the player's inventory. true or false.
 extra_warp_cost_menu: true
 
-# The time it takes for the teleport to occur.
+# How far (in blocks) a waystone can be moved from where it currently stands using a move item.
+# This stops moving a waystone from being used as free, unlimited-distance travel. Moving between the overworld and
+# the nether is measured in overworld-equivalent blocks. Players with the waystonewarps.bypass.relocate permission
+# ignore this limit. Can have decimals.
+warp_move_radius: 500.0
+
+# ----------------------------------------------------------------------------------------------------------------
+# Teleporting
+# ----------------------------------------------------------------------------------------------------------------
+
+# The time in seconds a player has to wait before the teleport happens. 0 teleports instantly. Moving cancels it.
 teleport_timer: 5
 
-# The cooldown in seconds after a successful teleport before the player can use a waystone again.
+# The cooldown in seconds after a successful teleport before the player can use a waystone again. 0 for none.
 teleport_cooldown: 30
 
 # If waystone teleportation should charge players.
-# When false, all teleport cost settings below are ignored.
+# When false, all teleport cost settings below are ignored. true or false.
 teleport_cost: false
 
 # The type of cost that is required for teleportation. This can be set to:
 # - ITEM
 # - XP
-# - MONEY
+# - MONEY (needs Vault and an economy plugin)
 teleport_cost_type: ITEM
 
 # If the cost type is set to item, this value will be used to determine what
-# item to consume on teleport.
+# item to consume on teleport. Any Bukkit material name.
 teleport_cost_item: ENDER_PEARL
 
 # If set, only items with this exact item_model component will be accepted as
@@ -84,7 +107,7 @@ teleport_cost_item_model: ""
 teleport_cost_amount: 4
 
 # If enabled, the teleport cost scales with the distance to the destination waystone.
-# Only applies when teleport_cost_type is set to ITEM.
+# Only applies when teleport_cost_type is set to ITEM. true or false.
 teleport_cost_distance_scaling: true
 
 # The minimum cost (in items) when distance scaling is enabled. Used for very short distances.
@@ -95,6 +118,7 @@ teleport_cost_max: 30
 
 # The distance (in blocks) at which the maximum cost is reached.
 # Uses a square-root curve, so costs rise quickly at short range and flatten at long range.
+# The final cost is rounded to the nearest whole number.
 teleport_cost_scale_distance: 10000.0
 
 # The teleport cost settings above are the defaults for every world. A world can override any of them, and the
@@ -115,36 +139,49 @@ teleport_cost_scale_distance: 10000.0
 # the maximum. Teleports between two different worlds of the same kind of dimension still cost the maximum.
 # The distance cost rises along the curve above and stops at the maximum, so raise a world's max (see above) if you
 # want travel in the nether to be able to cost more than the overworld.
+# true or false.
 teleport_cost_dimension_scaling: false
 
-# How many overworld blocks one block counts as in the nether.
+# How many overworld blocks one block counts as in the nether. Must be above 0.
 teleport_cost_nether_multiplier: 8.0
 
-# How many overworld blocks one block counts as in the end.
+# How many overworld blocks one block counts as in the end. Must be above 0.
 teleport_cost_end_multiplier: 16.0
 
-# If the player can open the warp list menu via right-clicking on a compass.
+# ----------------------------------------------------------------------------------------------------------------
+# Menus and display
+# ----------------------------------------------------------------------------------------------------------------
+
+# If the player can open the warp list menu via right-clicking on a compass. true or false.
 warps_menu_via_compass: true
 
 # If the player can open the warp list menu via right-clicking on a waystone.
-# This replaces warp management menu to be shift-right click instead.
+# This replaces warp management menu to be shift-right click instead. true or false.
 warps_menu_via_waystone: false
 
-# If a hologram should display above the waystone showing its name and location.
+# If a hologram should display above the waystone showing its name and location. true or false.
 holograms_enabled: true
 
-# If world name should be displayed with coordinates in warp menu.
+# If world name should be displayed with coordinates in warp menu. true or false.
 world_name_enabled: true
 
-# If a boss bar should be displayed during teleport countdown.
+# If a boss bar should be displayed during teleport countdown. true or false.
 boss_bar_enabled: false
 
 # If the warp group system should be enabled, allowing you to tag warps to appear in a given category.
+# Groups are created and edited by players with the waystonewarps.admin.manage_groups permission. true or false.
 warp_groups_enabled: false
 
-# The blocks that can be used to transform the waystone appearance. This
-# contains all the required blocks that make up the waystone that must be in the
-# following order:
+# Names of waystones, groups and so on can use colour codes: &6 for a legacy colour, &#RRGGBB for a hex colour, and
+# && for a literal & sign. There is nothing to set for this.
+
+# ----------------------------------------------------------------------------------------------------------------
+# Waystone appearance
+# ----------------------------------------------------------------------------------------------------------------
+
+# The skins players can choose for their waystone. Each entry is a name (shown to players) followed by the five
+# blocks that make up the waystone. Use Bukkit material names, and add your own entries in the same format.
+# The five blocks must be in the following order:
 #
 #    ------    < 1 Upper Block
 #   --------
@@ -247,7 +284,7 @@ waystone_skins:
     - WAXED_OXIDIZED_CUT_COPPER_SLAB
 
 # Blocks that will be replaced with a solid platform when teleport to a waystone
-# occurs. It is recommended to add blocks that players are able to fall through
+# occurs. A list of Bukkit material names. It is recommended to add blocks that players are able to fall through
 # to prevent falling on teleport due to a malformed waystone teleport location.
 platform_replace_blocks:
   - AIR
@@ -429,5 +466,7 @@ bluemap:
   hide_when_zoomed_out_blocks: 16000
 
 # Bedrock (GeyserMC) support. Requires either Geyser-Spigot and/or Floodgate to be installed correctly.
+# Floodgate is optional: the plugin uses Geyser's own API when Floodgate is not installed.
 bedrock:
+  # If Bedrock players get touch-friendly forms instead of chest menus. true or false.
   forms_enabled: true
