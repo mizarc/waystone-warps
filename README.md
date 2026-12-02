@@ -18,7 +18,7 @@ Many thanks to the original plugin creator, Mizarc.
 
 Transform your travels with the Waystones plugin! Craft and place waystones to set up teleportation points throughout your world. Discover new waystones placed by others as you explore and easily teleport between them. Streamline your journey across the world knowing you can always teleport back home in a snap, or simply visit your friends in an instant.
 
-Here are some of the cool features you can expect:
+Here are some of the cool features you can expect from the original plugin:
 - **Physically Grounded** - Warps are bound via a physical waystone structure in the world, making the experience much more immersive.
 - **Intuitive GUI Menus** - Your entire waystone can be managed using click menus. Never need to type a command ever again.
 - **Manage Access Easily** - Limit your waystones to only you, open it up to your friends, or leave it out there for the public to find.
@@ -112,7 +112,7 @@ Here are the different permissions you can set:
 | `waystonewarps.teleport_timer.<number>`    | Sets a player's teleport timer in seconds, for example `waystonewarps.teleport_timer.3` for 3-second timer. Lowest matching value wins.          |
 | `waystonewarps.teleport_timer.*`           | Allows instant teleportation (zero timer).                                                                                                       |
 | `waystonewarps.teleport_cooldown.<number>` | Sets a player's teleport timer in seconds, for example `waystonewarps.teleport_timer.20` for 20-second cooldown. Lowest matching value wins.     |
-| `waystonewarps.teleport_cooldown.*`           | Allows instant teleportation (zero timer).                                                                                                       |
+| `waystonewarps.teleport_cooldown.*`        | Allows instant teleportation (zero timer).                                                                                                       |
 
 ## Building from Source
 
@@ -131,6 +131,10 @@ cd waystone-warps/
 
 The compiled .jar binary can be found in the `build/libs` folder.
 
+## Disclosures
+
+This fork is AI assisted, but comes with strensive cross-checking to prevent any potential problems in production.
+
 ## Support
 
 If you encounter any bugs, crashes, or unexpected behaviour, please [open an issue](https://github.com/storgephobia/waystones/issues) in this repository.
@@ -138,7 +142,3 @@ If you encounter any bugs, crashes, or unexpected behaviour, please [open an iss
 ## License
 
 Waystones is licensed under the permissive MIT license. Please view [LICENSE](LICENSE) for more info.
-
-## AI Disclosure
-
-This fork is AI assisted, but comes with strensive cross-checking to prevent any potential problems in production.
