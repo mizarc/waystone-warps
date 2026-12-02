@@ -160,7 +160,7 @@ warps_menu_via_compass: true
 
 # If the player can open the warp list menu via right-clicking on a waystone.
 # This replaces warp management menu to be shift-right click instead. true or false.
-warps_menu_via_waystone: false
+warps_menu_via_waystone: true
 
 # If a hologram should display above the waystone showing its name and location. true or false.
 holograms_enabled: true
@@ -173,7 +173,7 @@ boss_bar_enabled: false
 
 # If the warp group system should be enabled, allowing you to tag warps to appear in a given category.
 # Groups are created and edited by players with the waystonewarps.admin.manage_groups permission. true or false.
-warp_groups_enabled: false
+warp_groups_enabled: true
 
 # Names of waystones, groups and so on can use colour codes: &6 for a legacy colour, &#RRGGBB for a hex colour, and
 # && for a literal & sign. There is nothing to set for this.
