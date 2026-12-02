@@ -12,27 +12,24 @@ Here are some of the cool features you can expect:
 - **Manage Access Easily** - Limit your waystones to only you, open it up to your friends, or leave it out there for the public to find.
 - **Teleportation Fees** - Let your players work for it! Change teleportation costs between xp, items, or even a provided economy plugin.
 
-Features added by this fork:
+Changes added by this fork:
 - **Bluemap Integration** - Public waystones show up live as markers on bluemap, letting players explore to find waystones.
-- **Bedrock Support*** - GeyserMC or Floodgate players can interact with waystones using built-in Bedrock menus.
+- **Bedrock Support** - GeyserMC & Floodgate players can interact with waystones using built-in Bedrock menus.
+- **Folia Support** - Currently in beta, and supported.
+- **Menu Customization** - Customization of all menu icons via icons.yml file.
+- **Balancing Options** - New optional features to rebalance waystones based on the experience you want to make.
 - **Co-owners** - Let trusted friends manage your waystones, even when you're away.
 - **Bug fixes** - Some bug fixes from the original, and updates to make the plugin work on 26.2+.
 
-<sub> * Bedrock menus are currently in pre-release builds only. </sub>
-
 Planned (not yet added - will mostly be configurable and can be disabled):
-- **Full Menu Customization** - Customization of all menu icons via icons.yml file.
 - **Waystone Skins Revamp** - More customization of waystone appearances, and easier skin installation via skin packs.
-- **Warp-limit Rebalance** - Warps past the limit can be allowed with configurable costs that can increase the more warps you have.
 - **Home & Warps Replacement** - Completely remove the need for any teleportation plugin.
-- **Teleport Cost Rebalance** - Teleportation costs take dimensionality into account—travel relating to the Nether should cost more.
-- **Folia Support** - Self-explanatory. Feels like a can of worms. Don't expect it, but I'll try.
 
 ## Installation
 
 Download the latest release (.jar file) from the releases tab and place it in your server's plugins folder. 
 
-For additional functionality such as per player/rank permissions and warp limits, you must install [Vault](https://www.spigotmc.org/resources/vault.34315/) as well as a compatible permission and chat metadata provider. [LuckPerms](https://luckperms.net/) is a recommended plugin for handling both.
+For additional functionality such as per player/rank permissions and warp limits, you must install [Vault](https://www.spigotmc.org/resources/vault.34315/) as well as a compatible permission and chat metadata provider. [LuckPerms](https://luckperms.net/) is a recommended plugin for handling both. [GeyserMC](https://geysermc.org/) is also highly recommended for bedrock players.
 
 Additionally cross-world warps can be limited to world groups if [Multiverse-Inventories](https://mvplugins.org/inventories/) is installed.
 
