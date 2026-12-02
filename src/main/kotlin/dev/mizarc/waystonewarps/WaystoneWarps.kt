@@ -61,6 +61,7 @@ import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.notifications.DiscoveryNotificationRepository
 import dev.mizarc.waystonewarps.domain.whitelist.WhitelistRepository
 import dev.mizarc.waystonewarps.domain.world.WorldService
+import dev.mizarc.waystonewarps.infrastructure.config.ConfigMigrator
 import dev.mizarc.waystonewarps.infrastructure.localization.PropertiesLocalizationProvider
 import net.milkbowl.vault.chat.Chat
 import org.bukkit.plugin.java.JavaPlugin
@@ -264,8 +265,7 @@ class WaystoneWarps: JavaPlugin() {
 
     private fun initialiseConfig() {
         saveDefaultConfig()
-        reloadConfig()
-        mergeConfig()
+        ConfigMigrator(this).run()
         getResource("config.yml")?.use { defaultConfigStream ->
             val sampleConfigFile = File(dataFolder, "sample-config.yml")
             try {
@@ -274,23 +274,6 @@ class WaystoneWarps: JavaPlugin() {
                 logger.severe("Failed to copy config: ${e.message}")
             }
         } ?: logger.warning("Default config file not found in the plugin resources")
-    }
-
-    private fun mergeConfig() {
-        val defaults = getResource("config.yml")?.use { stream ->
-            YamlConfiguration.loadConfiguration(InputStreamReader(stream))
-        } ?: return
-        var changed = false
-        for (key in defaults.getKeys(true)) {
-            if (!config.isSet(key)) {
-                config.set(key, defaults.get(key))
-                changed = true
-            }
-        }
-        if (changed) {
-            saveConfig()
-            reloadConfig()
-        }
     }
 
     private fun initialiseRepositories() {
@@ -349,8 +332,7 @@ class WaystoneWarps: JavaPlugin() {
      */
     fun reloadSettings(): Boolean {
         return try {
-            reloadConfig()
-            mergeConfig()
+            ConfigMigrator(this).run()
             initialiseLang()
             localizationProvider.reload()
             MenuIcons.load(this)
