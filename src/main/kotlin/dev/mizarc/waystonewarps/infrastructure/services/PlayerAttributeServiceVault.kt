@@ -29,12 +29,12 @@ class PlayerAttributeServiceVault(private val configService: ConfigService,
         return vaultLimit
     }
 
-    override fun getTeleportCost(playerId: UUID): Double {
+    override fun getTeleportCost(playerId: UUID, worldName: String?): Double {
         PermissionWarpCost.get(playerId)?.let { return it }
 
         val vaultCost = metadata.getPlayerInfoDouble(
             Bukkit.getServer().worlds[0].name, Bukkit.getPlayer(playerId),
-            "waystonewarps.teleport_cost", configService.getTeleportCostAmount()
+            "waystonewarps.teleport_cost", configService.getTeleportCostSettings(worldName).amount
             ).takeIf { it > -1.0 } ?: -1.0
             
         // Check if Vault metadata has free value (-1 is treated as free)

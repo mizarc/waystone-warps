@@ -17,9 +17,11 @@ import dev.mizarc.waystonewarps.domain.whitelist.WhitelistRepository
 import dev.mizarc.waystonewarps.infrastructure.mappers.toLocation
 import dev.mizarc.waystonewarps.application.results.PaymentCost
 import dev.mizarc.waystonewarps.application.services.PaymentService
+import dev.mizarc.waystonewarps.application.actions.cost.TeleportDistanceCost
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
+import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.block.data.type.Snow
 import org.bukkit.entity.Player
@@ -218,14 +220,28 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
     }
 
     override fun calculateCost(playerId: UUID, warp: Warp): Int {
-        if (!configService.isTeleportCostEnabled()) return 0
-        val player = Bukkit.getPlayer(playerId) ?: return configService.getTeleportCostMax()
+        val settings = configService.getTeleportCostSettings(Bukkit.getWorld(warp.worldId)?.name)
+        if (!settings.enabled) return 0
+        val player = Bukkit.getPlayer(playerId) ?: return settings.max
         if (player.hasPermission("waystonewarps.bypass.cost")) return 0
         return calculateCostInternal(player, warp).toInt()
     }
 
+    /** How far a world's X and Z count in overworld blocks. Only differs from 1 when dimension scaling is on. */
+    private fun coordinateScale(world: World): Double {
+        if (!configService.isTeleportCostDimensionScaling()) return 1.0
+        return when (world.environment) {
+            World.Environment.NETHER -> configService.getTeleportCostNetherMultiplier()
+            World.Environment.THE_END -> configService.getTeleportCostEndMultiplier()
+            else -> 1.0
+        }
+    }
+
     private fun calculateCostInternal(player: Player, warp: Warp): Double {
-        val baseCost = playerAttributeService.getTeleportCost(player.uniqueId)
+        // The world being teleported to decides which cost settings apply
+        val destination = Bukkit.getWorld(warp.worldId)
+        val settings = configService.getTeleportCostSettings(destination?.name)
+        val baseCost = playerAttributeService.getTeleportCost(player.uniqueId, destination?.name)
 
         // Same-town travel is free (same world only; cross-world towns are not considered)
         if (townyService != null && player.world.uid == warp.worldId) {
@@ -233,39 +249,42 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
             if (townyService.hasFreeTravel(player.location, warpLocation)) return 0.0
         }
 
-        if (configService.getTeleportCostType() != CostType.ITEM) return baseCost
-        if (!configService.isTeleportCostDistanceScaling()) return baseCost
+        if (settings.type != CostType.ITEM) return baseCost
+        if (!settings.distanceScaling) return baseCost
+        if (destination == null) return settings.max.toDouble()
 
-        val min = configService.getTeleportCostMin()
-        val max = configService.getTeleportCostMax()
-        val scaleDistance = configService.getTeleportCostScaleDistance()
+        // Different worlds always cost the most, unless dimension scaling is on and the two are different kinds of
+        // dimension (such as overworld and nether), whose coordinates can be compared once scaled
+        val sameWorld = player.world.uid == warp.worldId
+        val comparable = configService.isTeleportCostDimensionScaling() &&
+                player.world.environment != destination.environment
+        if (!sameWorld && !comparable) return settings.max.toDouble()
 
-        // Cross-world teleport always costs max
-        if (player.world.uid != warp.worldId) return max.toDouble()
-
-        val dx = player.location.x - warp.position.x
-        val dz = player.location.z - warp.position.z
-        val distance = Math.sqrt(dx * dx + dz * dz)
-
-        val ratio = Math.sqrt(distance / scaleDistance).coerceIn(0.0, 1.0)
-        return (min + (max - min) * ratio).toInt().coerceIn(min, max).toDouble()
+        val distance = TeleportDistanceCost.distance(
+            player.location.x, player.location.z, coordinateScale(player.world),
+            warp.position.x.toDouble(), warp.position.z.toDouble(), coordinateScale(destination)
+        )
+        return TeleportDistanceCost.cost(distance, settings.min, settings.max, settings.scaleDistance).toDouble()
     }
 
-    private fun teleportCost(warp: Warp, player: Player): PaymentCost = PaymentCost(
-        type = configService.getTeleportCostType(),
-        item = configService.getTeleportCostItem(),
-        itemModel = configService.getTeleportCostItemModel().takeIf { it.isNotBlank() },
-        amount = calculateCostInternal(player, warp)
-    )
+    private fun teleportCost(warp: Warp, player: Player): PaymentCost {
+        val settings = configService.getTeleportCostSettings(Bukkit.getWorld(warp.worldId)?.name)
+        return PaymentCost(
+            type = settings.type,
+            item = settings.item,
+            itemModel = settings.itemModel.takeIf { it.isNotBlank() },
+            amount = calculateCostInternal(player, warp)
+        )
+    }
 
     private fun hasCost(player: Player, warp: Warp): Boolean {
-        if (!configService.isTeleportCostEnabled()) return true
+        if (!configService.getTeleportCostSettings(Bukkit.getWorld(warp.worldId)?.name).enabled) return true
         if (player.hasPermission("waystonewarps.bypass.cost")) return true
         return paymentService.canAfford(player.uniqueId, teleportCost(warp, player))
     }
 
     private fun deductCost(player: Player, warp: Warp) {
-        if (!configService.isTeleportCostEnabled()) return
+        if (!configService.getTeleportCostSettings(Bukkit.getWorld(warp.worldId)?.name).enabled) return
         if (player.hasPermission("waystonewarps.bypass.cost")) return
         paymentService.charge(player.uniqueId, teleportCost(warp, player))
     }

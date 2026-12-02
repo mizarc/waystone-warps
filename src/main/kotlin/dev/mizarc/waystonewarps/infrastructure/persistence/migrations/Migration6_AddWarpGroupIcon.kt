@@ -7,7 +7,7 @@ class Migration6_AddWarpGroupIcon : Migration {
     override val toVersion: Int = 6
 
     override fun migrate(db: Database) {
-        runCatching { db.executeUpdate("ALTER TABLE warp_groups ADD COLUMN icon TEXT DEFAULT NULL;") }
-        runCatching { db.executeUpdate("ALTER TABLE warp_groups ADD COLUMN iconMeta TEXT DEFAULT NULL;") }
+        db.addColumnIfMissing("warp_groups", "icon", "TEXT DEFAULT NULL")
+        db.addColumnIfMissing("warp_groups", "iconMeta", "TEXT DEFAULT NULL")
     }
 }

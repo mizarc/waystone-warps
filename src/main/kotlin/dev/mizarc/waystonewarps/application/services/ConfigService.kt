@@ -7,15 +7,14 @@ interface ConfigService {
     fun getWarpLimit(): Int
     fun getTeleportTimer(): Int
     fun getTeleportCooldown(): Int
-    fun isTeleportCostEnabled(): Boolean
-    fun getTeleportCostType(): CostType
-    fun getTeleportCostItem(): String
-    fun getTeleportCostItemModel(): String
-    fun getTeleportCostAmount(): Double
-    fun isTeleportCostDistanceScaling(): Boolean
-    fun getTeleportCostMin(): Int
-    fun getTeleportCostMax(): Int
-    fun getTeleportCostScaleDistance(): Double
+
+    /** The teleport cost settings for teleporting to the world with this name. A null name gets the defaults. */
+    fun getTeleportCostSettings(worldName: String?): TeleportCostSettings
+
+    /** If distances are measured in overworld-equivalent blocks, so travel in the nether and the end costs more. */
+    fun isTeleportCostDimensionScaling(): Boolean
+    fun getTeleportCostNetherMultiplier(): Double
+    fun getTeleportCostEndMultiplier(): Double
     fun getMaximumWarpLimit(): Int
     fun getExtraWarpCostType(): CostType
     fun getExtraWarpCostItem(): String

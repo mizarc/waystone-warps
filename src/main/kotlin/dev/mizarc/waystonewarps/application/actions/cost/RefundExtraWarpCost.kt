@@ -3,24 +3,25 @@ package dev.mizarc.waystonewarps.application.actions.cost
 import dev.mizarc.waystonewarps.application.results.PaymentCost
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.PaymentService
+import dev.mizarc.waystonewarps.domain.warps.Warp
 import java.util.UUID
 
 /**
- * Pays a player back when they remove an extra waystone. Call this after the waystone has been removed.
+ * Pays a player back when they remove a waystone that cost something past their free limit.
  *
- * Removing a waystone drops the player back to the cost tier it was bought at, so the refund is exactly what their
- * next waystone would cost. Placing it again costs the same amount, so nothing can be gained by repeating it.
+ * What is given back is exactly what was paid for that waystone, which is stored on it when it is placed. Changing
+ * the cost settings or a player's limit later therefore can't pay out more than was taken. Waystones placed before
+ * this was recorded, and free ones, refund nothing.
  */
 class RefundExtraWarpCost(
-    private val calculateExtraWarpCost: CalculateExtraWarpCost,
     private val paymentService: PaymentService,
     private val configService: ConfigService
 ) {
-    /** Returns what was refunded, or null if nothing was. */
-    fun execute(playerId: UUID): PaymentCost? {
+    /** Returns what was refunded to [playerId], or null if nothing was. */
+    fun execute(playerId: UUID, warp: Warp): PaymentCost? {
         if (!configService.isExtraWarpCostRefund()) return null
-        val result = calculateExtraWarpCost.execute(playerId) as? ExtraWarpCostResult.Required ?: return null
-        paymentService.refund(playerId, result.cost)
-        return result.cost
+        val paid = PaidCosts.decode(warp.paidCost) ?: return null
+        paymentService.refund(playerId, paid)
+        return paid
     }
 }

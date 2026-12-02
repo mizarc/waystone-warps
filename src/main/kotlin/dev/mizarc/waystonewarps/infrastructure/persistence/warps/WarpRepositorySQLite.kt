@@ -52,9 +52,10 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
         warps[warp.id] = warp
         val iconMetaJsonString = iconMetaJson.encodeToString(warp.iconMeta)
         storage.connection.executeInsert("INSERT INTO warps (id, playerId, creationTime, name, worldId, " +
-                "positionX, positionY, positionZ, icon, iconMeta, block, accessLevel, groupId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                "positionX, positionY, positionZ, icon, iconMeta, block, accessLevel, groupId, paidCost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
             warp.id, warp.playerId, warp.creationTime, warp.name, warp.worldId,
-            warp.position.x, warp.position.y, warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId)
+            warp.position.x, warp.position.y, warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId,
+            warp.paidCost)
     }
 
     override fun update(warp: Warp) {
@@ -62,9 +63,10 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
         warps[warp.id] = warp
         val iconMetaJsonString = iconMetaJson.encodeToString(warp.iconMeta)
         storage.connection.executeUpdate("UPDATE warps SET playerId=?, creationTime=?, name=?, worldId=?, " +
-                "positionX=?, positionY=?, positionZ=?, icon=?, iconMeta=?, block=?, accessLevel=?, groupId=? WHERE id=?",
+                "positionX=?, positionY=?, positionZ=?, icon=?, iconMeta=?, block=?, accessLevel=?, groupId=?, paidCost=? WHERE id=?",
             warp.playerId, warp.creationTime, warp.name, warp.worldId, warp.position.x, warp.position.y,
-            warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId, warp.id)
+            warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId, warp.paidCost,
+            warp.id)
         return
     }
 
@@ -99,7 +101,8 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
                 iconMeta,
                 result.getString("block"),
                 runCatching { WarpAccess.valueOf(result.getString("accessLevel") ?: "PUBLIC") }.getOrDefault(WarpAccess.PUBLIC),
-                result.getString("groupId")?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                result.getString("groupId")?.let { runCatching { UUID.fromString(it) }.getOrNull() },
+                result.getString("paidCost")
             )
         }
     }

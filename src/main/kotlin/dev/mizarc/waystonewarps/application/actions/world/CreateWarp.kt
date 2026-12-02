@@ -3,6 +3,8 @@ package dev.mizarc.waystonewarps.application.actions.world
 import IconMeta
 import dev.mizarc.waystonewarps.application.actions.cost.CalculateExtraWarpCost
 import dev.mizarc.waystonewarps.application.actions.cost.ExtraWarpCostResult
+import dev.mizarc.waystonewarps.application.actions.cost.PaidCosts
+import dev.mizarc.waystonewarps.application.results.PaymentCost
 import dev.mizarc.waystonewarps.application.results.CreateWarpResult
 import dev.mizarc.waystonewarps.application.services.PaymentService
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
@@ -82,18 +84,23 @@ class CreateWarp(private val warpRepository: WarpRepository,
             return CreateWarpResult.NameAlreadyExists
         }
 
-        // Take payment now that everything else checks out
+        // Take payment now that everything else checks out, noting what was really paid so a refund can match it
+        var paid: PaymentCost? = null
         if (extraCost != null) {
             val takenByCaller = extraCost.type == CostType.ITEM && itemPayment == ItemPayment.ALREADY_COLLECTED
             if (extraCost.type == CostType.ITEM && itemPayment == ItemPayment.MENU_REQUIRED) {
                 return CreateWarpResult.PaymentRequired(extraCost)
             }
+            // Measured before the levels are taken, since what they are worth depends on the level they come from
+            val xpPoints = if (extraCost.type == CostType.XP) paymentService.xpPointsForLevels(playerId, extraCost.wholeAmount) else null
             if (!takenByCaller && !paymentService.charge(playerId, extraCost)) {
                 return CreateWarpResult.CannotAfford(extraCost)
             }
+            paid = extraCost.copy(xpPoints = xpPoints)
         }
 
         val newWarp = Warp(worldId, playerId, position3D, warpName, baseBlock)
+        newWarp.paidCost = paid?.let { PaidCosts.encode(it) }
         newWarp.icon = icon ?: defaultIcon()
         newWarp.iconMeta = iconMeta
         val discovery = Discovery(newWarp.id, playerId, Instant.now())

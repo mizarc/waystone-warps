@@ -77,6 +77,7 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration3
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration4_CreateCoOwnerTable
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration5_CreateDiscoveryNotificationTables
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration6_AddWarpGroupIcon
+import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration7_AddWarpPaidCost
 import dev.mizarc.waystonewarps.application.actions.groups.UpdateWarpGroupIcon
 import dev.mizarc.waystonewarps.infrastructure.persistence.coowner.CoOwnerRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.notifications.DiscoveryNotificationRepositorySQLite
@@ -175,6 +176,7 @@ class WaystoneWarps: JavaPlugin() {
                     Migration4_CreateCoOwnerTable(),
                     Migration5_CreateDiscoveryNotificationTables(),
                     Migration6_AddWarpGroupIcon(),
+                    Migration7_AddWarpPaidCost(),
                 ),
             ).migrateToLatest()
         } catch (ex: Exception) {
@@ -373,7 +375,7 @@ class WaystoneWarps: JavaPlugin() {
 
         val actions = module {
             single { CalculateExtraWarpCost(warpRepository, playerAttributeService, configService) }
-            single { RefundExtraWarpCost(get(), paymentService, configService) }
+            single { RefundExtraWarpCost(paymentService, configService) }
             single { CreateWarp(warpRepository, structureBuilderService,
                 discoveryRepository, structureParticleService, hologramService, warpEventPublisher,
                 get(), paymentService,

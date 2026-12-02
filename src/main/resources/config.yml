@@ -97,6 +97,32 @@ teleport_cost_max: 30
 # Uses a square-root curve, so costs rise quickly at short range and flatten at long range.
 teleport_cost_scale_distance: 10000.0
 
+# The teleport cost settings above are the defaults for every world. A world can override any of them, and the
+# settings that apply are the ones of the world the player is teleporting TO. A world only needs to list the
+# settings it changes. These can be set per world: enabled, type, item, item_model, amount, distance_scaling,
+# min, max, scale_distance. World names are not case sensitive.
+# Example: make nether waystones cost more, and make the end free.
+#teleport_cost_worlds:
+#  world_nether:
+#    max: 80
+#    scale_distance: 10000.0
+#  world_the_end:
+#    enabled: false
+
+# If distances are measured in overworld-equivalent blocks. When on, X and Z in the nether and the end are multiplied
+# by the multipliers below before the distance is worked out, so the same trip costs more there. A teleport between
+# different kinds of dimension (such as overworld to nether) is then worked out the same way instead of always costing
+# the maximum. Teleports between two different worlds of the same kind of dimension still cost the maximum.
+# The distance cost rises along the curve above and stops at the maximum, so raise a world's max (see above) if you
+# want travel in the nether to be able to cost more than the overworld.
+teleport_cost_dimension_scaling: false
+
+# How many overworld blocks one block counts as in the nether.
+teleport_cost_nether_multiplier: 8.0
+
+# How many overworld blocks one block counts as in the end.
+teleport_cost_end_multiplier: 16.0
+
 # If the player can open the warp list menu via right-clicking on a compass.
 warps_menu_via_compass: true
 

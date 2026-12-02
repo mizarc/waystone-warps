@@ -86,11 +86,12 @@ internal class BedrockWarpAccess(
      * "Teleport cost: 1 Ender Pearl(s)" when teleporting costs items, otherwise null.
      */
     fun costLine(warp: Warp): String? {
-        if (!configService.isTeleportCostEnabled() || configService.getTeleportCostType() != CostType.ITEM) return null
+        val settings = configService.getTeleportCostSettings(org.bukkit.Bukkit.getWorld(warp.worldId)?.name)
+        if (!settings.enabled || settings.type != CostType.ITEM) return null
         val cost = teleportationService.calculateCost(player.uniqueId, warp)
         if (cost <= 0) return null
 
-        val costMaterial = Material.getMaterial(configService.getTeleportCostItem().uppercase()) ?: return null
+        val costMaterial = Material.getMaterial(settings.item.uppercase()) ?: return null
         val translated = GlobalTranslator.render(Component.translatable(costMaterial.translationKey()), player.locale())
         val itemName = LegacyComponentSerializer.legacySection().serialize(translated)
         return localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_WARP_LORE_COST, cost, itemName)

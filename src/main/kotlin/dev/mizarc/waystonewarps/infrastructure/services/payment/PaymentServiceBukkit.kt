@@ -34,8 +34,33 @@ class PaymentServiceBukkit(private val economy: Economy?) : PaymentService {
         when (cost.type) {
             CostType.ITEM -> giveItems(player, cost)
             CostType.MONEY -> economy?.depositPlayer(player, cost.amount)
-            CostType.XP -> player.giveExpLevels(cost.wholeAmount)
+            CostType.XP -> {
+                val points = cost.xpPoints
+                if (points != null) player.giveExp(points, false) else player.giveExpLevels(cost.wholeAmount)
+            }
         }
+    }
+
+    override fun xpPointsForLevels(playerId: UUID, levels: Int): Int {
+        val player = Bukkit.getPlayer(playerId) ?: return 0
+        val level = player.level
+        val target = (level - levels).coerceAtLeast(0)
+        return pointsAt(level, player.exp) - pointsAt(target, player.exp)
+    }
+
+    /** Total experience points of a player on [level] with [progress] (0 to 1) of the way to the next one. */
+    private fun pointsAt(level: Int, progress: Float): Int {
+        val atLevel = when {
+            level <= 16 -> level * level + 6 * level
+            level <= 31 -> (2.5 * level * level - 40.5 * level + 360).toInt()
+            else -> (4.5 * level * level - 162.5 * level + 2220).toInt()
+        }
+        val toNext = when {
+            level <= 15 -> 2 * level + 7
+            level <= 30 -> 5 * level - 38
+            else -> 9 * level - 158
+        }
+        return atLevel + Math.round(progress * toNext)
     }
 
     override fun formatMoney(amount: Double): String {

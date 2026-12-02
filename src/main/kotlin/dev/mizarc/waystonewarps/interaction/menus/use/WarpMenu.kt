@@ -365,13 +365,13 @@ class WarpMenu(
             localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_WARP_LORE_RIGHT_CLICK)
         )
 
-        val costItem = configService.getTeleportCostItem()
-        val costItemStack = ItemStack(Material.valueOf(costItem.uppercase()))
         val playerLocale = player.locale()
-        val translationComponent = Component.translatable(costItemStack.type.translationKey())
-        val renderedComponent = GlobalTranslator.render(translationComponent, playerLocale)
-        val itemDisplayName = LegacyComponentSerializer.legacySection().serialize(renderedComponent)
-
+        // The item a cost is paid in can differ per world, so its name is worked out for each waystone
+        fun costItemName(item: String): String? {
+            val material = Material.getMaterial(item.uppercase()) ?: return null
+            val rendered = GlobalTranslator.render(Component.translatable(material.translationKey()), playerLocale)
+            return LegacyComponentSerializer.legacySection().serialize(rendered)
+        }
 
             for (warp in warps) {
             val warpModel = warp.toViewModel()
@@ -386,9 +386,11 @@ class WarpMenu(
             }
 
             val customLore = stockLore.toMutableList()
-            if (configService.isTeleportCostEnabled() && configService.getTeleportCostType() == CostType.ITEM) {
+            val costSettings = configService.getTeleportCostSettings(org.bukkit.Bukkit.getWorld(warp.worldId)?.name)
+            if (costSettings.enabled && costSettings.type == CostType.ITEM) {
                 val cost = teleportationService.calculateCost(player.uniqueId, warp)
-                if (cost > 0) {
+                val itemDisplayName = costItemName(costSettings.item)
+                if (cost > 0 && itemDisplayName != null) {
                     customLore.add(0, "§a${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_WARP_LORE_COST, cost, itemDisplayName)}")
                 }
             }

@@ -185,7 +185,7 @@ class WaystoneDestructionListener: Listener, KoinComponent {
 
         // Owners get back what an extra waystone cost, if the server pays that back
         if (warp.playerId == player.uniqueId) {
-            refundExtraWarpCost.execute(player.uniqueId)?.let { cost ->
+            refundExtraWarpCost.execute(player.uniqueId, warp)?.let { cost ->
                 player.sendMessage(Component.text(localizationProvider.get(
                     player.uniqueId,
                     LocalizationKeys.FEEDBACK_WAYSTONE_REFUNDED,

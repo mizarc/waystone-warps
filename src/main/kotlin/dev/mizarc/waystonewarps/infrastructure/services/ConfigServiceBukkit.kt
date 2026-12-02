@@ -2,7 +2,9 @@ package dev.mizarc.waystonewarps.infrastructure.services
 
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.ExtraCostScaleMode
+import dev.mizarc.waystonewarps.application.services.TeleportCostSettings
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
+import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.FileConfiguration
 
 class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : ConfigService {
@@ -27,42 +29,58 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
         return configFile.getInt("teleport_cooldown", 30)
     }
 
-    override fun isTeleportCostEnabled(): Boolean {
-        return configFile.getBoolean("teleport_cost", false)
-    }
+    override fun getTeleportCostSettings(worldName: String?): TeleportCostSettings {
+        val world = worldSection(worldName)
 
-    override fun getTeleportCostType(): CostType {
-        return runCatching {
-            CostType.valueOf(configFile.getString("teleport_cost_type", "ITEM").toString())
+        // A world's own value wins when it sets one, otherwise the default at the top of the config is used
+        fun <T : Any> pick(worldKey: String, defaultValue: T, read: (ConfigurationSection) -> T): T =
+            world?.takeIf { it.contains(worldKey) }?.let(read) ?: defaultValue
+
+        val type = runCatching {
+            CostType.valueOf(configFile.getString("teleport_cost_type", "ITEM").toString().uppercase())
         }.getOrDefault(CostType.ITEM)
+
+        return TeleportCostSettings(
+            enabled = pick("enabled", configFile.getBoolean("teleport_cost", false)) { it.getBoolean("enabled") },
+            type = pick("type", type) {
+                runCatching { CostType.valueOf(it.getString("type").toString().uppercase()) }.getOrDefault(type)
+            },
+            item = pick("item", configFile.getString("teleport_cost_item", "ENDER_PEARL").toString()) {
+                it.getString("item").toString()
+            },
+            itemModel = pick("item_model", configFile.getString("teleport_cost_item_model", "").toString()) {
+                it.getString("item_model").toString()
+            },
+            amount = pick("amount", configFile.getDouble("teleport_cost_amount", 3.0)) { it.getDouble("amount") },
+            distanceScaling = pick("distance_scaling", configFile.getBoolean("teleport_cost_distance_scaling", true)) {
+                it.getBoolean("distance_scaling")
+            },
+            min = pick("min", configFile.getInt("teleport_cost_min", 1)) { it.getInt("min") },
+            max = pick("max", configFile.getInt("teleport_cost_max", 30)) { it.getInt("max") },
+            scaleDistance = pick("scale_distance", configFile.getDouble("teleport_cost_scale_distance", 10000.0)) {
+                it.getDouble("scale_distance")
+            }
+        )
     }
 
-    override fun getTeleportCostItem(): String {
-        return configFile.getString("teleport_cost_item", "ENDER_PEARL").toString()
+    /** The settings section for a world under teleport_cost_worlds, matched by name without regard to case. */
+    private fun worldSection(worldName: String?): ConfigurationSection? {
+        if (worldName == null) return null
+        val worlds = configFile.getConfigurationSection("teleport_cost_worlds") ?: return null
+        val key = worlds.getKeys(false).firstOrNull { it.equals(worldName, ignoreCase = true) } ?: return null
+        return worlds.getConfigurationSection(key)
     }
 
-    override fun getTeleportCostItemModel(): String {
-        return configFile.getString("teleport_cost_item_model", "").toString()
+    override fun isTeleportCostDimensionScaling(): Boolean {
+        return configFile.getBoolean("teleport_cost_dimension_scaling", false)
     }
 
-    override fun getTeleportCostAmount(): Double {
-        return configFile.getDouble("teleport_cost_amount", 3.0)
+    override fun getTeleportCostNetherMultiplier(): Double {
+        return configFile.getDouble("teleport_cost_nether_multiplier", 8.0).takeIf { it > 0.0 } ?: 8.0
     }
 
-    override fun isTeleportCostDistanceScaling(): Boolean {
-        return configFile.getBoolean("teleport_cost_distance_scaling", true)
-    }
-
-    override fun getTeleportCostMin(): Int {
-        return configFile.getInt("teleport_cost_min", 1)
-    }
-
-    override fun getTeleportCostMax(): Int {
-        return configFile.getInt("teleport_cost_max", 30)
-    }
-
-    override fun getTeleportCostScaleDistance(): Double {
-        return configFile.getDouble("teleport_cost_scale_distance", 10000.0)
+    override fun getTeleportCostEndMultiplier(): Double {
+        return configFile.getDouble("teleport_cost_end_multiplier", 16.0).takeIf { it > 0.0 } ?: 16.0
     }
 
     override fun getMaximumWarpLimit(): Int {
