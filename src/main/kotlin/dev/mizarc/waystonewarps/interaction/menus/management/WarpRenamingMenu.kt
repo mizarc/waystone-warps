@@ -1,10 +1,12 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.AnvilGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
+import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpIcon
 import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpName
 import dev.mizarc.waystonewarps.application.results.UpdateWarpNameResult
 import dev.mizarc.waystonewarps.domain.warps.Warp
@@ -16,13 +18,13 @@ import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
+import dev.mizarc.waystonewarps.interaction.utils.IconPicker
 import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
+import dev.mizarc.waystonewarps.interaction.utils.toIconMeta
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
-import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.ItemStack
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -34,13 +36,16 @@ class WarpRenamingMenu(
 ): Menu, KoinComponent {
     private val updateWarpName: UpdateWarpName by inject()
     private val listCoOwners: ListCoOwners by inject()
+    private val updateWarpIcon: UpdateWarpIcon by inject()
 
     private var name = ""
     private var isConfirming = false
 
     override fun open() {
         // Check if the player has permission to rename this warp
-        val canRename = PermissionHelper.canRename(player, warp.playerId, listCoOwners.execute(warp.id))
+        val coOwnerIds = listCoOwners.execute(warp.id)
+        val canRename = PermissionHelper.canRename(player, warp.playerId, coOwnerIds)
+        val canChangeIcon = PermissionHelper.canChangeIcon(player, warp.playerId, coOwnerIds)
         if (!canRename) {
             player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)}")
             menuNavigator.goBack()
@@ -67,24 +72,42 @@ class WarpRenamingMenu(
 
         // Add lodestone menu item
         val firstPane = StaticPane(1, 1)
-        val lodestoneItem = ItemStack(Material.LODESTONE)
+        val lodestoneItem = MenuIcons.item("java.anvil.warp_name")
             .name(WarpNames.toTyped(warp.name))
             .lore("${warp.position.x}, ${warp.position.y}, ${warp.position.z}")
         val guiItem = GuiItem(lodestoneItem) { guiEvent -> guiEvent.isCancelled = true }
         firstPane.addItem(guiItem, 0, 0)
         gui.firstItemComponent.addPane(Slot.fromXY(0, 0), firstPane)
 
-        // Add message menu item if name is already taken
-        val secondPane = StaticPane(1, 1)
-        gui.secondItemComponent.addPane(Slot.fromXY(0, 0), secondPane)
+        // The middle slot takes an item to use as the new icon, and also shows error messages. Redrawing the anvil
+        // resets the text box to the first item's name, so keep that in step with what was typed.
+        val iconPicker = IconPicker(player) {
+            if (name.isNotEmpty()) lodestoneItem.name(name)
+            isConfirming = true
+            gui.update()
+        }
+        if (canChangeIcon) gui.secondItemComponent.addPane(Slot.fromXY(0, 0), iconPicker.pane)
+
+        // Sets the chosen icon, if there is one
+        fun applyIcon() {
+            val chosen = iconPicker.selected ?: return
+            updateWarpIcon.execute(
+                editorPlayerId = player.uniqueId,
+                warpId = warp.id,
+                materialName = chosen.type.name,
+                iconMeta = chosen.toIconMeta(),
+                bypassOwnership = player.hasPermission("waystonewarps.bypass.icon"),
+            )
+        }
 
         // Add confirm menu item.
         val thirdPane = StaticPane(1, 1)
-        val confirmItem = ItemStack(Material.NETHER_STAR)
+        val confirmItem = MenuIcons.item("generic.confirm")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_CONFIRM_NAME), PrimaryColourPalette.SUCCESS.color!!)
         val confirmGuiItem = GuiItem(confirmItem) { guiEvent ->
             // Go back to edit menu if the name hasn't changed
             if (WarpNames.fromTyped(name) == warp.name) {
+                applyIcon()
                 menuNavigator.goBack()
                 return@GuiItem
             }
@@ -97,38 +120,27 @@ class WarpRenamingMenu(
                 bypassOwnership = player.hasPermission("waystonewarps.bypass.rename"),
             )
             when (result) {
-                UpdateWarpNameResult.SUCCESS -> menuNavigator.goBack()
-                UpdateWarpNameResult.WARP_NOT_FOUND -> {
-                    val paperItem = ItemStack(Material.PAPER)
-                        .name(localizationProvider.get(
-                            player.uniqueId,
-                            LocalizationKeys.CONDITION_NAMING_NOT_FOUND
-                        ), PrimaryColourPalette.FAILED.color!!)
-                    val guiPaperItem = GuiItem(paperItem)
-                    secondPane.addItem(guiPaperItem, 0, 0)
-                    lodestoneItem.name(name)
-                    isConfirming = true
-                    gui.update()
+                UpdateWarpNameResult.SUCCESS -> {
+                    applyIcon()
+                    menuNavigator.goBack()
                 }
-                UpdateWarpNameResult.NAME_ALREADY_TAKEN -> {
-                    val paperItem = ItemStack(Material.PAPER)
-                        .name(localizationProvider.get(
-                            player.uniqueId,
-                            LocalizationKeys.CONDITION_NAMING_EXISTING,
-                            name
-                        ), PrimaryColourPalette.FAILED.color!!)
-                    val guiPaperItem = GuiItem(paperItem) {guiEvent ->
-                        secondPane.removeItem(0, 0)
-                        lodestoneItem.name(name)
-                        isConfirming = true
-                        gui.update()
-                    }
-                    secondPane.addItem(guiPaperItem, 0, 0)
-                    lodestoneItem.name(name)
-                    isConfirming = true
-                    gui.update()
+                UpdateWarpNameResult.WARP_NOT_FOUND -> iconPicker.showNotice(
+                    MenuIcons.item("generic.error").name(
+                        localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_NOT_FOUND),
+                        PrimaryColourPalette.FAILED.color!!
+                    )
+                )
+                UpdateWarpNameResult.NAME_ALREADY_TAKEN -> iconPicker.showNotice(
+                    MenuIcons.item("generic.error").name(
+                        localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_EXISTING, name),
+                        PrimaryColourPalette.FAILED.color!!
+                    )
+                )
+                UpdateWarpNameResult.NAME_BLANK -> {
+                    // Nothing was typed, so only the icon (if one was chosen) changes
+                    applyIcon()
+                    menuNavigator.goBack()
                 }
-                UpdateWarpNameResult.NAME_BLANK -> menuNavigator.goBack()
                 UpdateWarpNameResult.NOT_AUTHORIZED -> {
                     player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_NO_PERMISSION)}")
                     menuNavigator.goBack()

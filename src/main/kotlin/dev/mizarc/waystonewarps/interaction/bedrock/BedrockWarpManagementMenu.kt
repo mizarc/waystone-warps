@@ -21,7 +21,10 @@ import dev.mizarc.waystonewarps.interaction.menus.management.WarpRenamingMenu
 import dev.mizarc.waystonewarps.interaction.menus.management.WarpSkinsMenu
 import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
 import dev.mizarc.waystonewarps.interaction.utils.getWarpMoveTool
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
+import dev.mizarc.waystonewarps.interaction.utils.iconTexture
 import net.kyori.adventure.text.Component
+import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -55,18 +58,15 @@ internal class BedrockWarpManagementMenu(
         val canChangeAccess = PermissionHelper.canChangeAccessControl(player, warp.playerId, coOwnerIds)
         val canToggleAccess = canChangeAccess && (warp.accessLevel != WarpAccess.GLOBAL || canSetServer)
 
-        val (statusKey, descriptionKey) = when (warp.accessLevel) {
-            WarpAccess.PRIVATE -> LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_NAME_PRIVATE to
-                    LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_LORE_PRIVATE
-            WarpAccess.GLOBAL -> LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_NAME_GLOBAL to
-                    LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_LORE_GLOBAL
-            WarpAccess.PUBLIC -> LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_NAME_PUBLIC to
-                    LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_LORE_PUBLIC
+        val (statusKey, iconKey) = when (warp.accessLevel) {
+            WarpAccess.PRIVATE -> LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_NAME_PRIVATE to "config.access.private"
+            WarpAccess.GLOBAL -> LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_NAME_GLOBAL to "config.access.global"
+            WarpAccess.PUBLIC -> LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_NAME_PUBLIC to "config.access.public"
         }
         val accessLabel = text(LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_NAME, text(statusKey))
 
         if (canToggleAccess) {
-            buttons.add(BedrockForms.Button("$accessLabel\n§8${text(descriptionKey)}", BedrockForms.Icons.LEVER) {
+            buttons.add(BedrockForms.Button(accessLabel, MenuIcons.texture(iconKey)) {
                 toggleLock.execute(
                     playerId = player.uniqueId,
                     warpId = warp.id,
@@ -80,14 +80,14 @@ internal class BedrockWarpManagementMenu(
         // Players with access
         if (PermissionHelper.canManageWhitelist(player, warp.playerId, coOwnerIds)) {
             val playerCount = getWarpPlayerAccess.execute(warp.id).count() - 1
-            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_PLAYERS)} $playerCount", BedrockForms.Icons.PLAYER) {
+            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_PLAYERS)} $playerCount", MenuIcons.texture("config.players")) {
                 menuNavigator.openMenu(WarpPlayerMenu(player, menuNavigator, warp, localizationProvider))
             })
         }
 
         // Co-owners
         if (PermissionHelper.canManageCoOwners(player, warp.playerId)) {
-            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS)} ${coOwnerIds.size}", BedrockForms.Icons.EMERALD) {
+            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS)} ${coOwnerIds.size}", MenuIcons.texture("config.coowners")) {
                 menuNavigator.openMenu(WarpCoOwnerMenu(player, menuNavigator, warp, localizationProvider))
             })
         }
@@ -95,20 +95,20 @@ internal class BedrockWarpManagementMenu(
         // Rename
         val canRename = PermissionHelper.canRename(player, warp.playerId, coOwnerIds)
         if (canRename) {
-            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_MANAGEMENT_RENAME), BedrockForms.Icons.NAME_TAG) {
+            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_MANAGEMENT_RENAME), MenuIcons.texture("config.rename")) {
                 menuNavigator.openMenu(WarpRenamingMenu(player, menuNavigator, warp, localizationProvider))
             })
         }
 
         // Icon
         if (PermissionHelper.canChangeIcon(player, warp.playerId, coOwnerIds)) {
-            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_MANAGEMENT_ICON), BedrockForms.Icons.WAYSTONE) {
+            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_MANAGEMENT_ICON), warp.iconTexture()) {
                 menuNavigator.openMenu(WarpIconMenu(player, menuNavigator, warp))
             })
         }
 
         // Skins (view only)
-        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_MANAGEMENT_SKINS), BedrockForms.Icons.BOOK) {
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_MANAGEMENT_SKINS), skinTexture()) {
             menuNavigator.openMenu(WarpSkinsMenu(player, menuNavigator, localizationProvider))
         })
 
@@ -116,14 +116,14 @@ internal class BedrockWarpManagementMenu(
         if (configService.warpGroupsEnabled() && canRename) {
             val currentGroup = warp.groupId?.let { id -> getAllWarpGroups.execute().firstOrNull { it.id == id } }
             val groupLabel = currentGroup?.name ?: text(LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP_NONE)
-            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP)}: $groupLabel", BedrockForms.Icons.BOOK) {
+            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP)}: $groupLabel", MenuIcons.texture("config.group")) {
                 menuNavigator.openMenu(WarpGroupPickerMenu(player, menuNavigator, warp, localizationProvider))
             })
         }
 
         // Move
         if (PermissionHelper.canRelocate(player, warp.playerId, coOwnerIds)) {
-            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_MANAGEMENT_MOVE), BedrockForms.Icons.MOVE) {
+            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_MANAGEMENT_MOVE), MenuIcons.texture("config.move")) {
                 givePlayerMoveTool()
                 player.sendActionBar(Component.text(text(LocalizationKeys.MENU_WARP_MANAGEMENT_MOVE_LORE)))
             })
@@ -138,24 +138,30 @@ internal class BedrockWarpManagementMenu(
                 LocalizationKeys.MENU_WARP_MANAGEMENT_NOTIFICATIONS_OFF
             }
             buttons.add(BedrockForms.Button(
-                "${text(notificationKey)}\n§8${text(LocalizationKeys.MENU_WARP_MANAGEMENT_NOTIFICATIONS_LORE)}",
-                BedrockForms.Icons.SIGN
+                text(notificationKey),
+                MenuIcons.texture(if (enabled) "config.notifications.on" else "config.notifications.off")
             ) {
                 toggleDiscoveryNotification.execute(warp.id, player.uniqueId)
                 open()
             })
         }
 
-        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_CLOSE_NAME), BedrockForms.Icons.BACK) {
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_CLOSE_NAME), MenuIcons.texture("generic.close")) {
             menuNavigator.goBack()
         })
 
         BedrockForms.menu(
             player,
             text(LocalizationKeys.MENU_WARP_MANAGEMENT_TITLE, WarpNames.forBedrock(warp.name)),
-            text(descriptionKey),
+            "",
             buttons
         )
+    }
+
+    /** The waystone's current base block, shown as the skins button image. */
+    private fun skinTexture(): String {
+        val material = Material.matchMaterial(warp.block) ?: return MenuIcons.texture("default.waystone_icon")
+        return MenuIcons.textureOf(material)
     }
 
     private fun givePlayerMoveTool() {

@@ -1,5 +1,7 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
+import dev.mizarc.waystonewarps.interaction.utils.iconTexture
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.PaginatedPane
@@ -18,10 +20,8 @@ import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
-import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.ItemStack
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -50,7 +50,7 @@ class WarpGroupPickerMenu(
         val controlsPane = StaticPane(6, 1)
 
         // Back button
-        val backItem = ItemStack(Material.NETHER_STAR)
+        val backItem = MenuIcons.item("generic.back")
             .name(
                 localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME),
                 PrimaryColourPalette.CANCELLED.color!!
@@ -58,7 +58,7 @@ class WarpGroupPickerMenu(
         controlsPane.addItem(GuiItem(backItem) { menuNavigator.goBack() }, 0, 0)
 
         // No Group button
-        val noGroupItem = ItemStack(Material.GRAY_CONCRETE)
+        val noGroupItem = MenuIcons.item("config.group_picker.none")
             .name(
                 localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUP_PICKER_ITEM_NONE_NAME),
                 PrimaryColourPalette.UNAVAILABLE.color!!
@@ -89,7 +89,7 @@ class WarpGroupPickerMenu(
             } else {
                 localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUP_PICKER_ITEM_CLICK)
             }
-            val groupItem = ItemStack(if (isCurrent) Material.BOOKSHELF else Material.CHISELED_BOOKSHELF)
+            val groupItem = MenuIcons.item(if (isCurrent) "config.group_picker.current" else "config.group_picker.other")
                 .name(group.name)
                 .lore(loreLine)
             currentPagePane.addItem(GuiItem(groupItem) {
@@ -118,7 +118,7 @@ class WarpGroupPickerMenu(
 
         fun updatePaginator() {
             paginatorPane.clear()
-            val pageItem = ItemStack(Material.PAPER)
+            val pageItem = MenuIcons.item("generic.page")
                 .name(
                     localizationProvider.get(
                         player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_PAGE_NAME,
@@ -128,7 +128,7 @@ class WarpGroupPickerMenu(
             paginatorPane.addItem(GuiItem(pageItem), 1, 0)
 
             if (page > 1) {
-                val prevItem = ItemStack(Material.SPECTRAL_ARROW)
+                val prevItem = MenuIcons.item("generic.prev")
                     .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME))
                 paginatorPane.addItem(GuiItem(prevItem) {
                     page--
@@ -139,7 +139,7 @@ class WarpGroupPickerMenu(
             } else {
                 paginatorPane.addItem(
                     GuiItem(
-                        ItemStack(Material.ARROW)
+                        MenuIcons.item("generic.prev_disabled")
                             .name(
                                 localizationProvider.get(
                                     player.uniqueId,
@@ -151,7 +151,7 @@ class WarpGroupPickerMenu(
             }
 
             if (page < totalPages) {
-                val nextItem = ItemStack(Material.SPECTRAL_ARROW)
+                val nextItem = MenuIcons.item("generic.next")
                     .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME))
                 paginatorPane.addItem(GuiItem(nextItem) {
                     page++
@@ -162,7 +162,7 @@ class WarpGroupPickerMenu(
             } else {
                 paginatorPane.addItem(
                     GuiItem(
-                        ItemStack(Material.ARROW)
+                        MenuIcons.item("generic.next_disabled")
                             .name(
                                 localizationProvider.get(
                                     player.uniqueId,
@@ -194,15 +194,15 @@ class WarpGroupPickerMenu(
         }
 
         val buttons = mutableListOf<BedrockForms.Button>()
-        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_GROUP_PICKER_ITEM_NONE_NAME), BedrockForms.Icons.DELETE) {
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_GROUP_PICKER_ITEM_NONE_NAME), MenuIcons.texture("config.group_picker.none")) {
             assign(null)
         })
         for (group in getAllWarpGroups.execute()) {
             val isCurrent = warp.groupId == group.id
             val label = if (isCurrent) "${group.name}\n§8${text(LocalizationKeys.MENU_WARP_GROUP_PICKER_ITEM_CURRENT)}" else group.name
-            buttons.add(BedrockForms.Button(label, BedrockForms.Icons.BOOK) { assign(group.id) })
+            buttons.add(BedrockForms.Button(label, group.iconTexture()) { assign(group.id) })
         }
-        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), BedrockForms.Icons.BACK) {
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), MenuIcons.texture("generic.back")) {
             menuNavigator.goBack()
         })
 

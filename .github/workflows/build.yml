@@ -6,6 +6,7 @@ on:
       - main
       - staging
       - release/*
+      - development
 
 jobs:
   build:

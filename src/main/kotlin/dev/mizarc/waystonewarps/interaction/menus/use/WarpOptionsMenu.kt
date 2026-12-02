@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.use
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.HopperGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
@@ -17,14 +18,13 @@ import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.menus.common.ConfirmationMenu
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
+import dev.mizarc.waystonewarps.interaction.utils.bindHeldCompass
+import dev.mizarc.waystonewarps.interaction.utils.compassHand
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
 import org.bukkit.Bukkit
-import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.ItemStack
-import org.bukkit.inventory.meta.CompassMeta
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -66,7 +66,7 @@ class WarpOptionsMenu(
         gui.slotsComponent.addPane(Slot.fromXY(0, 0), pane)
 
         // Add back menu item
-        val backItem = ItemStack(Material.NETHER_STAR).name(
+        val backItem = MenuIcons.item("generic.back").name(
             localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color!!
         )
         val guiBackItem = GuiItem(backItem) { guiEvent ->
@@ -77,17 +77,17 @@ class WarpOptionsMenu(
 
         // Add point menu item
         val guiPointItem: GuiItem
-        if (player.inventory.itemInMainHand.type == Material.COMPASS) {
-            val pointItem = ItemStack(Material.COMPASS)
-                .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_LOCATE_NAME))
-                .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_LOCATE_LORE))
+        if (player.compassHand() != null) {
+            val pointItem = MenuIcons.item("user.options.bind_compass")
+                .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_BIND_COMPASS_NAME))
+                .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_BIND_COMPASS_LORE))
             guiPointItem = GuiItem(pointItem) { guiEvent ->
-                givePlayerLodestoneCompass()
+                bindCompass()
             }
             pane.addItem(guiPointItem, 2, 0)
         }
         else {
-            val pointItem = ItemStack(Material.WIND_CHARGE)
+            val pointItem = MenuIcons.item("user.options.no_compass")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_NO_COMPASS_NAME))
                 .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_NO_COMPASS_LORE))
             guiPointItem = GuiItem(pointItem)
@@ -96,11 +96,11 @@ class WarpOptionsMenu(
 
         // Add favourite menu item
         val favouriteItem = if (isPlayerFavouriteWarp.execute(player.uniqueId, warp.id)) {
-            ItemStack(Material.DIAMOND)
+            MenuIcons.item("user.options.unfavourite")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_UNFAVOURITE_NAME))
                 .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_UNFAVOURITE_LORE))
         } else {
-            ItemStack(Material.COAL)
+            MenuIcons.item("user.options.favourite")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_FAVOURITE_NAME))
                 .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_FAVOURITE_LORE))
         }
@@ -113,12 +113,12 @@ class WarpOptionsMenu(
         // Add delete menu item
         val guiDeleteItem: GuiItem
         if (warp.playerId == player.uniqueId) {
-            val deleteItem = ItemStack(Material.SNOWBALL)
+            val deleteItem = MenuIcons.item("user.options.cannot_remove")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_CANNOT_DELETE_NAME), PrimaryColourPalette.UNAVAILABLE.color!!)
                 .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_CANNOT_DELETE_LORE))
             guiDeleteItem = GuiItem(deleteItem)
         } else {
-            val deleteItem = ItemStack(Material.FIRE_CHARGE)
+            val deleteItem = MenuIcons.item("user.options.remove")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_DELETE_NAME))
                 .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_OPTIONS_ITEM_DELETE_LORE))
             guiDeleteItem = GuiItem(deleteItem) { guiEvent ->
@@ -138,23 +138,8 @@ class WarpOptionsMenu(
         gui.show(player)
     }
 
-    private fun givePlayerLodestoneCompass() {
+    private fun bindCompass() {
         val world = Bukkit.getWorld(warp.worldId) ?: return
-        val heldItem = player.inventory.itemInMainHand
-
-        if (heldItem.type == Material.COMPASS) {
-            // Create the Lodestone Compass
-            val compass = ItemStack(Material.COMPASS)
-            val meta = compass.itemMeta as CompassMeta
-
-            // Set lodestone details
-            meta.lodestone = warp.position.toLocation(world)
-            meta.isLodestoneTracked = false
-
-            compass.itemMeta = meta
-
-            // Replace the currently held item
-            player.inventory.setItemInMainHand(compass)
-        }
+        player.bindHeldCompass(warp.position.toLocation(world))
     }
 }

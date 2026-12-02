@@ -1,6 +1,7 @@
 package dev.mizarc.waystonewarps.interaction.models
 
 import dev.mizarc.waystonewarps.domain.warps.Warp
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import dev.mizarc.waystonewarps.infrastructure.mappers.toLocation
 import org.bukkit.Bukkit
 import org.bukkit.Location
@@ -14,7 +15,7 @@ class WarpInfo(val id: UUID, val player: OfflinePlayer, val creationTime: Instan
 
 fun Warp.toViewModel(): WarpInfo {
     val player = Bukkit.getOfflinePlayer(playerId)
-    val material = Material.getMaterial(this.icon.uppercase()) ?: Material.LODESTONE
+    val material = Material.getMaterial(this.icon.uppercase()) ?: MenuIcons.material("default.waystone_icon")
     val world = Bukkit.getWorld(worldId)
     val location: Location? = if (world != null) {
         this.position.toLocation(world)

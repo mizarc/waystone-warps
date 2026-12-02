@@ -1,10 +1,19 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.AnvilGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
+import IconMeta
+import dev.mizarc.waystonewarps.application.actions.cost.CalculateExtraWarpCost
+import dev.mizarc.waystonewarps.application.actions.cost.ExtraWarpCostResult
 import dev.mizarc.waystonewarps.application.actions.world.CreateWarp
+import dev.mizarc.waystonewarps.application.services.ConfigService
+import dev.mizarc.waystonewarps.application.services.PaymentService
+import dev.mizarc.waystonewarps.interaction.utils.CostText
+import net.kyori.adventure.text.Component
+import org.bukkit.inventory.ItemStack
 import dev.mizarc.waystonewarps.application.results.CreateWarpResult
 import dev.mizarc.waystonewarps.infrastructure.mappers.toPosition3D
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
@@ -14,17 +23,15 @@ import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
-import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
+import dev.mizarc.waystonewarps.interaction.utils.IconPicker
+import dev.mizarc.waystonewarps.interaction.utils.toIconMeta
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
-import net.kyori.adventure.text.Component
 import org.bukkit.Location
-import org.bukkit.Material
 import org.bukkit.Sound
 import org.bukkit.SoundCategory
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.ItemStack
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -34,6 +41,9 @@ class WarpNamingMenu(
     private val location: Location
 ) : Menu, KoinComponent {
     private val createWarp: CreateWarp by inject()
+    private val calculateExtraWarpCost: CalculateExtraWarpCost by inject()
+    private val paymentService: PaymentService by inject()
+    private val configService: ConfigService by inject()
     private val localizationProvider: LocalizationProvider by inject()
     private var name = ""
     private var isConfirming = false
@@ -59,7 +69,7 @@ class WarpNamingMenu(
 
         // Add lodestone menu item
         val firstPane = StaticPane(1, 1)
-        val lodestoneItem = ItemStack(Material.LODESTONE)
+        val lodestoneItem = MenuIcons.item("java.anvil.warp_name")
             .name("", PrimaryColourPalette.INFO.color!!)
             .lore(localizationProvider.get(
                 player.uniqueId,
@@ -72,59 +82,26 @@ class WarpNamingMenu(
         firstPane.addItem(guiItem, 0, 0)
         gui.firstItemComponent.addPane(Slot.fromXY(0, 0), firstPane)
 
-        // Add message menu item if name is already taken
-        val secondPane = StaticPane(1, 1)
-        gui.secondItemComponent.addPane(Slot.fromXY(0, 0),  secondPane)
+        // The middle slot takes an item to use as the icon, and also shows messages like "name already taken".
+        // Redrawing the anvil resets the text box to the first item's name, so keep that in step with what was typed.
+        val iconPicker = IconPicker(player) {
+            lodestoneItem.name(name)
+            isConfirming = true
+            gui.update()
+        }
+        gui.secondItemComponent.addPane(Slot.fromXY(0, 0), iconPicker.pane)
 
         // Add confirm menu item
         val thirdPane = StaticPane(1, 1)
-        val confirmItem = ItemStack(Material.NETHER_STAR)
+        val confirmItem = MenuIcons.item("generic.confirm")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_CONFIRM_NAME), PrimaryColourPalette.SUCCESS.color!!)
+        extraCostText()?.let {
+            confirmItem.lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_NAMING_COST_LORE, it))
+        }
 
         val confirmGuiItem = GuiItem(confirmItem) { guiEvent ->
-            val belowLocation = location.clone().subtract(0.0, 1.0, 0.0)
-            val result = createWarp.execute(
-                player.uniqueId,
-                name,
-                location.toPosition3D(),
-                location.world.uid,
-                location.world.getBlockAt(belowLocation).type.name
-            )
-
-            when (result) {
-                is CreateWarpResult.Success -> {
-                    location.world.playSound(
-                        player.location,
-                        Sound.BLOCK_VAULT_OPEN_SHUTTER,
-                        SoundCategory.BLOCKS,
-                        1.0f,
-                        1.0f
-                    )
-                    menuNavigator.openMenu(WarpManagementMenu(player, menuNavigator, result.warp))
-                }
-                is CreateWarpResult.LimitExceeded -> {
-                    showErrorMessage(
-                        gui,
-                        secondPane,
-                        localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_LIMIT, PrimaryColourPalette.FAILED.color!!)
-                    )
-                }
-                is CreateWarpResult.NameAlreadyExists -> {
-                    showErrorMessage(
-                        gui,
-                        secondPane,
-                        localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_EXISTING, PrimaryColourPalette.FAILED.color!!)
-                    )
-                }
-                is CreateWarpResult.NameCannotBeBlank -> {
-                    showErrorMessage(
-                        gui,
-                        secondPane,
-                        localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_BLANK, PrimaryColourPalette.FAILED.color!!)
-                    )
-                    lodestoneItem.name("")
-                    gui.update()
-                }
+            create(name, iconPicker.selected, CreateWarp.ItemPayment.MENU_REQUIRED) { message, _ ->
+                iconPicker.showNotice(errorItem(message))
             }
         }
 
@@ -134,50 +111,74 @@ class WarpNamingMenu(
         gui.show(player)
     }
 
-    private fun showErrorMessage(gui: AnvilGui, pane: StaticPane, message: String) {
-        val paperItem = ItemStack(Material.PAPER).name(message)
-        val guiPaperItem = GuiItem(paperItem) {
-            pane.removeItem(0, 0)
-            isConfirming = true
-            gui.update()
+    private fun errorItem(message: String) = MenuIcons.item("generic.error").name(message)
+
+    /** What the next waystone costs, written out, or null if it is free. */
+    private fun extraCostText(): String? {
+        val cost = (calculateExtraWarpCost.execute(player.uniqueId) as? ExtraWarpCostResult.Required)?.cost ?: return null
+        return CostText.describe(cost, player.uniqueId, localizationProvider, paymentService)
+    }
+
+    /**
+     * Tries to create the waystone and acts on the result. Returns true if it was created.
+     *
+     * @param onProblem Shows the player a message in whichever menu they are using. The boolean says whether
+     * the player can fix it and try again.
+     */
+    private fun create(typedName: String, icon: ItemStack?, itemPayment: CreateWarp.ItemPayment,
+                       onProblem: (String, Boolean) -> Unit): Boolean {
+        fun text(key: String, vararg args: Any?) = localizationProvider.get(player.uniqueId, key, *args)
+        val belowLocation = location.clone().subtract(0.0, 1.0, 0.0)
+        val result = createWarp.execute(
+            player.uniqueId,
+            typedName,
+            location.toPosition3D(),
+            location.world.uid,
+            location.world.getBlockAt(belowLocation).type.name,
+            icon?.type?.name,
+            icon?.toIconMeta() ?: IconMeta(),
+            itemPayment
+        )
+
+        when (result) {
+            is CreateWarpResult.Success -> {
+                location.world.playSound(player.location, Sound.BLOCK_VAULT_OPEN_SHUTTER, SoundCategory.BLOCKS, 1.0f, 1.0f)
+                menuNavigator.openMenu(WarpManagementMenu(player, menuNavigator, result.warp))
+                return true
+            }
+            is CreateWarpResult.LimitExceeded -> onProblem(text(LocalizationKeys.CONDITION_NAMING_LIMIT), false)
+            is CreateWarpResult.NameAlreadyExists -> onProblem(text(LocalizationKeys.CONDITION_NAMING_EXISTING, typedName), true)
+            is CreateWarpResult.NameCannotBeBlank -> onProblem(text(LocalizationKeys.CONDITION_NAMING_BLANK), true)
+            is CreateWarpResult.CannotAfford -> onProblem(text(
+                LocalizationKeys.CONDITION_NAMING_CANNOT_AFFORD,
+                CostText.describe(result.cost, player.uniqueId, localizationProvider, paymentService)
+            ), false)
+            is CreateWarpResult.PaymentRequired -> {
+                if (configService.isExtraWarpCostMenu()) {
+                    // The player hands the items over in an anvil, which then places the waystone
+                    menuNavigator.openMenu(ItemPaymentMenu(player, menuNavigator, result.cost) {
+                        create(typedName, icon, CreateWarp.ItemPayment.ALREADY_COLLECTED) { message, _ ->
+                            player.sendMessage(Component.text(message).color(PrimaryColourPalette.FAILED.color))
+                        }
+                    })
+                } else {
+                    return create(typedName, icon, CreateWarp.ItemPayment.FROM_INVENTORY, onProblem)
+                }
+            }
         }
-        pane.addItem(guiPaperItem, 0, 0)
-        isConfirming = true
-        gui.update()
+        return false
     }
 
     /** Bedrock players name the new waystone in a text box instead of an anvil. */
     private fun openBedrockForm() {
         val title = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_NAMING_TITLE)
-        BedrockForms.input(
-            player = player,
-            title = title,
-            label = localizationProvider.get(player.uniqueId, LocalizationKeys.BEDROCK_INPUT_WARP_NAME)
-        ) { input ->
-            val belowLocation = location.clone().subtract(0.0, 1.0, 0.0)
-            val result = createWarp.execute(
-                player.uniqueId,
-                input,
-                location.toPosition3D(),
-                location.world.uid,
-                location.world.getBlockAt(belowLocation).type.name
-            )
-            when (result) {
-                is CreateWarpResult.Success -> {
-                    location.world.playSound(location, Sound.BLOCK_VAULT_OPEN_SHUTTER, SoundCategory.BLOCKS, 1.0f, 1.0f)
-                    menuNavigator.openMenu(WarpManagementMenu(player, menuNavigator, result.warp))
-                }
-                is CreateWarpResult.LimitExceeded -> player.sendMessage(
-                    "§c${localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_LIMIT)}"
-                )
-                is CreateWarpResult.NameAlreadyExists -> {
-                    player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_EXISTING, input)}")
-                    openBedrockForm()
-                }
-                is CreateWarpResult.NameCannotBeBlank -> {
-                    player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_NAMING_BLANK)}")
-                    openBedrockForm()
-                }
+        var label = localizationProvider.get(player.uniqueId, LocalizationKeys.BEDROCK_INPUT_WARP_NAME)
+        extraCostText()?.let { label += "\n§7" + localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_NAMING_COST_LORE, it) }
+
+        BedrockForms.input(player = player, title = title, label = label) { input ->
+            create(input, null, CreateWarp.ItemPayment.MENU_REQUIRED) { message, retry ->
+                player.sendMessage("§c$message")
+                if (retry) openBedrockForm()
             }
         }
     }

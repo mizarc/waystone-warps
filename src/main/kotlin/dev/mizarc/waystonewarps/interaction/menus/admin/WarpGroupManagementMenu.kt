@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.admin
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.OutlinePane
@@ -10,6 +11,9 @@ import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import dev.mizarc.waystonewarps.application.actions.groups.DeleteWarpGroup
 import dev.mizarc.waystonewarps.application.actions.groups.GetAllWarpGroups
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockWarpGroupManagementMenu
+import dev.mizarc.waystonewarps.interaction.utils.iconItem
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -18,10 +22,8 @@ import dev.mizarc.waystonewarps.interaction.menus.common.ConfirmationMenu
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
-import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.ItemStack
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -36,7 +38,21 @@ class WarpGroupManagementMenu(
 
     private var page = 1
 
+    // Bedrock players get a native form instead of the inventory menu
+    private val bedrockMenu by lazy {
+        if (BedrockSupport.isBedrock(player)) {
+            BedrockWarpGroupManagementMenu(player, menuNavigator, localizationProvider)
+        } else {
+            null
+        }
+    }
+
     override fun open() {
+        bedrockMenu?.let {
+            it.open()
+            return
+        }
+
         val gui =
             ChestGui(6, localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUP_MANAGEMENT_TITLE))
         gui.setOnTopClick { it.isCancelled = true }
@@ -45,7 +61,7 @@ class WarpGroupManagementMenu(
 
         // Border
         val outlinePane = OutlinePane(9, 5)
-        val dividerItem = ItemStack(Material.BLACK_STAINED_GLASS_PANE).name(" ")
+        val dividerItem = MenuIcons.item("generic.border").name(" ")
         outlinePane.applyMask(
             Mask(
                 "111111111",
@@ -62,7 +78,7 @@ class WarpGroupManagementMenu(
         val controlsPane = StaticPane(6, 1)
 
         // Back button
-        val backItem = ItemStack(Material.NETHER_STAR)
+        val backItem = MenuIcons.item("generic.back")
             .name(
                 localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME),
                 PrimaryColourPalette.CANCELLED.color!!
@@ -70,7 +86,7 @@ class WarpGroupManagementMenu(
         controlsPane.addItem(GuiItem(backItem) { menuNavigator.goBack() }, 0, 0)
 
         // Create group button
-        val createItem = ItemStack(Material.WRITABLE_BOOK)
+        val createItem = MenuIcons.item("admin.groups.create")
             .name(
                 localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUP_MANAGEMENT_CREATE_NAME),
                 PrimaryColourPalette.SUCCESS.color!!
@@ -90,7 +106,7 @@ class WarpGroupManagementMenu(
 
         for (group in groups) {
             val warpCount = warpRepository.getAll().count { it.groupId == group.id }
-            val groupItem = ItemStack(Material.BOOKSHELF)
+            val groupItem = group.iconItem()
                 .name(group.name)
                 .lore(
                     localizationProvider.get(
@@ -101,7 +117,9 @@ class WarpGroupManagementMenu(
                     localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUP_MANAGEMENT_ITEM_ACTIONS)
                 )
             currentPagePane.addItem(GuiItem(groupItem) { guiEvent ->
-                if (guiEvent.isRightClick) {
+                if (guiEvent.isShiftClick) {
+                    menuNavigator.openMenu(WarpGroupIconMenu(player, menuNavigator, group, localizationProvider))
+                } else if (guiEvent.isRightClick) {
                     val confirmMsg = localizationProvider.get(
                         player.uniqueId,
                         LocalizationKeys.MENU_WARP_GROUP_MANAGEMENT_CONFIRM_DELETE,
@@ -142,7 +160,7 @@ class WarpGroupManagementMenu(
 
         fun updatePaginator() {
             paginatorPane.clear()
-            val pageItem = ItemStack(Material.PAPER)
+            val pageItem = MenuIcons.item("generic.page")
                 .name(
                     localizationProvider.get(
                         player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_PAGE_NAME,
@@ -154,7 +172,7 @@ class WarpGroupManagementMenu(
             if (currentPage <= 1) {
                 paginatorPane.addItem(
                     GuiItem(
-                        ItemStack(Material.ARROW)
+                        MenuIcons.item("generic.prev_disabled")
                             .name(
                                 localizationProvider.get(
                                     player.uniqueId,
@@ -166,7 +184,7 @@ class WarpGroupManagementMenu(
             } else {
                 paginatorPane.addItem(
                     GuiItem(
-                        ItemStack(Material.SPECTRAL_ARROW)
+                        MenuIcons.item("generic.prev")
                             .name(
                                 localizationProvider.get(
                                     player.uniqueId,
@@ -185,7 +203,7 @@ class WarpGroupManagementMenu(
             if (currentPage >= totalPages) {
                 paginatorPane.addItem(
                     GuiItem(
-                        ItemStack(Material.ARROW)
+                        MenuIcons.item("generic.next_disabled")
                             .name(
                                 localizationProvider.get(
                                     player.uniqueId,
@@ -197,7 +215,7 @@ class WarpGroupManagementMenu(
             } else {
                 paginatorPane.addItem(
                     GuiItem(
-                        ItemStack(Material.SPECTRAL_ARROW)
+                        MenuIcons.item("generic.next")
                             .name(
                                 localizationProvider.get(
                                     player.uniqueId,

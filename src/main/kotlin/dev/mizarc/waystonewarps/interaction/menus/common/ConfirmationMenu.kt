@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.common
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.HopperGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
@@ -14,10 +15,8 @@ import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
-import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.ItemStack
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -55,7 +54,7 @@ class ConfirmationMenu(
         gui.slotsComponent.addPane(Slot.fromXY(1, 0), pane)
 
         // Add no menu item
-        val noItem = ItemStack(Material.RED_CONCRETE)
+        val noItem = MenuIcons.item("generic.no")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_CONFIRMATION_ITEM_NO_NAME), PrimaryColourPalette.CANCELLED.color!!)
             .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_CONFIRMATION_ITEM_NO_LORE))
 
@@ -65,7 +64,7 @@ class ConfirmationMenu(
         pane.addItem(guiNoItem, 0, 0)
 
         // Add yes menu item
-        val yesItem = ItemStack(Material.GREEN_CONCRETE)
+        val yesItem = MenuIcons.item("generic.yes")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_CONFIRMATION_ITEM_YES_NAME), PrimaryColourPalette.SUCCESS.color!!)
             .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_CONFIRMATION_ITEM_YES_LORE))
         val guiYesItem = GuiItem(yesItem) { guiEvent ->

@@ -6,6 +6,7 @@ import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.menus.management.CoOwnerEditor
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.koin.core.component.KoinComponent
@@ -29,16 +30,13 @@ internal class BedrockWarpCoOwnerMenu(
         val coOwnerIds = listCoOwners.execute(warp.id)
         val buttons = mutableListOf<BedrockForms.Button>()
 
-        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_COOWNER_ITEM_ADD_NAME), BedrockForms.Icons.EMERALD) {
-            openNameForm()
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_COOWNER_ITEM_ADD_NAME), MenuIcons.texture("config.coowners.add")) {
+            openAddForm()
         })
 
         for (coOwnerId in coOwnerIds.sortedBy { Bukkit.getOfflinePlayer(it).name ?: "" }) {
             val coOwnerName = Bukkit.getOfflinePlayer(coOwnerId).name ?: "?"
-            buttons.add(BedrockForms.Button(
-                "$coOwnerName\n§8${text(LocalizationKeys.MENU_WARP_COOWNER_ITEM_PLAYER_LORE_REMOVE)}",
-                BedrockForms.Icons.PLAYER
-            ) {
+            buttons.add(BedrockForms.Button(coOwnerName, MenuIcons.texture("bedrock.player")) {
                 BedrockForms.confirm(
                     player = player,
                     title = text(LocalizationKeys.MENU_WARP_COOWNER_TITLE),
@@ -53,7 +51,7 @@ internal class BedrockWarpCoOwnerMenu(
             })
         }
 
-        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), BedrockForms.Icons.BACK) {
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), MenuIcons.texture("generic.back")) {
             menuNavigator.goBack()
         })
 
@@ -61,16 +59,24 @@ internal class BedrockWarpCoOwnerMenu(
         BedrockForms.menu(player, text(LocalizationKeys.MENU_WARP_COOWNER_TITLE), content, buttons)
     }
 
-    /** The player types the name of the person to add. Errors (unknown name, not discovered yet) are sent as messages. */
-    private fun openNameForm() {
-        BedrockForms.input(
-            player = player,
-            title = text(LocalizationKeys.MENU_WARP_COOWNER_ADD_TITLE),
-            label = text(LocalizationKeys.BEDROCK_INPUT_PLAYER_NAME),
-            onCancel = { open() }
-        ) { typedName ->
-            if (typedName.isNotBlank()) editor.addByName(typedName)
-            open()
+    /**
+     * The players who could be made co-owners, listed the same way as the player access menu. Only people who have
+     * already discovered the waystone are listed, so a co-owner is always someone who made the trip there.
+     */
+    private fun openAddForm() {
+        val candidates = editor.eligiblePlayers()
+        val buttons = mutableListOf<BedrockForms.Button>()
+        for (candidate in candidates) {
+            buttons.add(BedrockForms.Button(candidate.name ?: "?", MenuIcons.texture("bedrock.player")) {
+                editor.add(candidate)
+                open()
+            })
         }
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), MenuIcons.texture("generic.back")) {
+            open()
+        })
+
+        val content = if (candidates.isEmpty()) text(LocalizationKeys.MENU_WARP_COOWNER_ADD_EMPTY) else ""
+        BedrockForms.menu(player, text(LocalizationKeys.MENU_WARP_COOWNER_ADD_TITLE), content, buttons)
     }
 }

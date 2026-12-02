@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.OutlinePane
@@ -26,11 +27,9 @@ import dev.mizarc.waystonewarps.interaction.utils.name
 import dev.mizarc.waystonewarps.interaction.utils.wrapText
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
-import org.bukkit.Material
 import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.ItemStack
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.UUID
@@ -75,7 +74,7 @@ class WarpCoOwnerMenu(
 
         // Outline
         val outlinePane = OutlinePane(9, 5)
-        val dividerItem = ItemStack(Material.BLACK_STAINED_GLASS_PANE).name(" ")
+        val dividerItem = MenuIcons.item("generic.border").name(" ")
         outlinePane.applyMask(Mask(
             "111111111",
             "100000001",
@@ -91,12 +90,12 @@ class WarpCoOwnerMenu(
         val controlsPane = StaticPane(9, 1)
         gui.addPane(Slot.fromXY(0, 0), controlsPane)
 
-        val backItem = ItemStack(Material.NETHER_STAR)
+        val backItem = MenuIcons.item("generic.back")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME),
                 PrimaryColourPalette.CANCELLED.color!!)
         controlsPane.addItem(GuiItem(backItem) { menuNavigator.goBack() }, 0, 0)
 
-        val addItem = ItemStack(Material.NAME_TAG)
+        val addItem = MenuIcons.item("config.coowners.add")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_COOWNER_ITEM_ADD_NAME))
             .lore(wrapText(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_COOWNER_ITEM_ADD_LORE), 32))
         controlsPane.addItem(GuiItem(addItem) {
@@ -153,25 +152,6 @@ class CoOwnerEditor(
             .filter { it != warp.playerId && it !in coOwners }
             .map { Bukkit.getOfflinePlayer(it) }
             .sortedBy { it.name ?: "" }
-    }
-
-    /**
-     * Finds a player by name. Only players the server already knows about are accepted, so a typo can't
-     * create a co-owner that doesn't exist.
-     */
-    fun resolvePlayer(name: String): OfflinePlayer? {
-        val trimmed = name.trim()
-        return Bukkit.getPlayerExact(trimmed) ?: Bukkit.getOfflinePlayerIfCached(trimmed)
-    }
-
-    fun addByName(name: String) {
-        val target = resolvePlayer(name)
-        if (target == null) {
-            player.sendMessage(Component.text(text(LocalizationKeys.FEEDBACK_COOWNER_NOT_FOUND, name.trim()))
-                .color(PrimaryColourPalette.FAILED.color))
-            return
-        }
-        add(target)
     }
 
     fun add(target: OfflinePlayer) {
