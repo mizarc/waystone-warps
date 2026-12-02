@@ -1,5 +1,3 @@
-![Banner](branding/banner.png)
-
 # Waystones
 
 Changes added by this fork:
