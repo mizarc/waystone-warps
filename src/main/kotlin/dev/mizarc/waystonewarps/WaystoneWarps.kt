@@ -169,6 +169,7 @@ class WaystoneWarps: JavaPlugin() {
         dev.mizarc.waystonewarps.compat.anvil.AnvilInventoryPatch.apply(logger)
 
         // Create plugin folder
+        importDataFromPreviousFolder()
         if (!dataFolder.exists()) dataFolder.mkdir()
 
         // Get storage type
@@ -260,6 +261,27 @@ class WaystoneWarps: JavaPlugin() {
         if (Bukkit.getPluginManager().getPlugin("Multiverse-Inventories") != null) {
             worldGroupService = WorldGroupBukkitMultiverse(this)
             logger.info("Multiverse-Inventories detected; inter-world-group warps can be enabled")
+        }
+    }
+
+    /**
+     * The plugin used to be named WaystoneWarps, so its data lives in plugins/WaystoneWarps. A server that updates
+     * to this name would otherwise start with an empty database and no waystones. When this plugin has no database
+     * yet and the old folder has one, everything in it is copied over: the database, config.yml, icons.yml, language
+     * overrides and so on. The old folder is left untouched. This runs before the config is loaded, so the copied
+     * config.yml is then brought up to date by ConfigMigrator like any other old config. Files already in the new
+     * folder are replaced, which is safe because there is no database there yet, so no waystone data exists.
+     */
+    private fun importDataFromPreviousFolder() {
+        val previous = File(dataFolder.parentFile, "WaystoneWarps")
+        if (previous.absoluteFile == dataFolder.absoluteFile) return
+        if (File(dataFolder, "storage.sqlite").exists()) return
+        if (!File(previous, "storage.sqlite").exists()) return
+        try {
+            previous.copyRecursively(dataFolder, overwrite = true)
+            logger.info("Copied all data (database, config and other files) from plugins/WaystoneWarps to plugins/${dataFolder.name}.")
+        } catch (e: IOException) {
+            logger.severe("Could not copy data from plugins/WaystoneWarps: ${e.message}")
         }
     }
 
