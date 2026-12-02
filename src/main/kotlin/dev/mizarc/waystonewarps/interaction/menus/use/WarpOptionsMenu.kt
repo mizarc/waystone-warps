@@ -18,7 +18,6 @@ import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.menus.common.ConfirmationMenu
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
-import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import dev.mizarc.waystonewarps.interaction.utils.bindHeldCompass
 import dev.mizarc.waystonewarps.interaction.utils.compassHand
 import dev.mizarc.waystonewarps.interaction.utils.lore
