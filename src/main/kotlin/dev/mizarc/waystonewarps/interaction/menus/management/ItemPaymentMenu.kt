@@ -30,7 +30,6 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.BlockStateMeta
 import org.bukkit.persistence.PersistentDataType
-import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.UUID
@@ -67,7 +66,7 @@ class ItemPaymentMenu(
     private var finished = false
     private var task: Task? = null
 
-    private val sessionKey = NamespacedKey(JavaPlugin.getProvidedPlugin(this::class.java), "payment_display")
+    private val sessionKey = NamespacedKey("waystonewarps", "payment_display")
     private val session = UUID.randomUUID().toString()
 
     private fun text(key: String, vararg args: Any?) = localizationProvider.get(player.uniqueId, key, *args)
