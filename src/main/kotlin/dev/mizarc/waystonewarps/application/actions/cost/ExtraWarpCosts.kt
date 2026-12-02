@@ -40,6 +40,6 @@ object ExtraWarpCosts {
             // The small allowance stops 11.000000000000002 from becoming 12
             ExtraCostScaleMode.ADDITIVE, ExtraCostScaleMode.MULTIPLICATIVE -> ceil(value - 1e-9)
             ExtraCostScaleMode.ROUNDED -> floor(value + 0.5 + 1e-9)
-        }.coerceAtLeast(0.0)
+        }.coerceAtLeast(0.0) + 0.0 // + 0.0 turns a negative zero (ceil of a tiny negative) into a plain 0.0
     }
 }
