@@ -228,7 +228,15 @@ class ItemPaymentMenu(
         held.clear()
         task?.cancel()
 
-        if (onPaid()) {
+        // If placing the waystone blows up, the player gets everything back instead of losing it
+        val placed = try {
+            onPaid()
+        } catch (e: Exception) {
+            java.util.logging.Logger.getLogger("WaystoneWarps").log(java.util.logging.Level.SEVERE, "Placing a waystone after payment failed", e)
+            false
+        }
+
+        if (placed) {
             leftovers.forEach { giveBack(it) }
         } else {
             originals.forEach { giveBack(it) }
