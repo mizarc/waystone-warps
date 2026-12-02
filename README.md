@@ -135,8 +135,12 @@ The compiled .jar binary can be found in the `build/libs` folder.
 
 ## Support
 
-If you encounter any bugs, crashes, or unexpected behaviour, please [open an issue](https://github.com/mizarc/waystone-warps/issues) in this repository.
+If you encounter any bugs, crashes, or unexpected behaviour, please [open an issue](https://github.com/storgephobia/waystones/issues) in this repository.
 
 ## License
 
 Waystones is licensed under the permissive MIT license. Please view [LICENSE](LICENSE) for more info.
+
+## AI Disclosure
+
+This fork is AI assisted, but comes with strensive cross-checking to prevent any potential problems in production.
