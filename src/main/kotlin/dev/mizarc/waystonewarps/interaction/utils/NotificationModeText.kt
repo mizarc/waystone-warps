@@ -10,3 +10,11 @@ fun NotificationMode.nameKey(): String = when (this) {
     NotificationMode.CHAT -> LocalizationKeys.MENU_NOTIFICATION_MODE_CHAT
     NotificationMode.NONE -> LocalizationKeys.MENU_NOTIFICATION_MODE_NONE
 }
+
+/** The icons.yml key holding this mode's icon. */
+fun NotificationMode.iconKey(): String = when (this) {
+    NotificationMode.BOTH -> "user.notifications.all"
+    NotificationMode.ACTION_BAR -> "user.notifications.actionbar"
+    NotificationMode.CHAT -> "user.notifications.chat"
+    NotificationMode.NONE -> "user.notifications.muted"
+}

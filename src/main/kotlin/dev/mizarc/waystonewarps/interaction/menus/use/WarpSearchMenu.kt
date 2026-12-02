@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.use
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.AnvilGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
@@ -12,12 +13,9 @@ import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.utils.name
-import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.ItemStack
 import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 class WarpSearchMenu(
     private val player: Player, 
@@ -47,14 +45,14 @@ class WarpSearchMenu(
 
         // Add lodestone menu item
         val firstPane = StaticPane(1, 1)
-        val headItem = ItemStack(Material.LODESTONE).name("")
+        val headItem = MenuIcons.item("java.anvil.warp_search").name("")
         val guiHeadItem = GuiItem(headItem) { guiEvent -> guiEvent.isCancelled = true }
         firstPane.addItem(guiHeadItem, 0, 0)
         gui.firstItemComponent.addPane(Slot.fromXY(0, 0), firstPane)
 
         // Add confirm menu item.
         val thirdPane = StaticPane(1, 1)
-        val confirmItem = ItemStack(Material.NETHER_STAR).name(
+        val confirmItem = MenuIcons.item("generic.confirm").name(
             localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_CONFIRM_NAME), PrimaryColourPalette.SUCCESS.color!!
         )
         val confirmGuiItem = GuiItem(confirmItem) { _ ->

@@ -58,8 +58,9 @@ class SchemaMigrator(
         }
 
         return when {
-            hasTable("discovery_notifications") -> 5
-            hasTable("co_owners") -> 4
+            hasColumn("warp_groups", "icon") -> 6
+            hasTable("discovery_notification_warps") -> 5
+            hasTable("warp_coowners") -> 4
             hasColumn("warps", "groupId") -> 3
             hasColumn("warps", "accessLevel") -> 2
             hasColumn("warps", "iconMeta") -> 1

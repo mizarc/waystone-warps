@@ -2,7 +2,6 @@ package dev.mizarc.waystonewarps.interaction.bedrock
 
 import dev.mizarc.waystonewarps.application.actions.discovery.GetFavouritedWarpAccess
 import dev.mizarc.waystonewarps.application.actions.discovery.GetPlayerWarpAccess
-import dev.mizarc.waystonewarps.application.actions.discovery.IsPlayerFavouriteWarp
 import dev.mizarc.waystonewarps.application.actions.management.GetOwnedWarps
 import dev.mizarc.waystonewarps.application.actions.notifications.CycleNotificationMode
 import dev.mizarc.waystonewarps.application.actions.notifications.GetNotificationMode
@@ -12,10 +11,14 @@ import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
-import dev.mizarc.waystonewarps.interaction.menus.admin.WarpGroupManagementMenu
 import dev.mizarc.waystonewarps.interaction.menus.use.WarpGroupBrowseMenu
 import dev.mizarc.waystonewarps.interaction.menus.use.WarpOptionsMenu
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
+import dev.mizarc.waystonewarps.interaction.utils.compassHand
+import dev.mizarc.waystonewarps.interaction.utils.iconKey
+import dev.mizarc.waystonewarps.interaction.utils.iconTexture
 import dev.mizarc.waystonewarps.interaction.utils.nameKey
+import dev.mizarc.waystonewarps.interaction.utils.sortFavouritesFirst
 import me.xdrop.fuzzywuzzy.FuzzySearch
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
@@ -26,8 +29,9 @@ import org.koin.core.component.inject
 import java.util.UUID
 
 /**
- * The Bedrock version of the warp list menu (see WarpMenu). Shows every waystone as a tappable button, and has a
- * single "Filters and Search" form instead of the Java menu's cycling buttons.
+ * The Bedrock version of the warp list menu (see WarpMenu). Tapping a waystone teleports straight to it, unless the
+ * player is holding a compass, which opens the waystone's options instead so they can bind the compass to it.
+ * A single "Filters and Search" form replaces the Java menu's cycling buttons.
  */
 internal class BedrockWarpMenu(
     private val player: Player,
@@ -39,7 +43,6 @@ internal class BedrockWarpMenu(
     private val getPlayerWarpAccess: GetPlayerWarpAccess by inject()
     private val getFavouritedWarpAccess: GetFavouritedWarpAccess by inject()
     private val getOwnedWarps: GetOwnedWarps by inject()
-    private val isPlayerFavouriteWarp: IsPlayerFavouriteWarp by inject()
     private val configService: ConfigService by inject()
     private val coOwnerRepository: CoOwnerRepository by inject()
     private val getNotificationMode: GetNotificationMode by inject()
@@ -65,12 +68,13 @@ internal class BedrockWarpMenu(
         }
 
         // Pick the warps to show, using the same rules as the Java menu
+        val favouriteIds = getFavouritedWarpAccess.execute(player.uniqueId).map { it.id }.toSet()
         var warps = when (viewMode) {
             0 -> getPlayerWarpAccess.execute(player.uniqueId)
             1 -> getFavouritedWarpAccess.execute(player.uniqueId)
             else -> getOwnedWarps.execute(player.uniqueId)
-        }.sortedBy { WarpNames.plain(it.name) }
-        if (groupId != null) warps = warps.filter { it.groupId == groupId }
+        }.let { list -> if (groupId != null) list.filter { it.groupId == groupId } else list }
+        warps = sortFavouritesFirst(warps, favouriteIds)
 
         if (warpNameSearch.isNotBlank()) {
             val names = warps.map { WarpNames.plain(it.name) }
@@ -80,7 +84,7 @@ internal class BedrockWarpMenu(
 
         val buttons = mutableListOf<BedrockForms.Button>()
 
-        buttons.add(BedrockForms.Button(text(LocalizationKeys.BEDROCK_WARP_BUTTON_FILTERS), BedrockForms.Icons.SEARCH) {
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.BEDROCK_WARP_BUTTON_FILTERS), MenuIcons.texture("bedrock.filters")) {
             openFilterForm()
         })
 
@@ -88,27 +92,20 @@ internal class BedrockWarpMenu(
         val ownsOrCoOwns = getOwnedWarps.execute(player.uniqueId).isNotEmpty() ||
                 coOwnerRepository.warpsCoOwnedBy(player.uniqueId).isNotEmpty()
         if (ownsOrCoOwns) {
-            val modeName = text(getNotificationMode.execute(player.uniqueId).nameKey())
+            val mode = getNotificationMode.execute(player.uniqueId)
             buttons.add(BedrockForms.Button(
-                "${text(LocalizationKeys.MENU_WARP_ITEM_NOTIFICATIONS_NAME, modeName)}\n§8${text(LocalizationKeys.MENU_WARP_ITEM_NOTIFICATIONS_LORE)}",
-                BedrockForms.Icons.SIGN
+                text(LocalizationKeys.MENU_WARP_ITEM_NOTIFICATIONS_NAME, text(mode.nameKey())),
+                MenuIcons.texture(mode.iconKey())
             ) {
                 cycleNotificationMode.execute(player.uniqueId)
                 open()
             })
         }
 
-        if (configService.warpGroupsEnabled()) {
-            if (groupId == null) {
-                buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_GROUPS_BUTTON_NAME), BedrockForms.Icons.BOOK) {
-                    menuNavigator.openMenu(WarpGroupBrowseMenu(player, menuNavigator, localizationProvider))
-                })
-            }
-            if (player.hasPermission("waystonewarps.admin.manage_groups")) {
-                buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_GROUP_MANAGEMENT_ADMIN_BUTTON_NAME), BedrockForms.Icons.BOOK) {
-                    menuNavigator.openMenu(WarpGroupManagementMenu(player, menuNavigator, localizationProvider))
-                })
-            }
+        if (configService.warpGroupsEnabled() && groupId == null) {
+            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_GROUPS_BUTTON_NAME), MenuIcons.texture("user.browse.groups")) {
+                menuNavigator.openMenu(WarpGroupBrowseMenu(player, menuNavigator, localizationProvider))
+            })
         }
 
         // One button per waystone
@@ -120,7 +117,7 @@ internal class BedrockWarpMenu(
             val ownerName = Bukkit.getOfflinePlayer(warp.playerId).name ?: "?"
             val prefix = buildString {
                 if (warp.playerId == player.uniqueId) append("§6★ ")
-                if (isPlayerFavouriteWarp.execute(player.uniqueId, warp.id)) append("§c♥ ")
+                if (warp.id in favouriteIds) append("§c♥ ")
             }
             val reason = access.unusableReason(usability)
             val subtitle = if (reason != null) {
@@ -129,19 +126,28 @@ internal class BedrockWarpMenu(
                 "§8$ownerName  •  ${access.locationText(warp)}"
             }
 
-            buttons.add(BedrockForms.Button("$prefix§r§l${WarpNames.forBedrock(warp.name)}§r\n$subtitle", BedrockForms.Icons.WAYSTONE) {
-                if (usability.isLocked) {
-                    player.sendActionBar(Component.text(reason ?: ""))
-                    open()
-                } else {
-                    menuNavigator.openMenu(WarpOptionsMenu(player, menuNavigator, warp, localizationProvider))
+            buttons.add(BedrockForms.Button("$prefix§r§l${WarpNames.forBedrock(warp.name)}§r\n$subtitle", warp.iconTexture()) {
+                when {
+                    usability.isLocked -> {
+                        player.sendActionBar(Component.text(reason ?: ""))
+                        open()
+                    }
+                    // Holding a compass means the player wants the options, to bind it to the waystone
+                    player.compassHand() != null ->
+                        menuNavigator.openMenu(WarpOptionsMenu(player, menuNavigator, warp, localizationProvider))
+                    !usability.canTeleport -> {
+                        player.sendActionBar(Component.text(reason ?: ""))
+                        open()
+                    }
+                    else -> access.teleport(warp)
                 }
             })
             shown++
         }
 
         val backKey = if (groupId != null) LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME else LocalizationKeys.MENU_COMMON_ITEM_CLOSE_NAME
-        buttons.add(BedrockForms.Button(text(backKey), BedrockForms.Icons.BACK) { menuNavigator.goBack() })
+        val backIcon = if (groupId != null) "generic.back" else "generic.close"
+        buttons.add(BedrockForms.Button(text(backKey), MenuIcons.texture(backIcon)) { menuNavigator.goBack() })
 
         BedrockForms.menu(player, title, buildSummary(shown), buttons)
     }

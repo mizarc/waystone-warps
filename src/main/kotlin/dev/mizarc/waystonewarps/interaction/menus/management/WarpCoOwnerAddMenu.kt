@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.OutlinePane
@@ -16,10 +17,8 @@ import dev.mizarc.waystonewarps.interaction.utils.createHead
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
 import dev.mizarc.waystonewarps.interaction.utils.wrapText
-import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.ItemStack
 
 /**
  * Lets the owner pick a new co-owner from the players who have already discovered the waystone, so a co-owner
@@ -55,7 +54,7 @@ class WarpCoOwnerAddMenu(
             "100000001",
             "111111111"
         ))
-        borderPane.addItem(GuiItem(ItemStack(Material.BLACK_STAINED_GLASS_PANE).name(" ")) { it.isCancelled = true })
+        borderPane.addItem(GuiItem(MenuIcons.item("generic.border").name(" ")) { it.isCancelled = true })
         borderPane.setRepeat(true)
         gui.addPane(Slot.fromXY(0, 1), borderPane)
 
@@ -63,17 +62,17 @@ class WarpCoOwnerAddMenu(
         val controlsPane = StaticPane(9, 1)
         gui.addPane(Slot.fromXY(0, 0), controlsPane)
 
-        val backItem = ItemStack(Material.NETHER_STAR)
+        val backItem = MenuIcons.item("generic.back")
             .name(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color!!)
         controlsPane.addItem(GuiItem(backItem) { menuNavigator.goBack() }, 0, 0)
 
         if (totalPages > 1) {
-            val pageItem = ItemStack(Material.PAPER)
+            val pageItem = MenuIcons.item("generic.info")
                 .name(text(LocalizationKeys.MENU_COMMON_ITEM_PAGE_NAME, page.toString(), totalPages.toString()),
                     PrimaryColourPalette.INFO.color!!)
             controlsPane.addItem(GuiItem(pageItem), 7, 0)
 
-            val prevItem = ItemStack(if (page > 1) Material.SPECTRAL_ARROW else Material.ARROW)
+            val prevItem = MenuIcons.item(if (page > 1) "generic.prev" else "generic.prev_disabled")
                 .name(text(LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME),
                     if (page > 1) PrimaryColourPalette.INFO.color!! else PrimaryColourPalette.UNAVAILABLE.color!!)
             controlsPane.addItem(GuiItem(prevItem) {
@@ -83,7 +82,7 @@ class WarpCoOwnerAddMenu(
                 }
             }, 6, 0)
 
-            val nextItem = ItemStack(if (page < totalPages) Material.SPECTRAL_ARROW else Material.ARROW)
+            val nextItem = MenuIcons.item(if (page < totalPages) "generic.next" else "generic.next_disabled")
                 .name(text(LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME),
                     if (page < totalPages) PrimaryColourPalette.INFO.color!! else PrimaryColourPalette.UNAVAILABLE.color!!)
             controlsPane.addItem(GuiItem(nextItem) {
@@ -99,7 +98,7 @@ class WarpCoOwnerAddMenu(
         if (candidates.isEmpty()) {
             // The explanation is long, so the first line is the title and the rest is lore
             val emptyLines = wrapText(text(LocalizationKeys.MENU_WARP_COOWNER_ADD_EMPTY), 32)
-            val emptyItem = ItemStack(Material.PAPER)
+            val emptyItem = MenuIcons.item("generic.info")
                 .name(emptyLines.firstOrNull() ?: "", PrimaryColourPalette.INFO.color!!)
                 .lore(emptyLines.drop(1))
             headPane.addItem(GuiItem(emptyItem) { it.isCancelled = true })

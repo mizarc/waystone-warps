@@ -21,6 +21,8 @@ import net.milkbowl.vault.economy.Economy
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
+import org.bukkit.block.Block
+import org.bukkit.block.data.type.Snow
 import org.bukkit.entity.Player
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
@@ -377,9 +379,24 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
         // Clear only the two blocks the player will occupy at the landing spot (feet and head)
         for (dy in -1..0) {
             val block = location.world.getBlockAt(location.blockX + dx, location.blockY + dy, location.blockZ + dz)
-            if (!block.type.isAir) {
+            if (!block.type.isAir && !isHarmlessToStandIn(block)) {
                 block.breakNaturally()
             }
+        }
+    }
+
+    /**
+     * Thin blocks (carpets, pressure plates, rails, a few layers of snow and similar) don't get in the player's
+     * way, so they are left alone instead of being broken when someone teleports onto them.
+     */
+    private fun isHarmlessToStandIn(block: Block): Boolean {
+        val type = block.type
+        val name = type.name
+        if (name.endsWith("_CARPET") || name.endsWith("_PRESSURE_PLATE") || name.endsWith("RAIL")) return true
+        return when (type) {
+            Material.REPEATER, Material.COMPARATOR, Material.REDSTONE_WIRE, Material.LILY_PAD -> true
+            Material.SNOW -> ((block.blockData as? Snow)?.layers ?: Int.MAX_VALUE) <= 3
+            else -> false
         }
     }
 

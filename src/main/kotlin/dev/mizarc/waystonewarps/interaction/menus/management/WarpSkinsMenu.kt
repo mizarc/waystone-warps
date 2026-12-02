@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.OutlinePane
@@ -43,7 +44,7 @@ class WarpSkinsMenu(
 
         // Add divider pane
         val dividerPane = StaticPane(1, 3)
-        val dividerItem = ItemStack(Material.BLACK_STAINED_GLASS_PANE).name(" ")
+        val dividerItem = MenuIcons.item("generic.border").name(" ")
         val guiDividerItem = GuiItem(dividerItem) { guiEvent -> guiEvent.isCancelled = true }
         for (i in 0..2) {
             dividerPane.addItem(guiDividerItem, 0, i)
@@ -53,13 +54,13 @@ class WarpSkinsMenu(
         // Add back menu item
         val navigationPane = StaticPane(1, 3)
         gui.addPane(Slot.fromXY(0, 0), navigationPane)
-        val backItem = ItemStack(Material.NETHER_STAR)
+        val backItem = MenuIcons.item("generic.back")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color!!)
         val backGuiItem = GuiItem(backItem) { menuNavigator.goBack() }
         navigationPane.addItem(backGuiItem, 0, 0)
 
         // Add tooltip menu item
-        val tooltipItem = ItemStack(Material.PAPER)
+        val tooltipItem = MenuIcons.item("generic.info")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_NAME), PrimaryColourPalette.INFO.color!!)
             .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_1))
             .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_2))
@@ -105,7 +106,7 @@ class WarpSkinsMenu(
             player,
             text(LocalizationKeys.MENU_WARP_SKINS_TITLE),
             content,
-            listOf(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), BedrockForms.Icons.BACK) {
+            listOf(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), MenuIcons.texture("generic.back")) {
                 menuNavigator.goBack()
             })
         )

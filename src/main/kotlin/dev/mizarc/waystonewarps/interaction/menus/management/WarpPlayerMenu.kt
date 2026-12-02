@@ -1,6 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
-import com.destroystokyo.paper.profile.PlayerProfile
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.gui.type.util.Gui
@@ -29,7 +29,6 @@ import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
 import me.xdrop.fuzzywuzzy.FuzzySearch
 import org.bukkit.Bukkit
-import org.bukkit.Material
 import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
@@ -123,7 +122,7 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
     private fun addControlsSection(gui: ChestGui): StaticPane {
         // Add outline
         val outlinePane = OutlinePane(9, 5)
-        val dividerItem = ItemStack(Material.BLACK_STAINED_GLASS_PANE).name(" ")
+        val dividerItem = MenuIcons.item("generic.border").name(" ")
         val guiDividerItem = GuiItem(dividerItem) { guiEvent -> guiEvent.isCancelled = true }
         outlinePane.applyMask(Mask(
             "111111111",
@@ -141,19 +140,19 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
         gui.addPane(Slot.fromXY(0, 0), controlsPane)
 
         // Add go back item
-        val exitItem = ItemStack(Material.NETHER_STAR).name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color!!)
+        val exitItem = MenuIcons.item("generic.back").name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color!!)
         val guiExitItem = GuiItem(exitItem) { menuNavigator.goBack() }
         controlsPane.addItem(guiExitItem, 0, 0)
 
         // Add view mode item
         val viewModeItem = when (viewMode) {
-            0 -> ItemStack(Material.SUGAR)
+            0 -> MenuIcons.item("config.players.view_discovered")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_ITEM_DISCOVERED))
                 .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_VIEW_MODE_DISCOVERED_LORE))
-            1 -> ItemStack(Material.GLOWSTONE_DUST)
+            1 -> MenuIcons.item("config.players.view_whitelisted")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_ITEM_WHITELISTED))
                 .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_VIEW_MODE_WHITELISTED_LORE))
-            else -> ItemStack(Material.REDSTONE)
+            else -> MenuIcons.item("config.players.view_online")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_ITEM_ONLINE))
                 .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_VIEW_MODE_ONLINE_LORE))
         }
@@ -169,7 +168,7 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
         controlsPane.addItem(guiViewModeItem, 2, 0)
 
         // Add search button
-        val searchItem = ItemStack(Material.NAME_TAG)
+        val searchItem = MenuIcons.item("generic.search")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_ITEM_SEARCH))
         val guiSearchItem = GuiItem(searchItem) {
             val playerSearchMenu = PlayerSearchMenu(player, menuNavigator)
@@ -179,7 +178,7 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
 
         // Add clear search button
         if (playerNameSearch.isNotEmpty()) {
-            val clearSearchItem = ItemStack(Material.MAGMA_CREAM)
+            val clearSearchItem = MenuIcons.item("generic.clear_search")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_ITEM_CLEAR_SEARCH))
             val guiClearSearchItem = GuiItem(clearSearchItem) {
                 playerNameSearch = ""
@@ -200,7 +199,7 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
             paginatorPane.clear()
 
             // Update page number item
-            val pageNumberItem = ItemStack(Material.PAPER)
+            val pageNumberItem = MenuIcons.item("generic.page")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_PAGE_NAME, currentPage.toString(), totalPages.toString()), PrimaryColourPalette.INFO.color!!)
             val guiPageNumberItem = GuiItem(pageNumberItem)
             // Clear previous page number
@@ -210,11 +209,11 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
             val prevItem: ItemStack
             val guiPrevItem: GuiItem
             if (currentPage <= 1) {
-                prevItem = ItemStack(Material.ARROW)
+                prevItem = MenuIcons.item("generic.prev_disabled")
                     .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME), PrimaryColourPalette.UNAVAILABLE.color!!)
                 guiPrevItem = GuiItem(prevItem)
             } else {
-                prevItem = ItemStack(Material.SPECTRAL_ARROW).name("Prev")
+                prevItem = MenuIcons.item("generic.prev").name("Prev")
                 guiPrevItem = GuiItem(prevItem) {
                     currentPage--
                     updateContent(currentPage)
@@ -228,11 +227,11 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
             val nextItem: ItemStack
             val guiNextItem: GuiItem
             if (currentPage >= totalPages) {
-                nextItem = ItemStack(Material.ARROW)
+                nextItem = MenuIcons.item("generic.next_disabled")
                     .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME), PrimaryColourPalette.UNAVAILABLE.color!!)
                 guiNextItem = GuiItem(nextItem)
             } else {
-                nextItem = ItemStack(Material.SPECTRAL_ARROW).name("Next")
+                nextItem = MenuIcons.item("generic.next").name("Next")
                 guiNextItem = GuiItem(nextItem) {
                     currentPage++
                     updateContent(currentPage)

@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.use
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.OutlinePane
@@ -10,6 +11,10 @@ import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import dev.mizarc.waystonewarps.application.actions.discovery.GetPlayerWarpAccess
 import dev.mizarc.waystonewarps.application.actions.groups.GetAllWarpGroups
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
+import dev.mizarc.waystonewarps.interaction.bedrock.BedrockWarpFavouritesMenu
+import dev.mizarc.waystonewarps.interaction.menus.admin.WarpGroupManagementMenu
+import dev.mizarc.waystonewarps.interaction.utils.iconItem
+import dev.mizarc.waystonewarps.interaction.utils.iconTexture
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
@@ -18,10 +23,8 @@ import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
-import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.ItemStack
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -48,7 +51,7 @@ class WarpGroupBrowseMenu(
 
         // Border
         val outlinePane = OutlinePane(9, 5)
-        val dividerItem = ItemStack(Material.BLACK_STAINED_GLASS_PANE).name(" ")
+        val dividerItem = MenuIcons.item("generic.border").name(" ")
         outlinePane.applyMask(
             Mask(
                 "111111111",
@@ -64,12 +67,22 @@ class WarpGroupBrowseMenu(
 
         // Back button
         val controlsPane = StaticPane(6, 1)
-        val backItem = ItemStack(Material.NETHER_STAR)
+        val backItem = MenuIcons.item("generic.back")
             .name(
                 localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME),
                 PrimaryColourPalette.CANCELLED.color!!
             )
         controlsPane.addItem(GuiItem(backItem) { menuNavigator.goBack() }, 0, 0)
+
+        // Only admins (or anyone given the permission) can manage groups
+        if (player.hasPermission("waystonewarps.admin.manage_groups")) {
+            val manageGroupsItem = MenuIcons.item("user.browse.manage_groups")
+                .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUP_MANAGEMENT_ADMIN_BUTTON_NAME))
+                .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUP_MANAGEMENT_ADMIN_BUTTON_LORE))
+            controlsPane.addItem(GuiItem(manageGroupsItem) {
+                menuNavigator.openMenu(WarpGroupManagementMenu(player, menuNavigator, localizationProvider))
+            }, 1, 0)
+        }
         gui.addPane(Slot.fromXY(0, 0), controlsPane)
 
         // Count accessible warps per group
@@ -88,7 +101,7 @@ class WarpGroupBrowseMenu(
 
         for (group in groups) {
             val count = warpCountByGroup[group.id] ?: 0
-            val groupItem = ItemStack(Material.BOOKSHELF)
+            val groupItem = group.iconItem()
                 .name(group.name)
                 .lore(
                     localizationProvider.get(
@@ -127,7 +140,7 @@ class WarpGroupBrowseMenu(
         fun updatePaginator() {
             paginatorPane.clear()
 
-            val pageNumberItem = ItemStack(Material.PAPER)
+            val pageNumberItem = MenuIcons.item("generic.page")
                 .name(
                     localizationProvider.get(
                         player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_PAGE_NAME,
@@ -137,14 +150,14 @@ class WarpGroupBrowseMenu(
             paginatorPane.addItem(GuiItem(pageNumberItem), 1, 0)
 
             if (currentPage <= 1) {
-                val prevItem = ItemStack(Material.ARROW)
+                val prevItem = MenuIcons.item("generic.prev_disabled")
                     .name(
                         localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME),
                         PrimaryColourPalette.UNAVAILABLE.color!!
                     )
                 paginatorPane.addItem(GuiItem(prevItem), 0, 0)
             } else {
-                val prevItem = ItemStack(Material.SPECTRAL_ARROW)
+                val prevItem = MenuIcons.item("generic.prev")
                     .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME))
                 paginatorPane.addItem(GuiItem(prevItem) {
                     currentPage--
@@ -155,14 +168,14 @@ class WarpGroupBrowseMenu(
             }
 
             if (currentPage >= totalPages) {
-                val nextItem = ItemStack(Material.ARROW)
+                val nextItem = MenuIcons.item("generic.next_disabled")
                     .name(
                         localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME),
                         PrimaryColourPalette.UNAVAILABLE.color!!
                     )
                 paginatorPane.addItem(GuiItem(nextItem), 2, 0)
             } else {
-                val nextItem = ItemStack(Material.SPECTRAL_ARROW)
+                val nextItem = MenuIcons.item("generic.next")
                     .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME))
                 paginatorPane.addItem(GuiItem(nextItem) {
                     currentPage++
@@ -187,16 +200,26 @@ class WarpGroupBrowseMenu(
             .mapValues { it.value.size }
 
         val buttons = mutableListOf<BedrockForms.Button>()
+
+        // Bedrock has no right click, so favouriting is done from a list of its own
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.BEDROCK_FAVOURITES_BUTTON), MenuIcons.texture("bedrock.favourites_list")) {
+            menuNavigator.openMenu(BedrockWarpFavouritesMenu(player, menuNavigator, localizationProvider))
+        })
+        if (player.hasPermission("waystonewarps.admin.manage_groups")) {
+            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_GROUP_MANAGEMENT_ADMIN_BUTTON_NAME), MenuIcons.texture("user.browse.manage_groups")) {
+                menuNavigator.openMenu(WarpGroupManagementMenu(player, menuNavigator, localizationProvider))
+            })
+        }
         for (group in getAllWarpGroups.execute()) {
             val count = warpCountByGroup[group.id] ?: 0
             buttons.add(BedrockForms.Button(
                 "${group.name}\n§8${text(LocalizationKeys.MENU_WARP_GROUPS_ITEM_WARP_COUNT, count.toString())}",
-                BedrockForms.Icons.BOOK
+                group.iconTexture()
             ) {
                 menuNavigator.openMenu(WarpMenu(player, menuNavigator, localizationProvider, group.id, group.name))
             })
         }
-        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), BedrockForms.Icons.BACK) {
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), MenuIcons.texture("generic.back")) {
             menuNavigator.goBack()
         })
 

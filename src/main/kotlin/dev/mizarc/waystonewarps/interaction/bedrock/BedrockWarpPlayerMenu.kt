@@ -11,6 +11,7 @@ import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.menus.management.PlayerSearchMenu
 import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import me.xdrop.fuzzywuzzy.FuzzySearch
 import org.bukkit.Bukkit
 import org.bukkit.OfflinePlayer
@@ -74,18 +75,23 @@ internal class BedrockWarpPlayerMenu(
             1 -> text(LocalizationKeys.MENU_WARP_PLAYER_ITEM_WHITELISTED)
             else -> text(LocalizationKeys.MENU_WARP_PLAYER_ITEM_ONLINE)
         }
-        buttons.add(BedrockForms.Button("${text(LocalizationKeys.BEDROCK_PLAYER_VIEW)}: $viewName", BedrockForms.Icons.BOOK) {
+        val viewIcon = when (viewMode) {
+            0 -> "config.players.view_discovered"
+            1 -> "config.players.view_whitelisted"
+            else -> "config.players.view_online"
+        }
+        buttons.add(BedrockForms.Button("${text(LocalizationKeys.BEDROCK_PLAYER_VIEW)}: $viewName", MenuIcons.texture(viewIcon)) {
             viewMode = (viewMode + 1) % 3
             open()
         })
 
         if (playerNameSearch.isNotEmpty()) {
-            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_PLAYER_ITEM_CLEAR_SEARCH), BedrockForms.Icons.SEARCH) {
+            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_PLAYER_ITEM_CLEAR_SEARCH), MenuIcons.texture("generic.clear_search")) {
                 playerNameSearch = ""
                 open()
             })
         } else {
-            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_PLAYER_ITEM_SEARCH), BedrockForms.Icons.SEARCH) {
+            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_PLAYER_ITEM_SEARCH), MenuIcons.texture("generic.search")) {
                 menuNavigator.openMenu(PlayerSearchMenu(player, menuNavigator))
             })
         }
@@ -99,12 +105,12 @@ internal class BedrockWarpPlayerMenu(
             if (listed.uniqueId in discovered) tags.add("§b${text(LocalizationKeys.MENU_WARP_PLAYER_ITEM_PLAYER_LORE_DISCOVERED)}")
 
             val subtitle = if (tags.isEmpty()) "" else "\n${tags.joinToString("  ")}"
-            buttons.add(BedrockForms.Button("${listed.name ?: "?"}$subtitle", BedrockForms.Icons.PLAYER) {
+            buttons.add(BedrockForms.Button("${listed.name ?: "?"}$subtitle", MenuIcons.texture("bedrock.player")) {
                 openPlayerActions(listed, listed.uniqueId in discovered, listed.uniqueId in coOwnerIds)
             })
         }
 
-        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), BedrockForms.Icons.BACK) {
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), MenuIcons.texture("generic.back")) {
             menuNavigator.goBack()
         })
 
@@ -119,7 +125,7 @@ internal class BedrockWarpPlayerMenu(
         if (isCoOwner) {
             // Co-owners always have access, there is nothing to toggle
             BedrockForms.menu(player, targetName, text(LocalizationKeys.BEDROCK_PLAYER_CO_OWNER_NOTE), listOf(
-                BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), BedrockForms.Icons.BACK) { open() }
+                BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), MenuIcons.texture("generic.back")) { open() }
             ))
             return
         }
@@ -130,7 +136,7 @@ internal class BedrockWarpPlayerMenu(
         } else {
             LocalizationKeys.BEDROCK_PLAYER_ADD_WHITELIST
         }
-        buttons.add(BedrockForms.Button(text(whitelistKey), BedrockForms.Icons.LEVER) {
+        buttons.add(BedrockForms.Button(text(whitelistKey), MenuIcons.texture("bedrock.toggle")) {
             toggleWhitelist.execute(
                 editorPlayerId = player.uniqueId,
                 warpId = warp.id,
@@ -141,7 +147,7 @@ internal class BedrockWarpPlayerMenu(
         })
 
         if (hasDiscovered) {
-            buttons.add(BedrockForms.Button(text(LocalizationKeys.BEDROCK_PLAYER_REVOKE_ACCESS), BedrockForms.Icons.DELETE) {
+            buttons.add(BedrockForms.Button(text(LocalizationKeys.BEDROCK_PLAYER_REVOKE_ACCESS), MenuIcons.texture("bedrock.revoke")) {
                 BedrockForms.confirm(
                     player = player,
                     title = targetName,
@@ -156,7 +162,7 @@ internal class BedrockWarpPlayerMenu(
             })
         }
 
-        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), BedrockForms.Icons.BACK) { open() })
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), MenuIcons.texture("generic.back")) { open() })
         BedrockForms.menu(player, targetName, "", buttons)
     }
 }

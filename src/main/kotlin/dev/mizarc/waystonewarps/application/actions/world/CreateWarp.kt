@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.application.actions.world
 
+import IconMeta
 import dev.mizarc.waystonewarps.application.results.CreateWarpResult
 import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.application.services.PlayerAttributeService
@@ -28,7 +29,8 @@ class CreateWarp(private val warpRepository: WarpRepository,
                  private val discoveryRepository: DiscoveryRepository,
                  private val structureParticleService: StructureParticleService,
                  private val hologramService: HologramService,
-                 private val warpEventPublisher: WarpEventPublisher
+                 private val warpEventPublisher: WarpEventPublisher,
+                 private val defaultIcon: () -> String
 ) {
 
     /**
@@ -40,10 +42,11 @@ class CreateWarp(private val warpRepository: WarpRepository,
      *
      * @param playerId The ID of the player creating the warp.
      * @param name The name of the warp to be created.
+     * @param icon The material name for the warp's icon, or null for the default icon.
      * @return A `CreateWarpResult` indicating the outcome of the operation.
      */
     fun execute(playerId: UUID, name: String, position3D: Position3D, worldId: UUID,
-                baseBlock: String): CreateWarpResult {
+                baseBlock: String, icon: String? = null, iconMeta: IconMeta = IconMeta()): CreateWarpResult {
         val warps = warpRepository.getByPlayer(playerId)
         val warpLimit = playerAttributeService.getWarpLimit(playerId)
 
@@ -64,6 +67,8 @@ class CreateWarp(private val warpRepository: WarpRepository,
         }
 
         val newWarp = Warp(worldId, playerId, position3D, warpName, baseBlock)
+        newWarp.icon = icon ?: defaultIcon()
+        newWarp.iconMeta = iconMeta
         val discovery = Discovery(newWarp.id, playerId, Instant.now())
         warpRepository.add(newWarp)
         discoveryRepository.add(discovery)

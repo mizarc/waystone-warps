@@ -20,25 +20,6 @@ import java.util.UUID
  */
 internal object BedrockForms {
 
-    /** Built-in Bedrock texture paths, used as button icons. A wrong path just shows no icon. */
-    object Icons {
-        const val WAYSTONE = "textures/blocks/lodestone_top"
-        const val BACK = "textures/items/nether_star"
-        const val TELEPORT = "textures/items/ender_pearl"
-        const val NAME_TAG = "textures/items/name_tag"
-        const val PLAYER = "textures/ui/icon_steve"
-        const val SEARCH = "textures/items/spyglass"
-        const val DELETE = "textures/blocks/barrier"
-        const val COMPASS = "textures/items/compass_item"
-        const val FAVOURITE = "textures/items/diamond"
-        const val BOOK = "textures/items/book_normal"
-        const val MOVE = "textures/blocks/piston_top_normal"
-        const val LEVER = "textures/blocks/lever"
-        const val EMERALD = "textures/items/emerald"
-        const val SIGN = "textures/items/sign"
-        const val CONFIRM = "textures/ui/check"
-    }
-
     class Button(val text: String, val icon: String? = null, val onClick: () -> Unit)
 
     /**

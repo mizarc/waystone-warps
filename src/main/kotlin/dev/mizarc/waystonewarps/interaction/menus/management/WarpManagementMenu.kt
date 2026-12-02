@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
@@ -91,7 +92,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
 
         val privacyIcon: ItemStack = when (warp.accessLevel) {
             WarpAccess.PRIVATE -> {
-                val item = ItemStack(Material.LEVER).name(
+                val item = MenuIcons.item("config.access.private").name(
                     buildAccessLabel(
                         localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_NAME_PRIVATE),
                         PrimaryColourPalette.CANCELLED.color!!
@@ -108,7 +109,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
                 item
             }
             WarpAccess.GLOBAL -> {
-                val item = ItemStack(Material.BEACON).name(
+                val item = MenuIcons.item("config.access.global").name(
                     buildAccessLabel(
                         localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_NAME_GLOBAL),
                         TextColor.color(255, 215, 0)
@@ -125,7 +126,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
                 item
             }
             WarpAccess.PUBLIC -> {
-                val item = ItemStack(Material.REDSTONE_TORCH).name(
+                val item = MenuIcons.item("config.access.public").name(
                     buildAccessLabel(
                         localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_ACCESS_NAME_PUBLIC),
                         PrimaryColourPalette.SUCCESS.color!!
@@ -158,7 +159,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         // Add player count icon
         val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId, coOwnerIds)
         val playerCount = getWarpPlayerAccess.execute(warp.id).count() - 1
-        val playerCountItem = ItemStack(Material.PLAYER_HEAD)
+        val playerCountItem = MenuIcons.item("config.players")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_PLAYERS))
         if (canManageWhitelist) {
             playerCountItem.lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_PLAYERS_LORE, playerCount.toString()))
@@ -177,7 +178,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
 
         // Add renaming icon
         val canRename = PermissionHelper.canRename(player, warp.playerId, coOwnerIds)
-        val renamingItem = ItemStack(Material.NAME_TAG)
+        val renamingItem = MenuIcons.item("config.rename")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_RENAME))
         if (canRename) {
             renamingItem.lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_RENAME_LORE))
@@ -228,7 +229,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
             val groupLabel = currentGroup?.name
                 ?: localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP_NONE)
             val canAssignGroup = PermissionHelper.canRename(player, warp.playerId, coOwnerIds)
-            val groupItem = ItemStack(Material.BOOKSHELF)
+            val groupItem = MenuIcons.item("config.group")
                 .name("${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP)}: $groupLabel")
             if (canAssignGroup) {
                 groupItem.lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP_LORE))
@@ -248,7 +249,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
 
         // Add move icon
         val canRelocate = PermissionHelper.canRelocate(player, warp.playerId, coOwnerIds)
-        val moveItem = ItemStack(Material.PISTON)
+        val moveItem = MenuIcons.item("config.move")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_MOVE))
         if (canRelocate) {
             moveItem.lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_MOVE_LORE))
@@ -267,7 +268,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
 
         // Add co-owner button (only the owner can appoint co-owners)
         val canManageCoOwners = PermissionHelper.canManageCoOwners(player, warp.playerId)
-        val coOwnerItem = ItemStack(Material.EMERALD)
+        val coOwnerItem = MenuIcons.item("config.coowners")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS))
         if (canManageCoOwners) {
             coOwnerItem.lore(wrapText(
@@ -300,7 +301,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
             } else {
                 LocalizationKeys.MENU_WARP_MANAGEMENT_NOTIFICATIONS_OFF
             }
-            val notificationItem = ItemStack(Material.BELL)
+            val notificationItem = MenuIcons.item("config.notifications.on")
                 .name(localizationProvider.get(player.uniqueId, notificationKey))
                 .lore(wrapText(
                     localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_NOTIFICATIONS_LORE),

@@ -85,6 +85,10 @@ permissions:
     description: Can create, rename, and delete warp groups
     default: op
 
+  waystonewarps.admin.reload:
+    description: Can reload config.yml, icons.yml and the language files with /waystonewarps reload
+    default: op
+
   waystonewarps.admin.invalids.*:
     description: Access to all invalid warp management commands
     default: op
