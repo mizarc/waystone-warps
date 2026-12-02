@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.use
 
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.OutlinePane
@@ -26,12 +27,13 @@ import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockWarpMenu
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
+import dev.mizarc.waystonewarps.interaction.utils.iconKey
 import dev.mizarc.waystonewarps.interaction.utils.nameKey
+import dev.mizarc.waystonewarps.interaction.utils.sortFavouritesFirst
 import dev.mizarc.waystonewarps.interaction.utils.wrapText
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
-import dev.mizarc.waystonewarps.interaction.menus.admin.WarpGroupManagementMenu
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.models.toViewModel
 import dev.mizarc.waystonewarps.interaction.utils.applyIconMeta
@@ -107,8 +109,8 @@ class WarpMenu(
             1 -> getFavouritedWarpAccess.execute(player.uniqueId)
             2 -> getOwnedWarps.execute(player.uniqueId)
             else -> emptyList()
-        }.sortedBy { WarpNames.plain(it.name) }
-            .let { list -> if (groupId != null) list.filter { it.groupId == groupId } else list }
+        }.let { list -> if (groupId != null) list.filter { it.groupId == groupId } else list }
+            .let { list -> sortFavouritesFirst(list, getFavouritedWarpAccess.execute(player.uniqueId).map { it.id }.toSet()) }
 
         // Filter by warp name if specified
         val filteredWarps = if (warpNameSearch.isNotBlank()) {
@@ -150,7 +152,7 @@ class WarpMenu(
 
         // Add outline
         val outlinePane = OutlinePane(9, 5)
-        val dividerItem = ItemStack(Material.BLACK_STAINED_GLASS_PANE).name(" ")
+        val dividerItem = MenuIcons.item("generic.border").name(" ")
         val guiDividerItem = GuiItem(dividerItem) { guiEvent -> guiEvent.isCancelled = true }
         outlinePane.applyMask(Mask(
             "111111111",
@@ -173,7 +175,7 @@ class WarpMenu(
                     localizationProvider.get(player.uniqueId, entry.nameKey())
                 ).length
             }
-            val notificationItem = ItemStack(if (mode == NotificationMode.NONE) Material.BARRIER else Material.BELL)
+            val notificationItem = MenuIcons.item(mode.iconKey())
                 .name(localizationProvider.get(
                     player.uniqueId,
                     LocalizationKeys.MENU_WARP_ITEM_NOTIFICATIONS_NAME,
@@ -196,7 +198,7 @@ class WarpMenu(
         gui.addPane(Slot.fromXY(0, 0), controlsPane)
 
         // Add go back item
-        val exitItem = ItemStack(Material.NETHER_STAR)
+        val exitItem = MenuIcons.item("generic.close")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_CLOSE_NAME), PrimaryColourPalette.CANCELLED.color!!)
         val guiExitItem = GuiItem(exitItem) { menuNavigator.goBack() }
         controlsPane.addItem(guiExitItem, 0, 0)
@@ -204,12 +206,12 @@ class WarpMenu(
         // Add groups browse button (slot 1) — or group info label when in group-filtered mode
         if (configService.warpGroupsEnabled()) {
             if (groupId != null) {
-                val groupInfoItem = ItemStack(Material.BOOKSHELF)
+                val groupInfoItem = MenuIcons.item("user.browse.group_info")
                     .name(groupName ?: "")
                     .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUPS_BUTTON_LORE))
                 controlsPane.addItem(GuiItem(groupInfoItem) { it.isCancelled = true }, 1, 0)
             } else {
-                val groupsItem = ItemStack(Material.BOOKSHELF)
+                val groupsItem = MenuIcons.item("user.browse.groups")
                     .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUPS_BUTTON_NAME))
                     .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUPS_BUTTON_LORE))
                 controlsPane.addItem(GuiItem(groupsItem) {
@@ -220,13 +222,13 @@ class WarpMenu(
 
         // Add view mode item
         val viewModeItem = when (viewMode) {
-            0 -> ItemStack(Material.SUGAR)
+            0 -> MenuIcons.item("user.browse.view_discovered")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_VIEW_MODE_DISCOVERED_NAME))
                 .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_VIEW_MODE_DISCOVERED_LORE))
-            1 -> ItemStack(Material.GLOWSTONE_DUST)
+            1 -> MenuIcons.item("user.browse.view_favourites")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_VIEW_MODE_FAVOURITES_NAME))
                 .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_VIEW_MODE_FAVOURITES_LORE))
-            else -> ItemStack(Material.REDSTONE)
+            else -> MenuIcons.item("user.browse.view_owned")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_VIEW_MODE_OWNED_NAME))
                 .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_VIEW_MODE_OWNED_LORE))
         }
@@ -244,7 +246,7 @@ class WarpMenu(
         // Add clear/search button depending on state
         if (warpNameSearch.isNotEmpty()) {
             // Add clear search button
-            val clearSearchItem = ItemStack(Material.MAGMA_CREAM)
+            val clearSearchItem = MenuIcons.item("generic.clear_search")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_CLEAR_SEARCH_NAME))
             val guiClearSearchItem = GuiItem(clearSearchItem) {
                 warpNameSearch = ""
@@ -254,7 +256,7 @@ class WarpMenu(
             controlsPane.addItem(guiClearSearchItem, 3, 0)
         } else {
             // Add search button
-            val searchItem = ItemStack(Material.NAME_TAG)
+            val searchItem = MenuIcons.item("generic.search")
                 .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_SEARCH_NAME))
             val guiSearchItem = GuiItem(searchItem) {
                 val warpSearchMenu = WarpSearchMenu(player, menuNavigator, localizationProvider)
@@ -263,19 +265,9 @@ class WarpMenu(
             controlsPane.addItem(guiSearchItem, 3, 0)
         }
 
-        // Add manage groups button (slot 5) — admin only
-        if (configService.warpGroupsEnabled() && player.hasPermission("waystonewarps.admin.manage_groups")) {
-            val manageGroupsItem = ItemStack(Material.WRITABLE_BOOK)
-                .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUP_MANAGEMENT_ADMIN_BUTTON_NAME))
-                .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUP_MANAGEMENT_ADMIN_BUTTON_LORE))
-            controlsPane.addItem(GuiItem(manageGroupsItem) {
-                menuNavigator.openMenu(WarpGroupManagementMenu(player, menuNavigator, localizationProvider))
-            }, 5, 0)
-        }
-
         // Add filter item
         val filterItem = when (usableOnly) {
-            true -> ItemStack(Material.BUCKET)
+            true -> MenuIcons.item("user.browse.filter_usable")
                 .name(
                     localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_FILTER_USABLE_NAME),
                 )
@@ -283,7 +275,7 @@ class WarpMenu(
                     localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_FILTER_USABLE_LORE),
                 )
 
-            false -> ItemStack(Material.WATER_BUCKET)
+            false -> MenuIcons.item("user.browse.filter_unusable")
                 .name(
                     localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_FILTER_UNUSABLE_NAME),
                 )
@@ -316,7 +308,7 @@ class WarpMenu(
                 currentPage.toString(),
                 totalPages.toString()
             )
-            val pageNumberItem = ItemStack(Material.PAPER).name(pageNumberText, PrimaryColourPalette.INFO.color!!)
+            val pageNumberItem = MenuIcons.item("generic.page").name(pageNumberText, PrimaryColourPalette.INFO.color!!)
             val guiPageNumberItem = GuiItem(pageNumberItem)
             paginatorPane.addItem(guiPageNumberItem, 1, 0)
 
@@ -324,11 +316,11 @@ class WarpMenu(
             val prevItem: ItemStack
             val guiPrevItem: GuiItem
             if (currentPage <= 1) {
-                prevItem = ItemStack(Material.ARROW)
+                prevItem = MenuIcons.item("generic.prev_disabled")
                     .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME), PrimaryColourPalette.UNAVAILABLE.color!!)
                 guiPrevItem = GuiItem(prevItem)
             } else {
-                prevItem = ItemStack(Material.SPECTRAL_ARROW)
+                prevItem = MenuIcons.item("generic.prev")
                     .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME))
                 guiPrevItem = GuiItem(prevItem) {
                     currentPage--
@@ -343,12 +335,12 @@ class WarpMenu(
             val nextItem: ItemStack
             val guiNextItem: GuiItem
             if (currentPage >= totalPages) {
-                nextItem = ItemStack(Material.ARROW)
+                nextItem = MenuIcons.item("generic.next_disabled")
                     .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME),
                         PrimaryColourPalette.UNAVAILABLE.color!!)
                 guiNextItem = GuiItem(nextItem)
             } else {
-                nextItem = ItemStack(Material.SPECTRAL_ARROW)
+                nextItem = MenuIcons.item("generic.next")
                     .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME))
                 guiNextItem = GuiItem(nextItem) {
                     currentPage++
@@ -373,13 +365,13 @@ class WarpMenu(
             localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_WARP_LORE_RIGHT_CLICK)
         )
 
-        val costItem = configService.getTeleportCostItem()
-        val costItemStack = ItemStack(Material.valueOf(costItem.uppercase()))
         val playerLocale = player.locale()
-        val translationComponent = Component.translatable(costItemStack.type.translationKey())
-        val renderedComponent = GlobalTranslator.render(translationComponent, playerLocale)
-        val itemDisplayName = LegacyComponentSerializer.legacySection().serialize(renderedComponent)
-
+        // The item a cost is paid in can differ per world, so its name is worked out for each waystone
+        fun costItemName(item: String): String? {
+            val material = Material.getMaterial(item.uppercase()) ?: return null
+            val rendered = GlobalTranslator.render(Component.translatable(material.translationKey()), playerLocale)
+            return LegacyComponentSerializer.legacySection().serialize(rendered)
+        }
 
             for (warp in warps) {
             val warpModel = warp.toViewModel()
@@ -394,9 +386,11 @@ class WarpMenu(
             }
 
             val customLore = stockLore.toMutableList()
-            if (configService.isTeleportCostEnabled() && configService.getTeleportCostType() == CostType.ITEM) {
+            val costSettings = configService.getTeleportCostSettings(org.bukkit.Bukkit.getWorld(warp.worldId)?.name)
+            if (costSettings.enabled && costSettings.type == CostType.ITEM) {
                 val cost = teleportationService.calculateCost(player.uniqueId, warp)
-                if (cost > 0) {
+                val itemDisplayName = costItemName(costSettings.item)
+                if (cost > 0 && itemDisplayName != null) {
                     customLore.add(0, "§a${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_WARP_LORE_COST, cost, itemDisplayName)}")
                 }
             }

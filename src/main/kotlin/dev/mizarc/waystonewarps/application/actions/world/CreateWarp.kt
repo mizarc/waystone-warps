@@ -1,8 +1,14 @@
 package dev.mizarc.waystonewarps.application.actions.world
 
+import IconMeta
+import dev.mizarc.waystonewarps.application.actions.cost.CalculateExtraWarpCost
+import dev.mizarc.waystonewarps.application.actions.cost.ExtraWarpCostResult
+import dev.mizarc.waystonewarps.application.actions.cost.PaidCosts
+import dev.mizarc.waystonewarps.application.results.PaymentCost
 import dev.mizarc.waystonewarps.application.results.CreateWarpResult
+import dev.mizarc.waystonewarps.application.services.PaymentService
+import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
 import dev.mizarc.waystonewarps.application.services.HologramService
-import dev.mizarc.waystonewarps.application.services.PlayerAttributeService
 import dev.mizarc.waystonewarps.application.services.StructureBuilderService
 import dev.mizarc.waystonewarps.application.services.StructureParticleService
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
@@ -20,16 +26,29 @@ import java.util.*
  * of warps.
  *
  * @property warpRepository Repository for accessing warp data.
- * @property playerAttributeService Service for accessing player attributes.
  */
 class CreateWarp(private val warpRepository: WarpRepository,
-                 private val playerAttributeService: PlayerAttributeService,
                  private val structureBuilderService: StructureBuilderService,
                  private val discoveryRepository: DiscoveryRepository,
                  private val structureParticleService: StructureParticleService,
                  private val hologramService: HologramService,
-                 private val warpEventPublisher: WarpEventPublisher
+                 private val warpEventPublisher: WarpEventPublisher,
+                 private val calculateExtraWarpCost: CalculateExtraWarpCost,
+                 private val paymentService: PaymentService,
+                 private val defaultIcon: () -> String
 ) {
+    /** How the items of an extra waystone's cost are handled when the cost is paid in items. */
+    enum class ItemPayment {
+        /** Hand the items over first. The result says what is needed, and nothing is created. */
+        MENU_REQUIRED,
+
+        /** The caller has already collected the items, so none are taken from the player. */
+        ALREADY_COLLECTED,
+
+        /** Take the items straight out of the player's inventory. */
+        FROM_INVENTORY
+    }
+
 
     /**
      * Executes the warp creation action.
@@ -40,16 +59,18 @@ class CreateWarp(private val warpRepository: WarpRepository,
      *
      * @param playerId The ID of the player creating the warp.
      * @param name The name of the warp to be created.
+     * @param icon The material name for the warp's icon, or null for the default icon.
+     * @param itemPayment How an item cost for an extra waystone is paid. Other costs are always taken from the player.
      * @return A `CreateWarpResult` indicating the outcome of the operation.
      */
     fun execute(playerId: UUID, name: String, position3D: Position3D, worldId: UUID,
-                baseBlock: String): CreateWarpResult {
-        val warps = warpRepository.getByPlayer(playerId)
-        val warpLimit = playerAttributeService.getWarpLimit(playerId)
-
-        // Check if player has unlimited warps or hasn't reached their limit
-        if (warpLimit != Int.MAX_VALUE && warps.count() >= warpLimit) {
-            return CreateWarpResult.LimitExceeded
+                baseBlock: String, icon: String? = null, iconMeta: IconMeta = IconMeta(),
+                itemPayment: ItemPayment = ItemPayment.MENU_REQUIRED): CreateWarpResult {
+        // Past the free limit, waystones cost something (if the server allows them at all)
+        val extraCost = when (val extra = calculateExtraWarpCost.execute(playerId)) {
+            ExtraWarpCostResult.Free -> null
+            ExtraWarpCostResult.NotAllowed -> return CreateWarpResult.LimitExceeded
+            is ExtraWarpCostResult.Required -> extra.cost
         }
 
         // Players type colour codes with an ampersand, the stored name uses the real codes
@@ -63,7 +84,25 @@ class CreateWarp(private val warpRepository: WarpRepository,
             return CreateWarpResult.NameAlreadyExists
         }
 
+        // Take payment now that everything else checks out, noting what was really paid so a refund can match it
+        var paid: PaymentCost? = null
+        if (extraCost != null) {
+            val takenByCaller = extraCost.type == CostType.ITEM && itemPayment == ItemPayment.ALREADY_COLLECTED
+            if (extraCost.type == CostType.ITEM && itemPayment == ItemPayment.MENU_REQUIRED) {
+                return CreateWarpResult.PaymentRequired(extraCost)
+            }
+            // Measured before the levels are taken, since what they are worth depends on the level they come from
+            val xpPoints = if (extraCost.type == CostType.XP) paymentService.xpPointsForLevels(playerId, extraCost.wholeAmount) else null
+            if (!takenByCaller && !paymentService.charge(playerId, extraCost)) {
+                return CreateWarpResult.CannotAfford(extraCost)
+            }
+            paid = extraCost.copy(xpPoints = xpPoints)
+        }
+
         val newWarp = Warp(worldId, playerId, position3D, warpName, baseBlock)
+        newWarp.paidCost = paid?.let { PaidCosts.encode(it) }
+        newWarp.icon = icon ?: defaultIcon()
+        newWarp.iconMeta = iconMeta
         val discovery = Discovery(newWarp.id, playerId, Instant.now())
         warpRepository.add(newWarp)
         discoveryRepository.add(discovery)

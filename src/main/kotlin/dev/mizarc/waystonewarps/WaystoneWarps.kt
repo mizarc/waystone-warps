@@ -1,5 +1,9 @@
 package dev.mizarc.waystonewarps
 
+import dev.mizarc.waystonewarps.application.actions.cost.CalculateExtraWarpCost
+import dev.mizarc.waystonewarps.application.actions.cost.RefundExtraWarpCost
+import dev.mizarc.waystonewarps.infrastructure.services.payment.PaymentServiceBukkit
+import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import co.aikar.commands.PaperCommandManager
 import co.aikar.idb.Database
 import dev.mizarc.waystonewarps.api.WaystoneWarpsAPI
@@ -72,6 +76,9 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration2
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration3_AddWarpGroups
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration4_CreateCoOwnerTable
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration5_CreateDiscoveryNotificationTables
+import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration6_AddWarpGroupIcon
+import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration7_AddWarpPaidCost
+import dev.mizarc.waystonewarps.application.actions.groups.UpdateWarpGroupIcon
 import dev.mizarc.waystonewarps.infrastructure.persistence.coowner.CoOwnerRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.notifications.DiscoveryNotificationRepositorySQLite
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
@@ -90,7 +97,6 @@ import dev.mizarc.waystonewarps.interaction.listeners.*
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import net.milkbowl.vault.economy.Economy
 import org.bukkit.Bukkit
-import org.bukkit.Material
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.plugin.ServicePriority
 import org.koin.core.context.startKoin
@@ -140,6 +146,7 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var worldService: WorldService
     private lateinit var hologramService: HologramService
     private lateinit var configService: ConfigService
+    private lateinit var paymentService: PaymentService
     private lateinit var scheduler: SchedulerService
     private lateinit var warpEventPublisher: WarpEventPublisher
     private lateinit var playerLocaleService: PlayerLocaleService
@@ -168,6 +175,8 @@ class WaystoneWarps: JavaPlugin() {
                     Migration3_AddWarpGroups(),
                     Migration4_CreateCoOwnerTable(),
                     Migration5_CreateDiscoveryNotificationTables(),
+                    Migration6_AddWarpGroupIcon(),
+                    Migration7_AddWarpPaidCost(),
                 ),
             ).migrateToLatest()
         } catch (ex: Exception) {
@@ -185,6 +194,7 @@ class WaystoneWarps: JavaPlugin() {
         // Language files must be on disk before the localization provider reads them in initialiseServices()
         initialiseLang()
         BedrockSupport.initialize(this)
+        MenuIcons.load(this)
         initialiseVaultDependency()
         initialiseTownyDependency()
         initialiseMultiverseInventoriesDependency()
@@ -287,9 +297,10 @@ class WaystoneWarps: JavaPlugin() {
         }
         structureBuilderService = StructureBuilderServiceBukkit(this, configService)
         scheduler = SchedulerServiceBukkit(this)
+        paymentService = PaymentServiceBukkit(economy)
         teleportationService = TeleportationServiceBukkit(
             playerAttributeService, configService, movementMonitorService, whitelistRepository,
-            playerStateRepository, scheduler, economy, townyService, worldGroupService
+            playerStateRepository, scheduler, paymentService, townyService, worldGroupService
         )
         structureParticleService = StructureParticleServiceBukkit(this, discoveryRepository, whitelistRepository)
         playerParticleService = PlayerParticleServiceBukkit(this, playerAttributeService)
@@ -320,6 +331,7 @@ class WaystoneWarps: JavaPlugin() {
             mergeConfig()
             initialiseLang()
             localizationProvider.reload()
+            MenuIcons.load(this)
             BedrockSupport.initialize(this)
             blueMapIntegration?.disable()
             blueMapIntegration = null
@@ -354,14 +366,20 @@ class WaystoneWarps: JavaPlugin() {
             single<DiscoveryNotificationRepository> { discoveryNotificationRepository }
             single<WarpGroupRepository> { warpGroupRepository }
             single<ConfigService> { configService }
+            single<PaymentService> { paymentService }
+            single<SchedulerService> { scheduler }
             single<TeleportationService> { teleportationService }
             single<WarpEventPublisher> { warpEventPublisher }
             single<WorldGroupService?> { worldGroupService }
         }
 
         val actions = module {
-            single { CreateWarp(warpRepository, playerAttributeService, structureBuilderService,
-                discoveryRepository, structureParticleService, hologramService, warpEventPublisher) }
+            single { CalculateExtraWarpCost(warpRepository, playerAttributeService, configService) }
+            single { RefundExtraWarpCost(paymentService, configService) }
+            single { CreateWarp(warpRepository, structureBuilderService,
+                discoveryRepository, structureParticleService, hologramService, warpEventPublisher,
+                get(), paymentService,
+                { MenuIcons.material("default.waystone_icon").name }) }
             single { GetWarpPlayerAccess(discoveryRepository) }
             single { GetPlayerWarpAccess(discoveryRepository, warpRepository) }
             single { UpdateWarpIcon(warpRepository, warpEventPublisher, coOwnerRepository) }
@@ -403,6 +421,7 @@ class WaystoneWarps: JavaPlugin() {
             single { CreateWarpGroup(warpGroupRepository) }
             single { DeleteWarpGroup(warpGroupRepository, warpRepository) }
             single { RenameWarpGroup(warpGroupRepository) }
+            single { UpdateWarpGroupIcon(warpGroupRepository) }
             single { GetAllWarpGroups(warpGroupRepository) }
             single { AssignWarpGroup(warpRepository, warpGroupRepository, coOwnerRepository) }
 

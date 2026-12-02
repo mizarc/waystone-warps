@@ -9,8 +9,8 @@ class PlayerAttributeServiceSimple(private val configService: ConfigService): Pl
         return PermissionWarpLimit.get(playerId) ?: configService.getWarpLimit()
     }
 
-    override fun getTeleportCost(playerId: UUID): Double {
-        return PermissionWarpCost.get(playerId) ?: configService.getTeleportCostAmount()
+    override fun getTeleportCost(playerId: UUID, worldName: String?): Double {
+        return PermissionWarpCost.get(playerId) ?: configService.getTeleportCostSettings(worldName).amount
     }
 
     override fun getTeleportTimer(playerId: UUID): Int {

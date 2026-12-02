@@ -14,10 +14,12 @@ import kotlin.concurrent.thread
  * @property worldId The world the warp is in.
  * @property position The position in the world.
  * @property icon The name of the material to use as an icon.
+ * @property paidCost What the player actually paid to place this waystone beyond their free limit, in the form written
+ * by PaidCosts, or null if it was free. It is what a refund gives back.
  */
 class Warp(val id: UUID, val playerId: UUID, val creationTime: Instant, var name: String, var worldId: UUID,
            var position: Position3D, var icon: String, var iconMeta: IconMeta, var block: String,
-           var accessLevel: WarpAccess, var groupId: UUID? = null) {
+           var accessLevel: WarpAccess, var groupId: UUID? = null, var paidCost: String? = null) {
     var breakCount = 3
 
     private val defaultBreakCount = 3
@@ -80,7 +82,8 @@ class Warp(val id: UUID, val playerId: UUID, val creationTime: Instant, var name
             ),
             block = block,
             accessLevel = accessLevel,
-            groupId = groupId
+            groupId = groupId,
+            paidCost = paidCost
         ).also {
             it.breakCount = this.breakCount
         }

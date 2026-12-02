@@ -21,9 +21,10 @@ interface PlayerAttributeService {
      * Gets the cost that the player will incur for teleport to a waystone.
      *
      * @param playerId The target player's id.
+     * @param worldName The world being teleported to, which can have its own default amount.
      * @returns The cost amount.
      */
-    fun getTeleportCost(playerId: UUID): Double
+    fun getTeleportCost(playerId: UUID, worldName: String? = null): Double
 
     /**
      * Gets how long it takes for the player to teleport.
