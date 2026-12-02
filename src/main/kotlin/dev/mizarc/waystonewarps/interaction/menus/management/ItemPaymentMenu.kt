@@ -141,8 +141,8 @@ class ItemPaymentMenu(
 
     /** Checks the middle slot every few ticks, so however an item got there it is picked up. */
     private fun tick() {
-        task = scheduler.schedule(4) {
-            if (finished) return@schedule
+        task = scheduler.scheduleForPlayer(player.uniqueId, 4) {
+            if (finished) return@scheduleForPlayer
             collect()
             tick()
         }

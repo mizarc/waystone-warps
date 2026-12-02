@@ -395,7 +395,7 @@ class BlueMapIntegration(
         }
         if (!plugin.isEnabled) return
         try {
-            Bukkit.getScheduler().runTask(plugin, Runnable { task() })
+            Bukkit.getGlobalRegionScheduler().execute(plugin, Runnable { task() })
         } catch (ignored: Exception) {
             // Plugin is shutting down.
         }

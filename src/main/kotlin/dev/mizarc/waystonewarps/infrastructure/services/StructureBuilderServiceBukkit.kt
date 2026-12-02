@@ -13,19 +13,28 @@ import org.bukkit.World
 import org.bukkit.entity.BlockDisplay
 import org.bukkit.entity.Entity
 import org.bukkit.entity.EntityType
-import org.bukkit.plugin.Plugin
-import org.bukkit.scheduler.BukkitRunnable
+import dev.mizarc.waystonewarps.infrastructure.services.scheduling.PlatformScheduler
+import org.bukkit.util.BoundingBox
 import org.bukkit.util.Transformation
 import org.joml.AxisAngle4f
 import org.joml.Vector3f
 import java.util.*
 
-class StructureBuilderServiceBukkit(private val plugin: Plugin, private val configService: ConfigService): StructureBuilderService {
+/**
+ * Builds the physical waystone. Every block and entity change runs on the thread that owns the waystone's location,
+ * which is what Folia requires. On Paper that is simply the main thread.
+ */
+class StructureBuilderServiceBukkit(private val scheduler: PlatformScheduler, private val configService: ConfigService): StructureBuilderService {
 
     override fun spawnStructure(warp: Warp) {
         val world = Bukkit.getWorld(warp.worldId) ?: return
         val structureBlocks = getStructureBlocks(warp)
-        generateStructure(warp, structureBlocks, world)
+        val location = warp.position.toLocation(world)
+        scheduler.runAtLocationLoaded(location) {
+            // Clears displays left behind by a crash or a shutdown that couldn't remove them
+            removeBlockDisplay(warp, world, location)
+            generateStructure(warp, structureBlocks, world)
+        }
     }
 
     override fun updateStructure(warp: Warp) {
@@ -33,28 +42,33 @@ class StructureBuilderServiceBukkit(private val plugin: Plugin, private val conf
         val structureBlocks = getStructureBlocks(warp)
 
         // Generate and then remove existing block display after 2 ticks to prevent flashing
-        val entityList = generateStructure(warp, structureBlocks, world)
-        object : BukkitRunnable() {
-            override fun run() {
-                removeBlockDisplay(warp, world, entityList)
+        val location = warp.position.toLocation(world)
+        scheduler.runAtLocationLoaded(location) {
+            val entityList = generateStructure(warp, structureBlocks, world)
+            scheduler.runAtLocationLater(location, 2L) {
+                removeBlockDisplay(warp, world, location, entityList)
             }
-        }.runTaskLater(plugin, 2L)
+        }
     }
 
     override fun revertStructure(warp: Warp) {
         val world = Bukkit.getWorld(warp.worldId) ?: return
         val location = warp.position.toLocation(world)
-        world.getBlockAt(location.blockX, location.blockY, location.blockZ).type = Material.LODESTONE
-        world.getBlockAt(location.blockX, location.blockY - 1, location.blockZ).type = Material.valueOf(warp.block)
-        removeBlockDisplay(warp, world)
+        scheduler.runAtLocationLoaded(location) {
+            world.getBlockAt(location.blockX, location.blockY, location.blockZ).type = Material.LODESTONE
+            world.getBlockAt(location.blockX, location.blockY - 1, location.blockZ).type = Material.valueOf(warp.block)
+            removeBlockDisplay(warp, world, location)
+        }
     }
 
     override fun destroyStructure(warp: Warp) {
         val world = Bukkit.getWorld(warp.worldId) ?: return
         val location = warp.position.toLocation(world)
-        location.block.type = Material.AIR
-        world.getBlockAt(location.blockX, location.blockY - 1, location.blockZ).type = Material.AIR
-        removeBlockDisplay(warp, world)
+        scheduler.runAtLocationLoaded(location) {
+            location.block.type = Material.AIR
+            world.getBlockAt(location.blockX, location.blockY - 1, location.blockZ).type = Material.AIR
+            removeBlockDisplay(warp, world, location)
+        }
     }
 
     private fun getStructureBlocks(warp: Warp): List<Material> {
@@ -80,11 +94,9 @@ class StructureBuilderServiceBukkit(private val plugin: Plugin, private val conf
         location.block.type = structureBlocks[1]
 
         // Replace bottom block with slab (delay to avoid POI data mismatch error)
-        object : BukkitRunnable() {
-            override fun run() {
-                world.getBlockAt(location.blockX, location.blockY - 1, location.blockZ).type = structureBlocks[4]
-            }
-        }.runTaskLater(plugin, 2L)
+        scheduler.runAtLocationLater(location, 2L) {
+            world.getBlockAt(location.blockX, location.blockY - 1, location.blockZ).type = structureBlocks[4]
+        }
 
         // Create and return entities
         return mutableListOf(
@@ -120,8 +132,9 @@ class StructureBuilderServiceBukkit(private val plugin: Plugin, private val conf
         return blockDisplay
     }
 
-    private fun removeBlockDisplay(warp: Warp, world: World, entityExclusions: List<Entity> = listOf()) {
-        val entities: MutableList<Entity> = world.entities
+    private fun removeBlockDisplay(warp: Warp, world: World, at: Location, entityExclusions: List<Entity> = listOf()) {
+        // Only the area around the waystone is searched. Folia doesn't allow listing every entity in a world
+        val entities = world.getNearbyEntities(BoundingBox.of(at.clone().add(0.5, 0.0, 0.5), 3.0, 4.0, 3.0))
         for (entity in entities) {
             if (entityExclusions.contains(entity)) continue
             if (entity !is BlockDisplay) continue

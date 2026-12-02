@@ -10,9 +10,11 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
 import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.util.*
+import java.util.concurrent.ConcurrentHashMap
 
 class WarpRepositorySQLite(private val storage: Storage<Database>): WarpRepository {
-    private val warps: MutableMap<UUID, Warp> = mutableMapOf()
+    // Concurrent because Folia calls the repositories from several region threads at once
+    private val warps: MutableMap<UUID, Warp> = ConcurrentHashMap()
 
     private val iconMetaJson = Json {
         ignoreUnknownKeys = true
@@ -59,7 +61,6 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
     }
 
     override fun update(warp: Warp) {
-        warps.remove(warp.id)
         warps[warp.id] = warp
         val iconMetaJsonString = iconMetaJson.encodeToString(warp.iconMeta)
         storage.connection.executeUpdate("UPDATE warps SET playerId=?, creationTime=?, name=?, worldId=?, " +

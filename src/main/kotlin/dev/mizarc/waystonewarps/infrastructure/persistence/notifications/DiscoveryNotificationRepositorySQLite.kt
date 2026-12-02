@@ -5,13 +5,14 @@ import dev.mizarc.waystonewarps.domain.notifications.DiscoveryNotificationReposi
 import dev.mizarc.waystonewarps.domain.notifications.NotificationMode
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 class DiscoveryNotificationRepositorySQLite(
     private val storage: Storage<Database>
 ) : DiscoveryNotificationRepository {
     // Mirrors of both tables so reads never touch the database.
-    private val enabledPairs = HashSet<Pair<UUID, UUID>>()
-    private val modes = HashMap<UUID, NotificationMode>()
+    private val enabledPairs: MutableSet<Pair<UUID, UUID>> = ConcurrentHashMap.newKeySet()
+    private val modes = ConcurrentHashMap<UUID, NotificationMode>()
 
     init {
         for (row in storage.connection.getResults("SELECT warpId, playerId FROM discovery_notification_warps")) {

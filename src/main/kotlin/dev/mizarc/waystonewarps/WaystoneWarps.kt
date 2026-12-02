@@ -90,6 +90,7 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.whitelist.WhitelistRe
 import dev.mizarc.waystonewarps.infrastructure.services.*
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.TeleportationServiceBukkit
 import dev.mizarc.waystonewarps.infrastructure.services.TownyServiceBukkit
+import dev.mizarc.waystonewarps.infrastructure.services.scheduling.PlatformScheduler
 import dev.mizarc.waystonewarps.infrastructure.services.scheduling.SchedulerServiceBukkit
 import dev.mizarc.waystonewarps.interaction.commands.InvalidsCommand
 import dev.mizarc.waystonewarps.interaction.commands.WarpCreateCommand
@@ -116,7 +117,8 @@ class WaystoneWarps: JavaPlugin() {
         fun getAPI(): WaystoneWarpsAPI = api
     }
 
-    private lateinit var commandManager: PaperCommandManager
+    private var commandManager: PaperCommandManager? = null
+    private lateinit var platformScheduler: PlatformScheduler
     private lateinit var metadata: Chat
     private var economy: Economy? = null
     private var townyService: TownyService? = null
@@ -153,6 +155,12 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var localizationProvider: LocalizationProvider
 
     override fun onEnable() {
+        // Runs the same way on Paper and Folia. On Folia, work is handed to the thread that owns what it touches
+        platformScheduler = PlatformScheduler(this)
+        if (platformScheduler.isFolia) {
+            logger.info("Folia detected; waystone work will run on region threads.")
+        }
+
         // Work around an upstream InventoryFramework bug (unfixed as of IF 0.12.0/master) where
         // its bundled Anvil GUI implementation for MC 26.1+ throws IllegalAccessError on
         // Slot.slot. Must run before any anvil-based menu (naming, renaming, search, etc.) can
@@ -186,8 +194,13 @@ class WaystoneWarps: JavaPlugin() {
             return
         }
 
-        // Get command manager
-        commandManager = PaperCommandManager(this)
+        // Get command manager. If it can't start on this server the admin reload command is still registered
+        commandManager = try {
+            PaperCommandManager(this)
+        } catch (e: Throwable) {
+            logger.warning("The command library could not start (${e.message}). Only /waystonewarps reload will be available.")
+            null
+        }
 
         // Initialise everything else
         initialiseConfig()
@@ -219,7 +232,11 @@ class WaystoneWarps: JavaPlugin() {
 
     override fun onDisable() {
         blueMapIntegration?.disable()
-        RemoveAllDisplays(warpRepository, structureBuilderService, hologramService).execute()
+        // Folia can't edit blocks and entities from the shutdown thread. Leftover displays are cleared when the
+        // waystones are spawned again on the next start instead.
+        if (!platformScheduler.isFolia) {
+            RemoveAllDisplays(warpRepository, structureBuilderService, hologramService).execute()
+        }
         logger.info("WaystoneWarps has been Disabled")
     }
 
@@ -295,27 +312,32 @@ class WaystoneWarps: JavaPlugin() {
         } else {
             PlayerAttributeServiceSimple(configService)
         }
-        structureBuilderService = StructureBuilderServiceBukkit(this, configService)
-        scheduler = SchedulerServiceBukkit(this)
+        structureBuilderService = StructureBuilderServiceBukkit(platformScheduler, configService)
+        scheduler = SchedulerServiceBukkit(platformScheduler)
         paymentService = PaymentServiceBukkit(economy)
         teleportationService = TeleportationServiceBukkit(
             playerAttributeService, configService, movementMonitorService, whitelistRepository,
-            playerStateRepository, scheduler, paymentService, townyService, worldGroupService
+            playerStateRepository, scheduler, paymentService, townyService, worldGroupService, platformScheduler
         )
-        structureParticleService = StructureParticleServiceBukkit(this, discoveryRepository, whitelistRepository)
-        playerParticleService = PlayerParticleServiceBukkit(this, playerAttributeService)
-        hologramService = HologramServiceBukkit(configService)
+        structureParticleService = StructureParticleServiceBukkit(platformScheduler, discoveryRepository, whitelistRepository)
+        playerParticleService = PlayerParticleServiceBukkit(platformScheduler, playerAttributeService)
+        hologramService = HologramServiceBukkit(platformScheduler, configService)
         worldService = WorldServiceBukkit()
         warpEventPublisher = WarpEventPublisherBukkit()
         playerLocaleService = PlayerLocaleServicePaper()
         localizationProvider = PropertiesLocalizationProvider(configService, dataFolder, PlayerLocaleServicePaper())
-        playerCountdownService = PlayerCountdownServiceBukkit(this, localizationProvider, playerAttributeService, configService)
+        playerCountdownService = PlayerCountdownServiceBukkit(platformScheduler, localizationProvider, playerAttributeService, configService)
     }
 
     private fun initialiseBlueMapIntegration() {
         if (config.getBoolean("bluemap.enabled", true) && Bukkit.getPluginManager().getPlugin("BlueMap") != null) {
-            blueMapIntegration = BlueMapIntegration(this, warpRepository).also { it.enable() }
-            logger.info("BlueMap detected; waystone markers enabled.")
+            blueMapIntegration = try {
+                BlueMapIntegration(this, warpRepository).also { it.enable() }
+            } catch (e: Throwable) {
+                logger.warning("BlueMap was found but the waystone markers could not start: ${e.message}")
+                null
+            }
+            if (blueMapIntegration != null) logger.info("BlueMap detected; waystone markers enabled.")
         }
     }
 
@@ -433,11 +455,53 @@ class WaystoneWarps: JavaPlugin() {
     }
 
     private fun registerCommands() {
-        commandManager.registerCommand(WarpMenuCommand())
-        commandManager.registerCommand(InvalidsCommand())
-        commandManager.registerCommand(WarpCreateCommand())
-        commandManager.registerCommand(WarpGroupsCommand())
-        commandManager.registerCommand(ReloadCommand())
+        val manager = commandManager
+        if (manager != null) {
+            try {
+                manager.registerCommand(WarpMenuCommand())
+                manager.registerCommand(InvalidsCommand())
+                manager.registerCommand(WarpCreateCommand())
+                manager.registerCommand(WarpGroupsCommand())
+                manager.registerCommand(ReloadCommand())
+                return
+            } catch (e: Throwable) {
+                logger.warning("The commands could not be registered (${e.message}). Only /waystonewarps reload will be available.")
+            }
+        }
+        registerFallbackReloadCommand()
+    }
+
+    /** A plain Bukkit version of the reload command, for servers where the command library can't run. */
+    private fun registerFallbackReloadCommand() {
+        val plugin = this
+        val command = object : org.bukkit.command.Command(
+            "waystonewarps", "Waystone Warps admin commands", "/waystonewarps reload", listOf("ww")
+        ) {
+            override fun execute(sender: org.bukkit.command.CommandSender, commandLabel: String, args: Array<out String>): Boolean {
+                if (args.isEmpty() || !args[0].equals("reload", ignoreCase = true)) {
+                    sender.sendMessage(net.kyori.adventure.text.Component.text("Usage: /waystonewarps reload"))
+                    return true
+                }
+                if (!sender.hasPermission("waystonewarps.admin.reload")) {
+                    sender.sendMessage(net.kyori.adventure.text.Component.text("You don't have permission to do that.",
+                        net.kyori.adventure.text.format.NamedTextColor.RED))
+                    return true
+                }
+                val reloaded = plugin.reloadSettings()
+                val key = if (reloaded) dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys.COMMAND_RELOAD_SUCCESS
+                    else dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys.COMMAND_RELOAD_FAILED
+                val message = if (sender is org.bukkit.entity.Player) {
+                    plugin.localizationProvider.get(sender.uniqueId, key)
+                } else {
+                    plugin.localizationProvider.getConsole(key)
+                }
+                sender.sendMessage(net.kyori.adventure.text.Component.text(message,
+                    if (reloaded) net.kyori.adventure.text.format.NamedTextColor.GREEN
+                    else net.kyori.adventure.text.format.NamedTextColor.RED))
+                return true
+            }
+        }
+        server.commandMap.register("waystonewarps", command)
     }
 
 

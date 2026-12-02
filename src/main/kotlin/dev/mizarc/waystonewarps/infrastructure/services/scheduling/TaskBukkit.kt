@@ -1,10 +1,11 @@
 package dev.mizarc.waystonewarps.infrastructure.services.scheduling
 
 import dev.mizarc.waystonewarps.application.services.scheduling.Task
-import org.bukkit.scheduler.BukkitRunnable
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 
-class TaskBukkit(private val runnable: BukkitRunnable) : Task {
+/** Wraps a Paper/Folia scheduled task. A null task means the scheduler refused it, so cancelling does nothing. */
+class TaskBukkit(private val task: ScheduledTask?) : Task {
     override fun cancel() {
-        runnable.cancel()
+        task?.cancel()
     }
 }

@@ -10,20 +10,20 @@ import org.bukkit.Bukkit
 import org.bukkit.boss.BarColor
 import org.bukkit.boss.BarStyle
 import org.bukkit.boss.BossBar
-import org.bukkit.plugin.java.JavaPlugin
+import dev.mizarc.waystonewarps.application.services.scheduling.Task
+import dev.mizarc.waystonewarps.infrastructure.services.scheduling.PlatformScheduler
 import java.util.UUID
-import org.bukkit.scheduler.BukkitRunnable
-import org.bukkit.scheduler.BukkitTask
+import java.util.concurrent.ConcurrentHashMap
 
 
 class PlayerCountdownServiceBukkit(
-    private val plugin: JavaPlugin,
+    private val scheduler: PlatformScheduler,
     private val localizationProvider: LocalizationProvider,
     private val playerAttributeService: PlayerAttributeService,
     private val configService: ConfigService
 ) : PlayerCountdownService {
-    private val activeCountdowns: MutableMap<UUID, BukkitTask> = mutableMapOf()
-    private val activeBossBars: MutableMap<Int, BossBar> = mutableMapOf()
+    private val activeCountdowns = ConcurrentHashMap<UUID, Task>()
+    private val activeBossBars = ConcurrentHashMap<UUID, BossBar>()
 
     override fun startCountdown(playerId: UUID, warp: Warp) {
         val player = Bukkit.getPlayer(playerId) ?: return
@@ -41,43 +41,38 @@ class PlayerCountdownServiceBukkit(
             ).apply { progress = 1.0 }
         } else null
 
-        // Make countdown run
-        val countdown = object : BukkitRunnable() {
-            var totalTicks = playerAttributeService.getTeleportTimer(playerId) * 20
-            var passedTicks = 0
-
-            override fun run() {
-                // cancel if player goes offline
-                if (!player.isOnline) {
-                    cancel()
-                    return
-                }
-
-                passedTicks += 1
-                val progress = 1 - (passedTicks.toDouble() / totalTicks.toDouble())
-                // check if countdown is done
-                if (progress < 0) {
-                    bossBar?.removeAll()
-                    cancel()
-                    return
-                }
-                bossBar?.progress = progress
+        // Make countdown run on the player's own thread, tidying up if they log off
+        val totalTicks = playerAttributeService.getTeleportTimer(playerId) * 20
+        var passedTicks = 0
+        val countdown = scheduler.runForEntityTimer(player, 1L, 1L, onRetired = { cancelCountdown(playerId) }) { handle ->
+            // cancel if player goes offline
+            if (!player.isOnline) {
+                bossBar?.removeAll()
+                handle.cancel()
+                return@runForEntityTimer
             }
-        }.runTaskTimer(plugin, 0L, 1L)
+
+            passedTicks += 1
+            val progress = 1 - (passedTicks.toDouble() / totalTicks.toDouble())
+            // check if countdown is done
+            if (progress < 0) {
+                bossBar?.removeAll()
+                handle.cancel()
+                return@runForEntityTimer
+            }
+            bossBar?.progress = progress
+        }
 
         // show bossbar if enabled
         bossBar?.addPlayer(player)
 
-        activeCountdowns[player.uniqueId] = countdown
-        bossBar?.let { activeBossBars[countdown.taskId] = it }
+        activeCountdowns.put(player.uniqueId, countdown)?.cancel()
+        bossBar?.let { activeBossBars[player.uniqueId] = it }
     }
 
     override fun cancelCountdown(playerId: UUID) {
-        val countdown = activeCountdowns[playerId] ?: return
-        val bossBar = activeBossBars[countdown.taskId]
+        val countdown = activeCountdowns.remove(playerId) ?: return
         countdown.cancel()
-        bossBar?.removeAll()
-        activeCountdowns.remove(playerId)
-        bossBar?.let { activeBossBars.remove(countdown.taskId) }
+        activeBossBars.remove(playerId)?.removeAll()
     }
 }

@@ -43,7 +43,7 @@ object BedrockSupport {
         detect()
 
         // Geyser or Floodgate may still be loading, so look again once the server has finished starting
-        Bukkit.getScheduler().runTask(plugin, Runnable {
+        Bukkit.getGlobalRegionScheduler().execute(plugin, Runnable {
             detect()
             when {
                 geyserAvailable -> plugin.logger.info("Geyser found, Bedrock players will get native form menus.")

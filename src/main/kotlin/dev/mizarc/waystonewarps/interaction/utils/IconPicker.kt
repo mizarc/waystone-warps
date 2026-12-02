@@ -5,7 +5,8 @@ import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
-import kotlin.concurrent.thread
+import dev.mizarc.waystonewarps.WaystoneWarps
+import org.bukkit.plugin.java.JavaPlugin
 
 /**
  * A one-slot pane where a player puts an item to use as an icon. The item is not taken from them, a copy is shown
@@ -40,10 +41,10 @@ class IconPicker(private val player: Player, private val refresh: () -> Unit) {
             } else {
                 selected = cursor.clone().also { it.amount = 1 }
                 // The click is cancelled, so hand the item back to the cursor once the menu has redrawn
-                thread(start = true) {
-                    Thread.sleep(1)
-                    player.setItemOnCursor(cursor)
-                }
+                // Done a tick later on the player's own thread, which Folia requires for touching their inventory
+                player.scheduler.runDelayed(
+                    JavaPlugin.getPlugin(WaystoneWarps::class.java), { player.setItemOnCursor(cursor) }, null, 1L
+                )
             }
             draw()
             refresh()

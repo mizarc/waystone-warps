@@ -4,10 +4,12 @@ import co.aikar.idb.Database
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArraySet
 
 class CoOwnerRepositorySQLite(private val storage: Storage<Database>) : CoOwnerRepository {
     // Every (warp, player) grant, mirrored in memory so reads never touch the database.
-    private val grants = LinkedHashSet<Pair<UUID, UUID>>()
+    // Copy-on-write keeps insertion order and is safe to read from any region thread; writes are rare
+    private val grants = CopyOnWriteArraySet<Pair<UUID, UUID>>()
 
     init {
         val rows = storage.connection.getResults("SELECT warpId, playerId FROM warp_coowners")
@@ -43,7 +45,7 @@ class CoOwnerRepositorySQLite(private val storage: Storage<Database>) : CoOwnerR
     }
 
     override fun revokeAll(warpId: UUID) {
-        grants.removeAll { (warp, _) -> warp == warpId }
+        grants.removeIf { it.first == warpId }
         storage.connection.executeUpdate("DELETE FROM warp_coowners WHERE warpId = ?", warpId.toString())
     }
 }

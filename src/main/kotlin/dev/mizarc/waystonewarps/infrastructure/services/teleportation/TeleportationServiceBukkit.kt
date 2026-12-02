@@ -18,6 +18,7 @@ import dev.mizarc.waystonewarps.infrastructure.mappers.toLocation
 import dev.mizarc.waystonewarps.application.results.PaymentCost
 import dev.mizarc.waystonewarps.application.services.PaymentService
 import dev.mizarc.waystonewarps.application.actions.cost.TeleportDistanceCost
+import dev.mizarc.waystonewarps.infrastructure.services.scheduling.PlatformScheduler
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
@@ -38,7 +39,8 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
                                  private val scheduler: SchedulerService,
                                  private val paymentService: PaymentService,
                                  private val townyService: TownyService?,
-                                 private val worldGroupService: WorldGroupService?): TeleportationService {
+                                 private val worldGroupService: WorldGroupService?,
+                                 private val platform: PlatformScheduler): TeleportationService {
     private val activeTeleportations = ConcurrentHashMap<UUID, PendingTeleport>()
 
     override fun teleportPlayer(playerId: UUID, warp: Warp): TeleportResult {
@@ -104,12 +106,38 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
 
         // Teleports the player instantaneously
         deductCost(player, warp)
+        if (platform.isFolia) {
+            teleportOnFolia(player, warp.position.toLocation(world), offsetLocation)
+            getPlayerState(playerId).lastTeleportTime = System.currentTimeMillis()
+            return TeleportResult.SUCCESS
+        }
         clearArea(warp.position.toLocation(world), player.yaw)
         buildPlatform(warp.position.toLocation(world))
         player.addPotionEffect(PotionEffect(PotionEffectType.RESISTANCE, 200, 4, false, false))
         player.teleport(offsetLocation)
         getPlayerState(playerId).lastTeleportTime = System.currentTimeMillis()
         return TeleportResult.SUCCESS
+    }
+
+    /**
+     * Folia can't move a player and edit blocks around the destination in one step, because the player and the
+     * destination are usually owned by different regions. So the landing spot is prepared on the region that owns it
+     * (loading the chunk first if needed) and the player is then moved with an asynchronous teleport.
+     * Runs on the player's own thread up to the point of handing over.
+     */
+    private fun teleportOnFolia(player: Player, warpLocation: Location, destination: Location) {
+        val yaw = player.yaw
+        player.addPotionEffect(PotionEffect(PotionEffectType.RESISTANCE, 200, 4, false, false))
+        platform.runAtLocationLoaded(warpLocation) {
+            clearArea(warpLocation, yaw)
+            buildPlatform(warpLocation)
+            player.teleportAsync(destination).whenComplete { moved, error ->
+                if (error != null || moved != true) {
+                    Bukkit.getLogger().warning("WaystoneWarps: teleport of ${player.name} did not complete" +
+                            (error?.let { ": ${it.message}" } ?: " (cancelled by another plugin)"))
+                }
+            }
+        }
     }
 
     override fun scheduleDelayedTeleport(playerId: UUID, warp: Warp, delaySeconds: Int, onSuccess: () -> Unit,
@@ -178,7 +206,13 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
 
         // Schedule the new teleportation task
         getPlayerState(playerId).isTeleporting = true
-        val taskHandle = scheduler.schedule(delaySeconds * 20L) {
+        // Runs on the player's own thread. If they leave while waiting, the teleport is treated as cancelled.
+        val taskHandle = scheduler.scheduleForPlayer(playerId, delaySeconds * 20L, onRetired = {
+            movementMonitorService.stopMonitoringPlayer(playerId)
+            activeTeleportations.remove(playerId)
+            getPlayerState(playerId).isTeleporting = false
+            onCanceled()
+        }) {
             movementMonitorService.stopMonitoringPlayer(playerId)
             activeTeleportations.remove(playerId)
             getPlayerState(playerId).isTeleporting = false

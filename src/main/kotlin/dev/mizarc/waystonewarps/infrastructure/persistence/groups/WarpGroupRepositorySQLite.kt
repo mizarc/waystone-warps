@@ -7,9 +7,10 @@ import dev.mizarc.waystonewarps.domain.warps.WarpGroupRepository
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
 import kotlinx.serialization.json.Json
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 class WarpGroupRepositorySQLite(private val storage: Storage<Database>) : WarpGroupRepository {
-    private val groups: MutableMap<UUID, WarpGroup> = mutableMapOf()
+    private val groups: MutableMap<UUID, WarpGroup> = ConcurrentHashMap()
     private val iconMetaJson = Json {
         ignoreUnknownKeys = true
         encodeDefaults = false

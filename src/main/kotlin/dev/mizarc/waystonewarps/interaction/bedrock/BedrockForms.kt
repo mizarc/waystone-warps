@@ -2,6 +2,7 @@ package dev.mizarc.waystonewarps.interaction.bedrock
 
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
+import org.bukkit.plugin.IllegalPluginAccessException
 import org.bukkit.Material
 import org.geysermc.cumulus.form.CustomForm
 import org.geysermc.cumulus.form.Form
@@ -36,7 +37,7 @@ internal object BedrockForms {
         }
         builder.validResultHandler { response ->
             val clicked = buttons.getOrNull(response.clickedButtonId())
-            if (clicked != null) runSync { clicked.onClick() }
+            if (clicked != null) runSync(player) { clicked.onClick() }
         }
         send(player, builder.build())
     }
@@ -58,10 +59,10 @@ internal object BedrockForms {
             .input(label, placeholder, default)
             .validResultHandler { response ->
                 val text = (response.asInput(0) ?: "").trim()
-                runSync { onSubmit(text) }
+                runSync(player) { onSubmit(text) }
             }
         if (onCancel != null) {
-            builder.closedOrInvalidResultHandler(Runnable { runSync { onCancel() } })
+            builder.closedOrInvalidResultHandler(Runnable { runSync(player) { onCancel() } })
         }
         send(player, builder.build())
     }
@@ -84,7 +85,7 @@ internal object BedrockForms {
             .button1(yesText)
             .button2(noText)
             .validResultHandler { response ->
-                runSync { if (response.clickedFirst()) onYes() else onNo() }
+                runSync(player) { if (response.clickedFirst()) onYes() else onNo() }
             }
             .build()
         send(player, form)
@@ -107,14 +108,19 @@ internal object BedrockForms {
     }
 
     /**
-     * Runs on the main server thread.
+     * Runs [task] on the thread that owns [player]. Form answers arrive on a network thread, and on Folia a
+     * player's menus and inventory can only be used from the thread that owns them.
      */
-    fun runSync(task: () -> Unit) {
-        if (Bukkit.isPrimaryThread()) {
+    fun runSync(player: Player, task: () -> Unit) {
+        if (Bukkit.isOwnedByCurrentRegion(player)) {
             task()
             return
         }
-        Bukkit.getScheduler().runTask(BedrockSupport.plugin, Runnable { task() })
+        try {
+            player.scheduler.run(BedrockSupport.plugin, { task() }, null)
+        } catch (_: IllegalPluginAccessException) {
+            // The plugin is shutting down
+        }
     }
 
     /** "SMOOTH_STONE" -> "Smooth Stone" */

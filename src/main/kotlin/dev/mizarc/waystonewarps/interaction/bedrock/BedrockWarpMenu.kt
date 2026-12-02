@@ -187,14 +187,14 @@ internal class BedrockWarpMenu(
                 val newViewMode = response.asDropdown(0)
                 val newUsableOnly = response.asToggle(1)
                 val newSearch = (response.asInput(2) ?: "").trim()
-                BedrockForms.runSync {
+                BedrockForms.runSync(player) {
                     viewMode = newViewMode
                     usableOnly = newUsableOnly
                     warpNameSearch = newSearch
                     open()
                 }
             }
-            .closedOrInvalidResultHandler(Runnable { BedrockForms.runSync { open() } })
+            .closedOrInvalidResultHandler(Runnable { BedrockForms.runSync(player) { open() } })
             .build()
         BedrockForms.send(player, form)
     }
