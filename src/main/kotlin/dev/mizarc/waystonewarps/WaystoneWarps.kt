@@ -88,6 +88,7 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.coowner.CoOwnerReposi
 import dev.mizarc.waystonewarps.infrastructure.persistence.notifications.DiscoveryNotificationRepositorySQLite
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.SchemaMigrator
+import dev.mizarc.waystonewarps.domain.warps.DefaultWarpGroup
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.SQLiteStorage
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
 import dev.mizarc.waystonewarps.infrastructure.persistence.warps.WarpRepositorySQLite
@@ -179,7 +180,8 @@ class WaystoneWarps: JavaPlugin() {
         if (!dataFolder.exists()) dataFolder.mkdir()
 
         // Get storage type
-        storage = SQLiteStorage(this.dataFolder)
+        val sqliteStorage = SQLiteStorage(this.dataFolder, this.logger)
+        storage = sqliteStorage
 
         try {
             SchemaMigrator(
@@ -202,6 +204,7 @@ class WaystoneWarps: JavaPlugin() {
             server.pluginManager.disablePlugin(this)
             return
         }
+        sqliteStorage.sanitizeOrphans()
 
         // Get command manager. If it can't start on this server the admin reload command is still registered
         commandManager = try {
@@ -246,6 +249,7 @@ class WaystoneWarps: JavaPlugin() {
         if (!platformScheduler.isFolia) {
             RemoveAllDisplays(warpRepository, structureBuilderService, hologramService).execute()
         }
+        if (::storage.isInitialized) storage.shutdown()
         logger.info("WaystoneWarps has been Disabled")
     }
 
@@ -418,7 +422,11 @@ class WaystoneWarps: JavaPlugin() {
             single { CreateWarp(warpRepository, structureBuilderService,
                 discoveryRepository, structureParticleService, hologramService, warpEventPublisher,
                 get(), paymentService,
-                { MenuIcons.material("default.waystone_icon").name }) }
+                { MenuIcons.material("default.waystone_icon").name },
+                {
+                    if (!configService.warpGroupsEnabled()) null
+                    else DefaultWarpGroup.resolve(configService.getDefaultGroupName(), warpGroupRepository.getAll())?.id
+                }) }
             single { GetWarpPlayerAccess(discoveryRepository) }
             single { GetPlayerWarpAccess(discoveryRepository, warpRepository) }
             single { UpdateWarpIcon(warpRepository, warpEventPublisher, coOwnerRepository) }

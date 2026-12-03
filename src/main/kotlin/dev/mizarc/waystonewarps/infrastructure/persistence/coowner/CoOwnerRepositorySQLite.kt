@@ -29,23 +29,25 @@ class CoOwnerRepositorySQLite(private val storage: Storage<Database>) : CoOwnerR
     }
 
     override fun grant(warpId: UUID, playerId: UUID) {
-        if (!grants.add(warpId to playerId)) return
+        if (grants.contains(warpId to playerId)) return
         storage.connection.executeUpdate(
             "INSERT OR IGNORE INTO warp_coowners (warpId, playerId) VALUES (?, ?)",
             warpId.toString(), playerId.toString()
         )
+        grants.add(warpId to playerId)
     }
 
     override fun revoke(warpId: UUID, playerId: UUID) {
-        if (!grants.remove(warpId to playerId)) return
+        if (!grants.contains(warpId to playerId)) return
         storage.connection.executeUpdate(
             "DELETE FROM warp_coowners WHERE warpId = ? AND playerId = ?",
             warpId.toString(), playerId.toString()
         )
+        grants.remove(warpId to playerId)
     }
 
     override fun revokeAll(warpId: UUID) {
-        grants.removeIf { it.first == warpId }
         storage.connection.executeUpdate("DELETE FROM warp_coowners WHERE warpId = ?", warpId.toString())
+        grants.removeIf { it.first == warpId }
     }
 }

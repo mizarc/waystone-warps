@@ -35,5 +35,7 @@ interface ConfigService {
     fun worldNameEnabled(): Boolean
     fun bossBarEnabled(): Boolean
     fun warpGroupsEnabled(): Boolean
+    /** The name of the group new waystones are put in, or blank for none. */
+    fun getDefaultGroupName(): String = ""
     fun getWarpMoveRadius(): Double
 }

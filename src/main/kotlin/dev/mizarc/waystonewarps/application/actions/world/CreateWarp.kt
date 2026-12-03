@@ -35,7 +35,8 @@ class CreateWarp(private val warpRepository: WarpRepository,
                  private val warpEventPublisher: WarpEventPublisher,
                  private val calculateExtraWarpCost: CalculateExtraWarpCost,
                  private val paymentService: PaymentService,
-                 private val defaultIcon: () -> String
+                 private val defaultIcon: () -> String,
+                 private val defaultGroupId: () -> UUID? = { null }
 ) {
     /** How the items of an extra waystone's cost are handled when the cost is paid in items. */
     enum class ItemPayment {
@@ -106,6 +107,8 @@ class CreateWarp(private val warpRepository: WarpRepository,
         newWarp.paidCost = paid?.let { PaidCosts.encode(it) }
         newWarp.icon = icon ?: defaultIcon()
         newWarp.iconMeta = iconMeta
+        // Servers can put every new waystone in a group straight away. The player can still change it in the menu
+        newWarp.groupId = defaultGroupId()
         val discovery = Discovery(newWarp.id, playerId, Instant.now())
 
         // If anything fails after the player was charged, undo what was done and pay them back before the error goes on
@@ -134,7 +137,7 @@ class CreateWarp(private val warpRepository: WarpRepository,
         runCatching { structureParticleService.removeParticles(warp) }
         if (structureStarted) runCatching { structureBuilderService.revertStructure(warp) }
         runCatching { discoveryRepository.remove(warp.id, playerId) }
-        // Also clears the in-memory copy, which is stored before the database write
+        // Harmless when the warp never reached the database or the in-memory copy
         runCatching { warpRepository.remove(warp.id) }
         if (refund != null) runCatching { paymentService.refund(playerId, refund) }
     }

@@ -32,23 +32,23 @@ class WhitelistRepositorySQLite(private val storage: Storage<Database>): Whiteli
     }
 
     override fun add(whitelist: Whitelist) {
-        whitelistMap.computeIfAbsent(whitelist.warpId) { ConcurrentHashMap.newKeySet<UUID>() }.add(whitelist.playerId)
         storage.connection.executeInsert("INSERT INTO whitelist (warpId, playerId, creationTime) " +
                 "VALUES (?, ?, ?);",
             whitelist.warpId, whitelist.playerId, Instant.now())
+        whitelistMap.computeIfAbsent(whitelist.warpId) { ConcurrentHashMap.newKeySet<UUID>() }.add(whitelist.playerId)
     }
 
     override fun remove(warpId: UUID, playerId: UUID) {
+        storage.connection.executeUpdate("DELETE FROM whitelist WHERE warpId=? AND playerId=?", warpId, playerId)
         whitelistMap[warpId]?.remove(playerId)
         if (whitelistMap[warpId]?.isEmpty() == true) {
             whitelistMap.remove(warpId)
         }
-        storage.connection.executeUpdate("DELETE FROM whitelist WHERE warpId=? AND playerId=?", warpId, playerId)
     }
 
     override fun removeByWarp(warpId: UUID) {
-        whitelistMap.remove(warpId)
         storage.connection.executeUpdate("DELETE FROM whitelist WHERE warpId=?", warpId)
+        whitelistMap.remove(warpId)
     }
 
     private fun preload() {

@@ -6,7 +6,7 @@
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 3
+config_version: 4
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -174,6 +174,11 @@ boss_bar_enabled: false
 # If the warp group system should be enabled, allowing you to tag warps to appear in a given category.
 # Groups are created and edited by players with the waystonewarps.admin.manage_groups permission. true or false.
 warp_groups_enabled: true
+
+# The name of a group that every newly built waystone is put in. Players can still move their waystone to another group
+# or out of the group afterwards. Leave empty for no default group. Needs warp_groups_enabled, and the group must already
+# exist (a name that matches no group is ignored). Existing waystones are not changed.
+default_group: ""
 
 # Names of waystones, groups and so on can use colour codes: &6 for a legacy colour, &#RRGGBB for a hex colour, and
 # && for a literal & sign. There is nothing to set for this.

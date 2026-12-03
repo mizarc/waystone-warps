@@ -28,32 +28,34 @@ class DiscoveryNotificationRepositorySQLite(
 
     override fun setEnabled(warpId: UUID, playerId: UUID, enabled: Boolean) {
         if (enabled) {
-            if (!enabledPairs.add(warpId to playerId)) return
+            if (enabledPairs.contains(warpId to playerId)) return
             storage.connection.executeUpdate(
                 "INSERT OR IGNORE INTO discovery_notification_warps (warpId, playerId) VALUES (?, ?)",
                 warpId.toString(), playerId.toString()
             )
+            enabledPairs.add(warpId to playerId)
         } else {
-            if (!enabledPairs.remove(warpId to playerId)) return
+            if (!enabledPairs.contains(warpId to playerId)) return
             storage.connection.executeUpdate(
                 "DELETE FROM discovery_notification_warps WHERE warpId = ? AND playerId = ?",
                 warpId.toString(), playerId.toString()
             )
+            enabledPairs.remove(warpId to playerId)
         }
     }
 
     override fun clearWarp(warpId: UUID) {
-        enabledPairs.removeAll { (warp, _) -> warp == warpId }
         storage.connection.executeUpdate("DELETE FROM discovery_notification_warps WHERE warpId = ?", warpId.toString())
+        enabledPairs.removeAll { (warp, _) -> warp == warpId }
     }
 
     override fun getMode(playerId: UUID): NotificationMode = modes[playerId] ?: NotificationMode.DEFAULT
 
     override fun setMode(playerId: UUID, mode: NotificationMode) {
-        modes[playerId] = mode
         storage.connection.executeUpdate(
             "INSERT OR REPLACE INTO discovery_notification_modes (playerId, mode) VALUES (?, ?)",
             playerId.toString(), mode.name
         )
+        modes[playerId] = mode
     }
 }

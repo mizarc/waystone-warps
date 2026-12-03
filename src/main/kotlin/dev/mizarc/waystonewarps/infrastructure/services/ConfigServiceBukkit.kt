@@ -159,6 +159,10 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
         return configFile.getBoolean("warp_groups_enabled", false)
     }
 
+    override fun getDefaultGroupName(): String {
+        return configFile.getString("default_group", "")?.trim() ?: ""
+    }
+
     override fun getWarpMoveRadius(): Double {
         return configFile.getDouble("warp_move_radius", 500.0)
     }

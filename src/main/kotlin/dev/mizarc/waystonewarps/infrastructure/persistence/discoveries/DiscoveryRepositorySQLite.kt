@@ -38,22 +38,26 @@ class DiscoveryRepositorySQLite(private val storage: Storage<Database>): Discove
     }
 
     override fun add(discovery: Discovery) {
-        val playerDiscoveries = discoveries.getOrPut(discovery.playerId) { ConcurrentHashMap.newKeySet<Discovery>() }
-        playerDiscoveries.add(discovery)
-
         try {
             storage.connection.executeUpdate("INSERT INTO discoveries (warpId, playerId, discoveredTime, " +
                     "lastVisitedTime, isFavourite) VALUES (?,?,?,?,?)",
                 discovery.warpId, discovery.playerId, discovery.discoveredTime,
                 discovery.lastVisitedTime, discovery.isFavourite)
         } catch (error: SQLException) {
+            // Not remembered in memory either, so the cache never claims something the database lacks
             error.printStackTrace()
+            return
         }
+        discoveries.getOrPut(discovery.playerId) { ConcurrentHashMap.newKeySet<Discovery>() }.add(discovery)
     }
 
     override fun update(discovery: Discovery) {
         val playerDiscoveries = discoveries[discovery.playerId] ?: return
         // Find the existing discovery in the set
+        storage.connection.executeUpdate("UPDATE discoveries SET lastVisitedTime=?, isFavourite=? " +
+                "WHERE warpId=? AND playerId=?",
+            discovery.lastVisitedTime, discovery.isFavourite, discovery.warpId, discovery.playerId)
+
         val existingDiscovery = playerDiscoveries.find { it.warpId == discovery.warpId }
         if (existingDiscovery != null) {
             // Remove the old entry and add the updated one
@@ -63,23 +67,17 @@ class DiscoveryRepositorySQLite(private val storage: Storage<Database>): Discove
             // Add the new discovery if it doesn't already exist
             playerDiscoveries.add(discovery)
         }
-
-        storage.connection.executeUpdate("UPDATE discoveries SET lastVisitedTime=?, isFavourite=? " +
-                "WHERE warpId=? AND playerId=?",
-            discovery.lastVisitedTime, discovery.isFavourite, discovery.warpId, discovery.playerId)
-        return
     }
 
     override fun remove(warpId: UUID, playerId: UUID) {
-        val playerDiscoveries = discoveries[playerId]
-        playerDiscoveries?.removeIf { it.warpId == warpId }
-
         try {
             storage.connection.executeUpdate("DELETE FROM discoveries WHERE warpId=? AND playerId=?",
                 warpId, playerId)
         } catch (error: SQLException) {
             error.printStackTrace()
+            return
         }
+        discoveries[playerId]?.removeIf { it.warpId == warpId }
     }
 
     /**

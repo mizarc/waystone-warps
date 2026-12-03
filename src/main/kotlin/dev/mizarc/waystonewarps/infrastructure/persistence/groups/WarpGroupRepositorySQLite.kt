@@ -29,24 +29,24 @@ class WarpGroupRepositorySQLite(private val storage: Storage<Database>) : WarpGr
         groups.values.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     override fun add(group: WarpGroup) {
-        groups[group.id] = group
         storage.connection.executeInsert(
             "INSERT INTO warp_groups (id, name, createdBy, icon, iconMeta) VALUES (?, ?, ?, ?, ?);",
             group.id, group.name, group.createdBy, group.icon, iconMetaJson.encodeToString(group.iconMeta)
         )
+        groups[group.id] = group
     }
 
     override fun update(group: WarpGroup) {
-        groups[group.id] = group
         storage.connection.executeUpdate(
             "UPDATE warp_groups SET name=?, createdBy=?, icon=?, iconMeta=? WHERE id=?",
             group.name, group.createdBy, group.icon, iconMetaJson.encodeToString(group.iconMeta), group.id
         )
+        groups[group.id] = group
     }
 
     override fun remove(id: UUID) {
-        groups.remove(id)
         storage.connection.executeUpdate("DELETE FROM warp_groups WHERE id=?", id)
+        groups.remove(id)
     }
 
     private fun preload() {

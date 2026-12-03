@@ -51,29 +51,29 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
     }
 
     override fun add(warp: Warp) {
-        warps[warp.id] = warp
         val iconMetaJsonString = iconMetaJson.encodeToString(warp.iconMeta)
+        // The database goes first: if it fails the error goes to the caller and the cache never holds a warp that was not saved
         storage.connection.executeInsert("INSERT INTO warps (id, playerId, creationTime, name, worldId, " +
                 "positionX, positionY, positionZ, icon, iconMeta, block, accessLevel, groupId, paidCost, skinPaidCost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
             warp.id, warp.playerId, warp.creationTime, warp.name, warp.worldId,
             warp.position.x, warp.position.y, warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId,
             warp.paidCost, warp.skinPaidCost)
+        warps[warp.id] = warp
     }
 
     override fun update(warp: Warp) {
-        warps[warp.id] = warp
         val iconMetaJsonString = iconMetaJson.encodeToString(warp.iconMeta)
         storage.connection.executeUpdate("UPDATE warps SET playerId=?, creationTime=?, name=?, worldId=?, " +
                 "positionX=?, positionY=?, positionZ=?, icon=?, iconMeta=?, block=?, accessLevel=?, groupId=?, paidCost=?, skinPaidCost=? WHERE id=?",
             warp.playerId, warp.creationTime, warp.name, warp.worldId, warp.position.x, warp.position.y,
             warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId, warp.paidCost,
             warp.skinPaidCost, warp.id)
-        return
+        warps[warp.id] = warp
     }
 
     override fun remove(id: UUID) {
-        warps.remove(id)
         storage.connection.executeUpdate("DELETE FROM warps WHERE id=?", id)
+        warps.remove(id)
     }
 
     private fun preload() {
