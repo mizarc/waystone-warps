@@ -56,6 +56,7 @@ repositories {
 }
 
 dependencies {
+    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     testImplementation(kotlin("test"))
     compileOnly("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     paperweight.paperDevBundle("26.2.build.+")
