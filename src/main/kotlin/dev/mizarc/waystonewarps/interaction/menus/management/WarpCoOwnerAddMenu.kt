@@ -74,7 +74,7 @@ class WarpCoOwnerAddMenu(
 
             val prevItem = MenuIcons.item(if (page > 1) "generic.prev" else "generic.prev_disabled")
                 .name(text(LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME),
-                    if (page > 1) PrimaryColourPalette.INFO.color else PrimaryColourPalette.UNAVAILABLE.color)
+                    if (page > 1) PrimaryColourPalette.INFO.color else PrimaryColourPalette.UNAVAILABLE.color!!)
             controlsPane.addItem(GuiItem(prevItem) {
                 if (page > 1) {
                     page--
@@ -84,7 +84,7 @@ class WarpCoOwnerAddMenu(
 
             val nextItem = MenuIcons.item(if (page < totalPages) "generic.next" else "generic.next_disabled")
                 .name(text(LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME),
-                    if (page < totalPages) PrimaryColourPalette.INFO.color else PrimaryColourPalette.UNAVAILABLE.color)
+                    if (page < totalPages) PrimaryColourPalette.INFO.color else PrimaryColourPalette.UNAVAILABLE.color!!)
             controlsPane.addItem(GuiItem(nextItem) {
                 if (page < totalPages) {
                     page++
