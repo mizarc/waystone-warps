@@ -39,11 +39,23 @@ class SkinPackLoader(private val plugin: JavaPlugin) {
         }
     }
 
+    /** Writes a pack that ships inside the jar (skins/<name>.yml) the first time it is listed. Never overwrites. */
+    private fun ensureBundledFile(name: String) {
+        try {
+            if (File(plugin.dataFolder, "skins/$name.yml").exists()) return
+            plugin.getResource("skins/$name.yml")?.close() ?: return
+            plugin.saveResource("skins/$name.yml", false)
+        } catch (e: Exception) {
+            plugin.logger.warning("Skins: could not write skins/$name.yml (${e.message})")
+        }
+    }
+
     private fun loadPack(name: String): SkinPack? {
         if (name.contains('/') || name.contains('\\') || name.contains("..")) {
             plugin.logger.warning("Skins: '$name' in skin_packs is not a valid pack name, skipped")
             return null
         }
+        ensureBundledFile(name)
         val file = File(plugin.dataFolder, "skins/$name.yml")
         if (!file.isFile) {
             plugin.logger.warning("Skins: skins/$name.yml does not exist, skipped")
