@@ -48,10 +48,13 @@ object MenuIcons {
     fun texture(key: String): String = textureOf(material(key))
 
     /**
-     * Best-effort conversion of a Java item to a Bedrock texture path. A wrong path just shows no image.
+     * The Bedrock texture path for a Java item. Looked up in the bundled table built from Mojang's Bedrock texture
+     * index (see [BedrockTextures]); an item the table lacks falls back to a guess from its name, and a wrong guess just
+     * shows no image.
      */
     fun textureOf(material: Material): String {
-        BEDROCK_PATHS[material]?.let { return it }
+        val id = runCatching { material.key.key }.getOrNull()  // legacy materials have no key
+        id?.let { BedrockTextures.lookup(it) }?.let { return it }
         val name = material.name.lowercase()
         if (!material.isBlock) return "textures/items/$name"
         val bedrockName = BLOCK_RULES.firstNotNullOfOrNull { (suffix, build) ->
@@ -76,20 +79,5 @@ object MenuIcons {
         "_concrete" to { x -> "concrete_$x" },
         "_stained_glass" to { x -> "glass_$x" },
         "_terracotta" to { x -> "hardened_clay_stained_$x" }
-    )
-
-    private val BEDROCK_PATHS = mapOf(
-        Material.LODESTONE to "textures/blocks/lodestone_top",
-        Material.PLAYER_HEAD to "textures/ui/icon_steve",
-        Material.COMPASS to "textures/items/compass_item",
-        Material.REDSTONE to "textures/items/redstone_dust",
-        Material.BUCKET to "textures/items/bucket_empty",
-        Material.WATER_BUCKET to "textures/items/bucket_water",
-        Material.REDSTONE_TORCH to "textures/blocks/redstone_torch_on",
-        Material.PISTON to "textures/blocks/piston_top_normal",
-        Material.BELL to "textures/items/bell",
-        Material.FIRE_CHARGE to "textures/items/fireball",
-        Material.WRITABLE_BOOK to "textures/items/book_writable",
-        Material.BOOK to "textures/items/book_normal"
     )
 }
