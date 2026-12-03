@@ -5,14 +5,11 @@ Changes added by this fork:
 - **Bluemap Integration** - Public waystones show up live as markers on bluemap, letting players explore to find waystones.
 - **Bedrock Support** - GeyserMC & Floodgate players can interact with waystones using built-in Bedrock menus.
 - **Folia Support** - Currently in beta, and supported.
-- **Menu Customization** - Customization of all menu icons via icons.yml file.
+- **Skin Packs** - More customization of waystone appearances, and easier skin installation via skin packs.
 - **Balancing Options** - New optional features to rebalance waystones based on the experience you want to make.
 - **Co-owners** - Let trusted friends manage your waystones, even when you're away.
+- **Menu Customization** - Customization of all menu icons via icons.yml file.
 - **Bug fixes** - Quite a few bug fixes and exploit patches from the original.
-
-Planned (not yet added - will mostly be configurable and can be disabled):
-- **Waystone Skins Revamp** - More customization of waystone appearances, and easier skin installation via skin packs.
-- **Home & Warps Replacement** - Completely remove the need for any teleportation plugin.
 
 Many thanks to the original plugin creator, Mizarc.
 
