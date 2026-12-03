@@ -1,0 +1,121 @@
+# Glazed Terracotta skin pack (bundled; written to skins/ the first time it is listed under skin_packs in config.yml).
+# Every skin uses the default cost_type SELF: it costs one of its own first block.
+# Block order: top cube, top physical block, middle cube, core cube, slab (the slab is what a player shift-right-clicks).
+# Each skin's key is its middle block, so keys and first blocks stay unique across packs.
+displayname: "&dGlazed Terracotta"
+description: "Every glazed terracotta colour."
+icon: MAGENTA_GLAZED_TERRACOTTA
+
+skins:
+  WHITE_GLAZED_TERRACOTTA:
+    blocks:
+      - WHITE_GLAZED_TERRACOTTA
+      - WHITE_TERRACOTTA
+      - WHITE_GLAZED_TERRACOTTA
+      - WHITE_CONCRETE
+      - QUARTZ_SLAB
+  ORANGE_GLAZED_TERRACOTTA:
+    blocks:
+      - ORANGE_GLAZED_TERRACOTTA
+      - ORANGE_TERRACOTTA
+      - ORANGE_GLAZED_TERRACOTTA
+      - ORANGE_CONCRETE
+      - WAXED_CUT_COPPER_SLAB
+  MAGENTA_GLAZED_TERRACOTTA:
+    blocks:
+      - MAGENTA_GLAZED_TERRACOTTA
+      - MAGENTA_TERRACOTTA
+      - MAGENTA_GLAZED_TERRACOTTA
+      - MAGENTA_CONCRETE
+      - CRIMSON_SLAB
+  LIGHT_BLUE_GLAZED_TERRACOTTA:
+    blocks:
+      - LIGHT_BLUE_GLAZED_TERRACOTTA
+      - LIGHT_BLUE_TERRACOTTA
+      - LIGHT_BLUE_GLAZED_TERRACOTTA
+      - LIGHT_BLUE_CONCRETE
+      - PRISMARINE_SLAB
+  YELLOW_GLAZED_TERRACOTTA:
+    blocks:
+      - YELLOW_GLAZED_TERRACOTTA
+      - YELLOW_TERRACOTTA
+      - YELLOW_GLAZED_TERRACOTTA
+      - YELLOW_CONCRETE
+      - CUT_SANDSTONE_SLAB
+  LIME_GLAZED_TERRACOTTA:
+    blocks:
+      - LIME_GLAZED_TERRACOTTA
+      - LIME_TERRACOTTA
+      - LIME_GLAZED_TERRACOTTA
+      - LIME_CONCRETE
+      - BAMBOO_SLAB
+  PINK_GLAZED_TERRACOTTA:
+    blocks:
+      - PINK_GLAZED_TERRACOTTA
+      - PINK_TERRACOTTA
+      - PINK_GLAZED_TERRACOTTA
+      - PINK_CONCRETE
+      - CHERRY_SLAB
+  GRAY_GLAZED_TERRACOTTA:
+    blocks:
+      - GRAY_GLAZED_TERRACOTTA
+      - GRAY_TERRACOTTA
+      - GRAY_GLAZED_TERRACOTTA
+      - GRAY_CONCRETE
+      - COBBLED_DEEPSLATE_SLAB
+  LIGHT_GRAY_GLAZED_TERRACOTTA:
+    blocks:
+      - LIGHT_GRAY_GLAZED_TERRACOTTA
+      - LIGHT_GRAY_TERRACOTTA
+      - LIGHT_GRAY_GLAZED_TERRACOTTA
+      - LIGHT_GRAY_CONCRETE
+      - STONE_SLAB
+  CYAN_GLAZED_TERRACOTTA:
+    blocks:
+      - CYAN_GLAZED_TERRACOTTA
+      - CYAN_TERRACOTTA
+      - CYAN_GLAZED_TERRACOTTA
+      - CYAN_CONCRETE
+      - WAXED_OXIDIZED_CUT_COPPER_SLAB
+  PURPLE_GLAZED_TERRACOTTA:
+    blocks:
+      - PURPLE_GLAZED_TERRACOTTA
+      - PURPLE_TERRACOTTA
+      - PURPLE_GLAZED_TERRACOTTA
+      - PURPLE_CONCRETE
+      - PURPUR_SLAB
+  BLUE_GLAZED_TERRACOTTA:
+    blocks:
+      - BLUE_GLAZED_TERRACOTTA
+      - BLUE_TERRACOTTA
+      - BLUE_GLAZED_TERRACOTTA
+      - BLUE_CONCRETE
+      - DARK_PRISMARINE_SLAB
+  BROWN_GLAZED_TERRACOTTA:
+    blocks:
+      - BROWN_GLAZED_TERRACOTTA
+      - BROWN_TERRACOTTA
+      - BROWN_GLAZED_TERRACOTTA
+      - BROWN_CONCRETE
+      - MUD_BRICK_SLAB
+  GREEN_GLAZED_TERRACOTTA:
+    blocks:
+      - GREEN_GLAZED_TERRACOTTA
+      - GREEN_TERRACOTTA
+      - GREEN_GLAZED_TERRACOTTA
+      - GREEN_CONCRETE
+      - MOSSY_COBBLESTONE_SLAB
+  RED_GLAZED_TERRACOTTA:
+    blocks:
+      - RED_GLAZED_TERRACOTTA
+      - RED_TERRACOTTA
+      - RED_GLAZED_TERRACOTTA
+      - RED_CONCRETE
+      - BRICK_SLAB
+  BLACK_GLAZED_TERRACOTTA:
+    blocks:
+      - BLACK_GLAZED_TERRACOTTA
+      - BLACK_TERRACOTTA
+      - BLACK_GLAZED_TERRACOTTA
+      - BLACK_CONCRETE
+      - BLACKSTONE_SLAB

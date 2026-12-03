@@ -190,6 +190,8 @@ default_group: ""
 # Skin packs players can choose from. Each entry is the name of a file in the skins folder, without ".yml"
 # (default loads skins/default.yml). Add your own pack by creating a file there and listing it here.
 # Skin names must be unique across all listed packs. See skins/default.yml for the format.
+# Extra packs that ship with the plugin (listing one writes its file to skins/ if missing):
+# glazed_terracotta, wool, wood, ores, unique. Every skin in them costs one of its own block.
 skin_packs:
   - default
 
