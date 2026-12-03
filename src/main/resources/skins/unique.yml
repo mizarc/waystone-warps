@@ -1,7 +1,7 @@
 # Unique skin pack (bundled; written to skins/ the first time it is listed under skin_packs in config.yml).
 # Every skin uses the default cost_type SELF: it costs one of its own first block.
-# Block order: top cube, top physical block, middle cube, core cube, slab (the slab is what a player shift-right-clicks).
-# Each skin's key is its middle block, so keys and first blocks stay unique across packs.
+# Block order: top cube, centre block (the real block at the lodestone spot), middle cube, core cube, slab.
+# Each skin's key is its middle block, so keys stay unique across packs.
 displayname: "&5Unique"
 description: "Odd one-offs: hives, geodes, libraries and more."
 icon: AMETHYST_BLOCK
@@ -86,7 +86,15 @@ skins:
       - WHITE_CONCRETE
       - PINK_CONCRETE
       - BROWN_CONCRETE
-      - QUARTZ_SLAB
+      - PINK_CONCRETE_SLAB
+  POPLAR_PLANKS:
+    name: "&6Dappled Forest"
+    blocks:
+      - POPLAR_PLANKS
+      - STRIPPED_POPLAR_LOG
+      - POPLAR_PLANKS
+      - YELLOW_POPLAR_LEAVES
+      - POPLAR_SLAB
   OBSIDIAN:
     name: "&5Obsidian Portal"
     blocks:

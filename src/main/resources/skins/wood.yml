@@ -1,7 +1,7 @@
 # Wood skin pack (bundled; written to skins/ the first time it is listed under skin_packs in config.yml).
 # Every skin uses the default cost_type SELF: it costs one of its own first block.
-# Block order: top cube, top physical block, middle cube, core cube, slab (the slab is what a player shift-right-clicks).
-# Each skin's key is its middle block, so keys and first blocks stay unique across packs.
+# Block order: top cube, centre block (the real block at the lodestone spot), middle cube, core cube, slab.
+# Each skin's key is its middle block, so keys stay unique across packs.
 displayname: "&6Wood"
 description: "Every wood type: a log trunk with a themed heart."
 icon: OAK_LOG
@@ -79,6 +79,14 @@ skins:
       - PALE_OAK_LOG
       - CREAKING_HEART
       - PALE_OAK_SLAB
+  POPLAR_LOG:
+    name: "&6Autumn Poplar"
+    blocks:
+      - POPLAR_LOG
+      - POPLAR_PLANKS
+      - POPLAR_LOG
+      - ORANGE_POPLAR_LEAVES
+      - POPLAR_SLAB
   BAMBOO_BLOCK:
     name: "&eBamboo Grove"
     blocks:

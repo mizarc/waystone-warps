@@ -1,9 +1,9 @@
 # Ores skin pack (bundled; written to skins/ the first time it is listed under skin_packs in config.yml).
 # Every skin uses the default cost_type SELF: it costs one of its own first block.
-# Block order: top cube, top physical block, middle cube, core cube, slab (the slab is what a player shift-right-clicks).
-# Each skin's key is its middle block, so keys and first blocks stay unique across packs.
+# Block order: top cube, centre block (the real block at the lodestone spot), middle cube, core cube, slab.
+# Each skin's key is its middle block, so keys stay unique across packs.
 displayname: "&bOres"
-description: "Every ore type, set over its refined block."
+description: "Every ore and mineral, set over its refined block."
 icon: DIAMOND_ORE
 
 skins:
@@ -38,7 +38,7 @@ skins:
       - DEEPSLATE_GOLD_ORE
       - GOLD_ORE
       - GOLD_BLOCK
-      - CUT_SANDSTONE_SLAB
+      - YELLOW_CONCRETE_SLAB
   REDSTONE_ORE:
     name: "&cRedstone Lode"
     blocks:
@@ -46,7 +46,7 @@ skins:
       - DEEPSLATE
       - REDSTONE_ORE
       - REDSTONE_BLOCK
-      - RED_NETHER_BRICK_SLAB
+      - RED_CONCRETE_SLAB
   LAPIS_ORE:
     name: "&9Lapis Lode"
     blocks:
@@ -54,7 +54,7 @@ skins:
       - DEEPSLATE_LAPIS_ORE
       - LAPIS_ORE
       - LAPIS_BLOCK
-      - DARK_PRISMARINE_SLAB
+      - BLUE_CONCRETE_SLAB
   EMERALD_ORE:
     name: "&aEmerald Cluster"
     blocks:
@@ -62,7 +62,7 @@ skins:
       - DEEPSLATE_EMERALD_ORE
       - EMERALD_ORE
       - EMERALD_BLOCK
-      - MOSSY_STONE_BRICK_SLAB
+      - GREEN_CONCRETE_SLAB
   DIAMOND_ORE:
     name: "&bDiamond Cluster"
     blocks:
@@ -70,7 +70,7 @@ skins:
       - DEEPSLATE_DIAMOND_ORE
       - DIAMOND_ORE
       - DIAMOND_BLOCK
-      - PRISMARINE_BRICK_SLAB
+      - LIGHT_BLUE_CONCRETE_SLAB
   NETHER_GOLD_ORE:
     name: "&6Nether Gold"
     blocks:
@@ -87,6 +87,22 @@ skins:
       - NETHER_QUARTZ_ORE
       - QUARTZ_BLOCK
       - QUARTZ_SLAB
+  SULFUR:
+    name: "&eSulfur Deposit"
+    blocks:
+      - SULFUR
+      - SULFUR_BRICKS
+      - SULFUR
+      - POTENT_SULFUR
+      - SULFUR_BRICK_SLAB
+  CINNABAR:
+    name: "&4Cinnabar Deposit"
+    blocks:
+      - CINNABAR
+      - CINNABAR_BRICKS
+      - CINNABAR
+      - CHISELED_CINNABAR
+      - CINNABAR_BRICK_SLAB
   ANCIENT_DEBRIS:
     name: "&5Ancient Debris"
     blocks:
