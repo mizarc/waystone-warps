@@ -86,7 +86,7 @@ object BedrockSupport {
 private object GeyserDetector {
     fun isBedrock(playerId: UUID): Boolean {
         return try {
-            org.geysermc.geyser.api.GeyserApi.api()?.isBedrockPlayer(playerId) == true
+            org.geysermc.geyser.api.GeyserApi.api().isBedrockPlayer(playerId) == true
         } catch (ignored: Throwable) {
             false
         }
