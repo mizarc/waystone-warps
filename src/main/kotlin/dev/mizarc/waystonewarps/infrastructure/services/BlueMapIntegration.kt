@@ -248,13 +248,13 @@ class BlueMapIntegration(
     private fun buildMarker(warp: Warp, displayName: String, detail: String, icon: IconSpec?): POIMarker {
         // Same height as the hologram, centred on the block. BlueMap escapes the label itself.
         // maxDistance makes the web app fade the marker out as the camera moves away (zooming out).
-        // sorting is the z coordinate, so with the default (unrotated) view a marker is stacked above the markers
+        // sorting is the x coordinate, so with the default (unrotated) view a marker is stacked above the markers
         // north of it, and so never covers the info box of one that is further up the screen.
         val builder = POIMarker.builder()
             .label(displayName)
             .position(warp.position.x + 0.5, warp.position.y + 1.5, warp.position.z + 0.5)
             .maxDistance(maxMarkerDistance)
-            .sorting(warp.position.X)
+            .sorting(warp.position.x)
             .detail(detail)
 
         if (icon != null) {
