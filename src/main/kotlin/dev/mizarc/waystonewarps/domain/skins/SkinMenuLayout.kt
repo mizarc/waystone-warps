@@ -31,4 +31,25 @@ object SkinMenuLayout {
 
     /** Column of the entry at [indexInPage]. */
     fun columnOf(indexInPage: Int): Int = FIRST_ENTRY_COLUMN + indexInPage % ENTRY_COLUMNS
+
+    /**
+     * Rows for a list menu that also has a search button. The navigation column holds back, search, clear (only
+     * while a search is active) and the tooltip, so the menu is at least 3 rows tall, or 4 while searching. A
+     * chest menu silently drops buttons that do not fit, so a narrow result must never shrink below that.
+     */
+    fun rowsFor(entries: Int, searchActive: Boolean): Int =
+        rows(entries).coerceAtLeast(if (searchActive) 4 else 3)
+
+    /**
+     * Rows of the navigation column (column 0) buttons. [clear] is null unless a search is active; [tooltip] is null
+     * if there is no room left for it (on paged menus the last two rows belong to previous/next).
+     */
+    data class NavRows(val back: Int, val search: Int, val clear: Int?, val tooltip: Int?)
+
+    fun navRows(rows: Int, paged: Boolean, searchActive: Boolean): NavRows {
+        val clear = if (searchActive) 2 else null
+        val free = if (searchActive) 3 else 2
+        val limit = if (paged) rows - 2 else rows
+        return NavRows(back = 0, search = 1, clear = clear, tooltip = free.takeIf { it < limit })
+    }
 }

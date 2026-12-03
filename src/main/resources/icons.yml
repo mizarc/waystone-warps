@@ -99,6 +99,7 @@ admin.groups.create: WRITABLE_BOOK
 # -------------------------------------
 java.anvil.warp_name: LODESTONE
 java.anvil.warp_search: LODESTONE
+java.anvil.skin_search: LODESTONE
 java.anvil.group_name: BOOKSHELF
 java.anvil.player_search: PLAYER_HEAD
 

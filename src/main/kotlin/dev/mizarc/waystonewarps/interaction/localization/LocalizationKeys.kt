@@ -214,6 +214,12 @@ object LocalizationKeys {
     const val MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_4 = "menu.warp_skins.item.tooltip.line4"
     const val MENU_WARP_SKINS_ITEM_COST_LORE = "menu.warp_skins.item.cost.lore"
     const val MENU_WARP_SKINS_CONFIRM_TITLE = "menu.warp_skins.confirm.title"
+    const val MENU_WARP_SKINS_SEARCH_TITLE = "menu.warp_skins.search.title"
+    const val MENU_WARP_SKINS_ITEM_SEARCH_NAME = "menu.warp_skins.item.search.name"
+    const val MENU_WARP_SKINS_ITEM_SEARCH_LORE_1 = "menu.warp_skins.item.search.lore1"
+    const val MENU_WARP_SKINS_ITEM_SEARCH_LORE_2 = "menu.warp_skins.item.search.lore2"
+    const val MENU_WARP_SKINS_ITEM_SEARCH_ACTIVE = "menu.warp_skins.item.search.active"
+    const val MENU_WARP_SKINS_ITEM_CLEAR_SEARCH_NAME = "menu.warp_skins.item.clear_search.name"
     const val MENU_WARP_SKINS_PREVIEW_TITLE = "menu.warp_skins.preview.title"
 
     // Confirmation Menu

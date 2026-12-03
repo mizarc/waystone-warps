@@ -17,6 +17,7 @@ import dev.mizarc.waystonewarps.domain.skins.SkinFormLayout
 import dev.mizarc.waystonewarps.domain.skins.SkinMenuLayout
 import dev.mizarc.waystonewarps.domain.skins.SkinPack
 import dev.mizarc.waystonewarps.domain.skins.SkinPreview
+import dev.mizarc.waystonewarps.domain.skins.SkinSearch
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
@@ -59,6 +60,16 @@ class WarpSkinsMenu(
     private val paymentService: PaymentService by inject()
 
     private var page = 0
+    /** What the player typed into search; blank when there is none. */
+    private var search = ""
+
+    /** Only a real String is a search. Going back from a prompt or preview passes null, which must keep the search and page. */
+    override fun passData(data: Any?) {
+        if (data is String) {
+            search = data.trim()
+            page = 0
+        }
+    }
 
     private fun text(key: String, vararg args: Any) = localizationProvider.get(player.uniqueId, key, *args)
 
@@ -76,7 +87,7 @@ class WarpSkinsMenu(
     // ---- Java menus --------------------------------------------------------------------------------------------
 
     private fun openPackList(packs: List<SkinPack>) {
-        val entries = packs.map { pack ->
+        val entries = SkinSearch.searchPacks(packs, SkinSearch.parse(search)).map { pack ->
             val item = ItemStack(material(pack.icon, Material.LODESTONE))
                 .name(WarpNames.fromTyped(pack.displayName), NamedTextColor.WHITE)
             if (pack.description.isNotBlank()) item.lore(WarpNames.fromTyped(pack.description))
@@ -87,7 +98,7 @@ class WarpSkinsMenu(
 
     private fun openSkinList(pack: SkinPack) {
         val creative = player.gameMode == GameMode.CREATIVE
-        val entries = pack.skins.map { skin ->
+        val entries = SkinSearch.searchSkins(pack.skins, SkinSearch.parse(search)).map { skin ->
             val item = ItemStack(material(skin.icon, Material.SMOOTH_STONE)).name(SkinIcons.displayName(skin), NamedTextColor.WHITE)
             if (skin.key == warp.block) {
                 item.lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CURRENT_LORE), PrimaryColourPalette.INFO.color)
@@ -127,6 +138,17 @@ class WarpSkinsMenu(
         menuNavigator.openMenu(ConfirmationMenu(menuNavigator, player, text(LocalizationKeys.MENU_WARP_SKINS_CONFIRM_TITLE, described)) {
             apply(skin, reopen = false)
         })
+    }
+
+    /** Opens the search prompt on top of this list. It comes back here (this menu is the one on the stack) with the text. */
+    private fun openSearch() {
+        menuNavigator.openMenu(SkinSearchMenu(player, menuNavigator, localizationProvider, search))
+    }
+
+    private fun clearSearch() {
+        search = ""
+        page = 0
+        BedrockForms.runSync(player) { open() }
     }
 
     /** A tapped Bedrock button closes its form, so anything that leaves the player without a new menu shows the form again. */
@@ -174,9 +196,11 @@ class WarpSkinsMenu(
      * as many rows as needed up to six, then pages of a full six rows.
      */
     private fun showGrid(title: String, entries: List<GuiItem>) {
-        val rows = SkinMenuLayout.rows(entries.size)
+        val searchActive = search.isNotBlank()
+        val rows = SkinMenuLayout.rowsFor(entries.size, searchActive)
         val pages = SkinMenuLayout.pageCount(entries.size)
         page = page.coerceIn(0, pages - 1)
+        val nav = SkinMenuLayout.navRows(rows, pages > 1, searchActive)
 
         val gui = ChestGui(rows, title)
         gui.setOnTopClick { guiEvent -> guiEvent.isCancelled = true }
@@ -192,16 +216,29 @@ class WarpSkinsMenu(
         gui.addPane(Slot.fromXY(0, 0), navigationPane)
         val backItem = MenuIcons.item("generic.back")
             .name(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color)
-        navigationPane.addItem(GuiItem(backItem) { menuNavigator.goBack() }, 0, 0)
+        navigationPane.addItem(GuiItem(backItem) { menuNavigator.goBack() }, 0, nav.back)
 
-        if (rows >= 2) {
+        val searchItem = MenuIcons.item("generic.search")
+            .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_SEARCH_NAME), PrimaryColourPalette.INFO.color)
+        if (searchActive) searchItem.lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_SEARCH_ACTIVE, search.trim()), NamedTextColor.WHITE)
+        searchItem.lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_SEARCH_LORE_1))
+            .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_SEARCH_LORE_2))
+        navigationPane.addItem(GuiItem(searchItem) { openSearch() }, 0, nav.search)
+
+        nav.clear?.let { clearRow ->
+            val clearItem = MenuIcons.item("generic.clear_search")
+                .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CLEAR_SEARCH_NAME), PrimaryColourPalette.CANCELLED.color)
+            navigationPane.addItem(GuiItem(clearItem) { clearSearch() }, 0, clearRow)
+        }
+
+        nav.tooltip?.let { tooltipRow ->
             val tooltipItem = MenuIcons.item("generic.info")
                 .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_NAME), PrimaryColourPalette.INFO.color)
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_1))
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_2))
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_3))
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_4))
-            navigationPane.addItem(GuiItem(tooltipItem) { guiEvent -> guiEvent.isCancelled = true }, 0, if (rows >= 3) 2 else 1)
+            navigationPane.addItem(GuiItem(tooltipItem) { guiEvent -> guiEvent.isCancelled = true }, 0, tooltipRow)
         }
 
         val entryPane = StaticPane(SkinMenuLayout.ENTRY_COLUMNS, rows)
@@ -238,7 +275,7 @@ class WarpSkinsMenu(
     // ---- Bedrock forms -------------------------------------------------------------------------------------------
 
     private fun openBedrockPackList(packs: List<SkinPack>) {
-        val entries = packs.map { pack ->
+        val entries = SkinSearch.searchPacks(packs, SkinSearch.parse(search)).map { pack ->
             val subtitle = if (pack.description.isNotBlank()) "\n§8${WarpNames.forBedrock(WarpNames.fromTyped(pack.description))}" else ""
             BedrockForms.Button(
                 "§l${WarpNames.forBedrock(WarpNames.fromTyped(pack.displayName))}§r$subtitle",
@@ -250,7 +287,7 @@ class WarpSkinsMenu(
 
     private fun openBedrockSkinList(pack: SkinPack) {
         val creative = player.gameMode == GameMode.CREATIVE
-        val entries = pack.skins.map { skin ->
+        val entries = SkinSearch.searchSkins(pack.skins, SkinSearch.parse(search)).map { skin ->
             val subtitle = when {
                 skin.key == warp.block -> "§b" + text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CURRENT_LORE)
                 creative -> "§a" + text(LocalizationKeys.MENU_WARP_SKINS_ITEM_COST_LORE,
@@ -268,7 +305,7 @@ class WarpSkinsMenu(
 
     /**
      * Sends one page of [entries] as a form. Buttons follow [SkinFormLayout]: back first, previous/next only where
-     * they lead somewhere, repeated after the entries. Milestone 4 reserves the slot after back for search.
+     * they lead somewhere, repeated after the entries. The slot after back is search; clearing is done by sending the search form empty.
      */
     private fun showBedrockList(title: String, intro: String, entries: List<BedrockForms.Button>) {
         val pages = SkinFormLayout.pageCount(entries.size)
@@ -285,18 +322,24 @@ class WarpSkinsMenu(
             page++
             open()
         }
-        val buttons = SkinFormLayout.layout(entries.size, page).mapNotNull { slot ->
+        val searchActive = search.isNotBlank()
+        val searchButton = BedrockForms.Button(
+            text(LocalizationKeys.MENU_WARP_SKINS_ITEM_SEARCH_NAME) + if (searchActive) "\n§8" + search.trim() else "",
+            MenuIcons.texture("generic.search")
+        ) { openSearch() }
+        val buttons = SkinFormLayout.layout(entries.size, page, searchSlot = true).mapNotNull { slot ->
             when (slot.kind) {
                 FormButtonKind.BACK -> back
                 FormButtonKind.PREV -> prev
                 FormButtonKind.NEXT -> next
                 FormButtonKind.ENTRY -> slot.entryIndex?.let { entries.getOrNull(it) }
-                FormButtonKind.SEARCH -> null
+                FormButtonKind.SEARCH -> searchButton
             }
         }
 
         val content = buildString {
             append(intro)
+            if (searchActive) append("\n\n").append(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_SEARCH_ACTIVE, search.trim()))
             if (pages > 1) append("\n\n").append(text(LocalizationKeys.BEDROCK_SKINS_PAGE, page + 1, pages))
             if (entries.isEmpty()) append("\n\n").append(text(LocalizationKeys.BEDROCK_SKINS_NONE))
         }
