@@ -58,7 +58,7 @@ class SkinSearchMenu(
         val thirdPane = StaticPane(1, 1)
         val confirmItem = MenuIcons.item("generic.confirm")
             .name(text(LocalizationKeys.MENU_COMMON_ITEM_CONFIRM_NAME), PrimaryColourPalette.SUCCESS.color!!)
-        thirdPane.addItem(GuiItem(confirmItem) { _ -> menuNavigator.goBackWithData(gui.renameText ?: "") }, 0, 0)
+        thirdPane.addItem(GuiItem(confirmItem) { _ -> menuNavigator.goBackWithData(gui.renameText) }, 0, 0)
         gui.resultComponent.addPane(Slot.fromXY(0, 0), thirdPane)
 
         gui.show(player)

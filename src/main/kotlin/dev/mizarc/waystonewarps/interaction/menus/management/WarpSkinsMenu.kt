@@ -227,13 +227,13 @@ class WarpSkinsMenu(
 
         nav.clear?.let { clearRow ->
             val clearItem = MenuIcons.item("generic.clear_search")
-                .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CLEAR_SEARCH_NAME), PrimaryColourPalette.CANCELLED.color!!)
+                .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CLEAR_SEARCH_NAME), PrimaryColourPalette.CANCELLED.color)
             navigationPane.addItem(GuiItem(clearItem) { clearSearch() }, 0, clearRow)
         }
 
         nav.tooltip?.let { tooltipRow ->
             val tooltipItem = MenuIcons.item("generic.info")
-                .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_NAME), PrimaryColourPalette.INFO.color!!)
+                .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_NAME), PrimaryColourPalette.INFO.color)
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_1))
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_2))
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_3))
