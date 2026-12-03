@@ -41,6 +41,8 @@ class PaymentServiceBukkit(private val economy: Economy?) : PaymentService {
         return true
     }
 
+    override fun isOnline(playerId: UUID): Boolean = Bukkit.getPlayer(playerId) != null
+
     override fun refund(playerId: UUID, cost: PaymentCost) {
         val player = Bukkit.getPlayer(playerId) ?: return
         when (cost.type) {

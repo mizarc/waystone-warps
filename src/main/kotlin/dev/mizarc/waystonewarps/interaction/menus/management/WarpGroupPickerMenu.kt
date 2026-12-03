@@ -145,7 +145,7 @@ class WarpGroupPickerMenu(
                                 localizationProvider.get(
                                     player.uniqueId,
                                     LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME
-                                ), PrimaryColourPalette.UNAVAILABLE.color
+                                ), PrimaryColourPalette.UNAVAILABLE.color!!
                             )
                     ), 0, 0
                 )
@@ -168,7 +168,7 @@ class WarpGroupPickerMenu(
                                 localizationProvider.get(
                                     player.uniqueId,
                                     LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME
-                                ), PrimaryColourPalette.UNAVAILABLE.color
+                                ), PrimaryColourPalette.UNAVAILABLE.color!!
                             )
                     ), 2, 0
                 )

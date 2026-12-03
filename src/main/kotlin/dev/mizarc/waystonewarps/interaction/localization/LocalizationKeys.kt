@@ -317,6 +317,7 @@ object LocalizationKeys {
     const val COST_FORMAT_FREE = "cost.format.free"
     const val CONDITION_NAMING_CANNOT_AFFORD = "condition.naming.cannot_afford"
     const val FEEDBACK_WAYSTONE_REFUNDED = "feedback.waystone.refunded"
+    const val FEEDBACK_WAYSTONE_REFUNDED_REMOVED = "feedback.waystone.refunded_removed"
     const val MENU_WARP_NAMING_COST_LORE = "menu.warp_naming.cost.lore"
     const val MENU_ITEM_PAYMENT_TITLE = "menu.item_payment.title"
     const val MENU_ITEM_PAYMENT_COST_NAME = "menu.item_payment.cost.name"

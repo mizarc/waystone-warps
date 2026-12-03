@@ -86,6 +86,7 @@ class CreateWarp(private val warpRepository: WarpRepository,
 
         // Take payment now that everything else checks out, noting what was really paid so a refund can match it
         var paid: PaymentCost? = null
+        var chargedHere = false
         if (extraCost != null) {
             val takenByCaller = extraCost.type == CostType.ITEM && itemPayment == ItemPayment.ALREADY_COLLECTED
             if (extraCost.type == CostType.ITEM && itemPayment == ItemPayment.MENU_REQUIRED) {
@@ -97,6 +98,8 @@ class CreateWarp(private val warpRepository: WarpRepository,
                 return CreateWarpResult.CannotAfford(extraCost)
             }
             paid = extraCost.copy(xpPoints = xpPoints)
+            // Items handed over by the caller stay the caller's responsibility; anything taken here is ours to return
+            chargedHere = !takenByCaller
         }
 
         val newWarp = Warp(worldId, playerId, position3D, warpName, baseBlock)
@@ -104,12 +107,35 @@ class CreateWarp(private val warpRepository: WarpRepository,
         newWarp.icon = icon ?: defaultIcon()
         newWarp.iconMeta = iconMeta
         val discovery = Discovery(newWarp.id, playerId, Instant.now())
-        warpRepository.add(newWarp)
-        discoveryRepository.add(discovery)
-        structureBuilderService.spawnStructure(newWarp)
-        structureParticleService.spawnParticles(newWarp)
-        hologramService.spawnHologram(newWarp)
+
+        // If anything fails after the player was charged, undo what was done and pay them back before the error goes on
+        var structureStarted = false
+        try {
+            warpRepository.add(newWarp)
+            discoveryRepository.add(discovery)
+            structureStarted = true
+            structureBuilderService.spawnStructure(newWarp)
+            structureParticleService.spawnParticles(newWarp)
+            hologramService.spawnHologram(newWarp)
+        } catch (e: Exception) {
+            rollBack(newWarp, playerId, structureStarted, if (chargedHere) paid else null)
+            throw e
+        }
         warpEventPublisher.warpCreated(newWarp)
         return CreateWarpResult.Success(newWarp)
+    }
+
+    /**
+     * Undoes a waystone that failed halfway through being created. Every step is tried on its own, so one that
+     * fails doesn't stop the others, and the refund is always attempted last.
+     */
+    private fun rollBack(warp: Warp, playerId: UUID, structureStarted: Boolean, refund: PaymentCost?) {
+        runCatching { hologramService.removeHologram(warp) }
+        runCatching { structureParticleService.removeParticles(warp) }
+        if (structureStarted) runCatching { structureBuilderService.revertStructure(warp) }
+        runCatching { discoveryRepository.remove(warp.id, playerId) }
+        // Also clears the in-memory copy, which is stored before the database write
+        runCatching { warpRepository.remove(warp.id) }
+        if (refund != null) runCatching { paymentService.refund(playerId, refund) }
     }
 }

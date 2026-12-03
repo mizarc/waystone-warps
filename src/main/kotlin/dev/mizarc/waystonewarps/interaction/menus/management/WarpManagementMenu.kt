@@ -24,6 +24,8 @@ import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.utils.applyIconMeta
+import dev.mizarc.waystonewarps.interaction.utils.iconItem
+import dev.mizarc.waystonewarps.interaction.utils.iconMaterial
 import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
 import dev.mizarc.waystonewarps.interaction.utils.wrapText
 import dev.mizarc.waystonewarps.interaction.utils.getWarpMoveTool
@@ -200,7 +202,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
 
         // Add icon editor button
         val canChangeIcon = PermissionHelper.canChangeIcon(player, warp.playerId, coOwnerIds)
-        val iconEditorItem = ItemStack(Material.valueOf(warp.icon)).applyIconMeta(warp.iconMeta)
+        val iconEditorItem = ItemStack(warp.iconMaterial()).applyIconMeta(warp.iconMeta)
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_ICON))
         if (canChangeIcon) {
             iconEditorItem.lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_ICON_LORE))
@@ -232,7 +234,8 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
             val groupLabel = currentGroup?.name
                 ?: localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP_NONE)
             val canAssignGroup = PermissionHelper.canRename(player, warp.playerId, coOwnerIds)
-            val groupItem = MenuIcons.item("config.group")
+            // Shows the group's own icon, and the generic button only while the waystone has no group
+            val groupItem = (currentGroup?.iconItem() ?: MenuIcons.item("config.group"))
                 .name("${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP)}: $groupLabel")
             if (canAssignGroup) {
                 groupItem.lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP_LORE))
@@ -304,7 +307,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
             } else {
                 LocalizationKeys.MENU_WARP_MANAGEMENT_NOTIFICATIONS_OFF
             }
-            val notificationItem = MenuIcons.item("config.notifications.on")
+            val notificationItem = MenuIcons.item(if (notificationsEnabled) "config.notifications.on" else "config.notifications.off")
                 .name(localizationProvider.get(player.uniqueId, notificationKey))
                 .lore(wrapText(
                     localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_NOTIFICATIONS_LORE),

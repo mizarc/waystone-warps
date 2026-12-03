@@ -19,6 +19,9 @@ interface PaymentService {
     /** Takes [points] experience points. Returns false, taking nothing, if the player doesn't have that many. */
     fun chargeXpPoints(playerId: UUID, points: Int): Boolean
 
+    /** Whether the player is online, which is the only time a refund can be handed to them. */
+    fun isOnline(playerId: UUID): Boolean = true
+
     /** Gives the cost back to the player. An experience cost that carries its points is returned as those points. */
     fun refund(playerId: UUID, cost: PaymentCost)
 

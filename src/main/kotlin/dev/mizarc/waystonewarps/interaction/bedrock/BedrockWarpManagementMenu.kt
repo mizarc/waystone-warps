@@ -119,7 +119,7 @@ internal class BedrockWarpManagementMenu(
         if (configService.warpGroupsEnabled() && canRename) {
             val currentGroup = warp.groupId?.let { id -> getAllWarpGroups.execute().firstOrNull { it.id == id } }
             val groupLabel = currentGroup?.name ?: text(LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP_NONE)
-            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP)}: $groupLabel", MenuIcons.texture("config.group")) {
+            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP)}: $groupLabel", currentGroup?.iconTexture() ?: MenuIcons.texture("config.group")) {
                 menuNavigator.openMenu(WarpGroupPickerMenu(player, menuNavigator, warp, localizationProvider))
             })
         }

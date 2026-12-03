@@ -3,6 +3,8 @@ package dev.mizarc.waystonewarps
 import dev.mizarc.waystonewarps.application.actions.cost.CalculateExtraWarpCost
 import dev.mizarc.waystonewarps.application.actions.cost.RefundExtraWarpCost
 import dev.mizarc.waystonewarps.infrastructure.services.payment.PaymentServiceBukkit
+import dev.mizarc.waystonewarps.infrastructure.services.payment.PendingRefundsYaml
+import dev.mizarc.waystonewarps.application.services.PendingRefunds
 import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import co.aikar.commands.PaperCommandManager
 import co.aikar.idb.Database
@@ -153,6 +155,7 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var configService: ConfigService
     private lateinit var skinService: SkinService
     private lateinit var paymentService: PaymentService
+    private lateinit var pendingRefunds: PendingRefunds
     private lateinit var scheduler: SchedulerService
     private lateinit var warpEventPublisher: WarpEventPublisher
     private lateinit var playerLocaleService: PlayerLocaleService
@@ -325,6 +328,7 @@ class WaystoneWarps: JavaPlugin() {
         structureBuilderService = StructureBuilderServiceBukkit(platformScheduler, configService, skinService)
         scheduler = SchedulerServiceBukkit(platformScheduler)
         paymentService = PaymentServiceBukkit(economy)
+        pendingRefunds = PendingRefundsYaml(File(dataFolder, "pending-refunds.yml"), logger)
         teleportationService = TeleportationServiceBukkit(
             playerAttributeService, configService, movementMonitorService, whitelistRepository,
             playerStateRepository, scheduler, paymentService, townyService, worldGroupService, platformScheduler
@@ -401,6 +405,7 @@ class WaystoneWarps: JavaPlugin() {
             single { skinService }
             single<SkinCatalogSource> { skinService }
             single<PaymentService> { paymentService }
+            single<PendingRefunds> { pendingRefunds }
             single<SchedulerService> { scheduler }
             single<TeleportationService> { teleportationService }
             single<WarpEventPublisher> { warpEventPublisher }
@@ -409,7 +414,7 @@ class WaystoneWarps: JavaPlugin() {
 
         val actions = module {
             single { CalculateExtraWarpCost(warpRepository, playerAttributeService, configService) }
-            single { RefundExtraWarpCost(paymentService, configService) }
+            single { RefundExtraWarpCost(paymentService, configService, pendingRefunds) }
             single { CreateWarp(warpRepository, structureBuilderService,
                 discoveryRepository, structureParticleService, hologramService, warpEventPublisher,
                 get(), paymentService,
@@ -526,6 +531,7 @@ class WaystoneWarps: JavaPlugin() {
         server.pluginManager.registerEvents(TeleportZoneProtectionListener(), this)
         server.pluginManager.registerEvents(WarpItemListener(configService), this)
         server.pluginManager.registerEvents(WaystoneBaseInteractListener(), this)
+        server.pluginManager.registerEvents(PendingRefundListener(), this)
         server.pluginManager.registerEvents(
             DiscoveryNotificationListener(discoveryNotificationRepository, coOwnerRepository, warpRepository, localizationProvider),
             this

@@ -4,9 +4,11 @@ import com.destroystokyo.paper.event.block.BlockDestroyEvent
 import dev.mizarc.waystonewarps.application.actions.cost.RefundExtraWarpCost
 import dev.mizarc.waystonewarps.application.actions.world.BreakWarpBlock
 import dev.mizarc.waystonewarps.application.services.PaymentService
+import dev.mizarc.waystonewarps.application.services.scheduling.SchedulerService
 import dev.mizarc.waystonewarps.interaction.utils.CostText
 import dev.mizarc.waystonewarps.application.actions.world.GetWarpAtPosition
 import dev.mizarc.waystonewarps.application.results.BreakWarpResult
+import dev.mizarc.waystonewarps.application.results.PaymentCost
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.infrastructure.mappers.toPosition3D
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
@@ -14,6 +16,7 @@ import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextColor
+import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import org.bukkit.block.Block
@@ -39,6 +42,7 @@ class WaystoneDestructionListener: Listener, KoinComponent {
     private val refundExtraWarpCost: RefundExtraWarpCost by inject()
     private val paymentService: PaymentService by inject()
     private val localizationProvider: LocalizationProvider by inject()
+    private val scheduler: SchedulerService by inject()
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onClaimHubDestroy(event: BlockBreakEvent) {
@@ -183,15 +187,42 @@ class WaystoneDestructionListener: Listener, KoinComponent {
             Component.text(message)
                 .color(TextColor.color(85, 255, 85)))
 
-        // Owners get back what an extra waystone cost, if the server pays that back
-        if (warp.playerId == player.uniqueId) {
-            refundExtraWarpCost.execute(player.uniqueId, warp)?.let { cost ->
-                player.sendMessage(Component.text(localizationProvider.get(
-                    player.uniqueId,
-                    LocalizationKeys.FEEDBACK_WAYSTONE_REFUNDED,
-                    CostText.describe(cost, player.uniqueId, localizationProvider, paymentService)
-                )).color(TextColor.color(85, 255, 85)))
-            }
+        refundOwner(player, warp)
+    }
+
+    /**
+     * The owner gets back what an extra waystone cost, if the server pays that back, whether they broke it themselves
+     * or someone with the bypass permission did. An owner who is offline is paid when they next join.
+     */
+    private fun refundOwner(breaker: Player, warp: Warp) {
+        val ownerId = warp.playerId
+
+        // Breaking their own waystone: this is the owner's own thread, so they can be paid straight away
+        if (breaker.uniqueId == ownerId) {
+            tellOwnerRefunded(ownerId, refundExtraWarpCost.execute(ownerId, warp), LocalizationKeys.FEEDBACK_WAYSTONE_REFUNDED)
+            return
         }
+
+        // Someone else broke it. An offline owner's refund is just kept for later
+        if (Bukkit.getPlayer(ownerId) == null) {
+            refundExtraWarpCost.execute(ownerId, warp)
+            return
+        }
+
+        // The owner is online but another player's thread must not touch their inventory, so it is done on theirs.
+        // If they leave first, the refund is kept for their next join instead.
+        scheduler.scheduleForPlayer(ownerId, 1, onRetired = { refundExtraWarpCost.execute(ownerId, warp) }) {
+            tellOwnerRefunded(ownerId, refundExtraWarpCost.execute(ownerId, warp), LocalizationKeys.FEEDBACK_WAYSTONE_REFUNDED_REMOVED)
+        }
+    }
+
+    private fun tellOwnerRefunded(ownerId: UUID, refunded: PaymentCost?, key: String) {
+        val cost = refunded ?: return
+        val owner = Bukkit.getPlayer(ownerId) ?: return
+        owner.sendMessage(Component.text(localizationProvider.get(
+            ownerId,
+            key,
+            CostText.describe(cost, ownerId, localizationProvider, paymentService)
+        )).color(TextColor.color(85, 255, 85)))
     }
 }
