@@ -15,6 +15,7 @@ import co.aikar.commands.annotation.Name
 
 import dev.mizarc.waystonewarps.application.actions.world.CreateWarp
 import dev.mizarc.waystonewarps.application.actions.world.IsValidWarpBase
+import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
 import dev.mizarc.waystonewarps.application.results.CreateWarpResult
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
@@ -35,6 +36,7 @@ class WarpCreateCommand : BaseCommand(), KoinComponent {
     private val localization: LocalizationProvider by inject()
     private val configService: ConfigService by inject()
     private val isValidWarpBase: IsValidWarpBase by inject()
+    private val skinCatalogSource: SkinCatalogSource by inject()
 
     /**
      * Handles the **warpcreate** command.
@@ -139,49 +141,15 @@ class WarpCreateCommand : BaseCommand(), KoinComponent {
      * Checks if the target lodestone has a valid waystone structure beneath it
      */
     private fun checkWaystoneStructure(lodestone: org.bukkit.block.Block): Boolean {
-        val allSkinTypes = configService.getAllSkinTypes()
-        
-        for (skinType in allSkinTypes) {
-            val structureBlocks = configService.getStructureBlocks(skinType)
-            if (structureBlocks.size >= 3) {
-                // Check the block directly below the lodestone (index 2 in structure)
-                val lowerBlockType = structureBlocks[2]
-                try {
-                    val lowerMaterial = Material.valueOf(lowerBlockType)
-                    if (lodestone.getRelative(BlockFace.DOWN).type == lowerMaterial) {
-                        return true
-                    }
-                } catch (e: IllegalArgumentException) {
-                    // Skip invalid material names
-                    continue
-                }
-            }
-        }
-        return false
+        return skinCatalogSource.catalog.creationSkinForBase(lodestone.getRelative(BlockFace.DOWN).type.name) != null
     }
 
     /**
-     * Determines the base block type based on the waystone structure
+     * Determines the skin of a new waystone from the block under the lodestone. Skins that must be paid for from the
+     * menu are never chosen this way.
      */
     private fun determineBaseBlockType(lodestone: org.bukkit.block.Block): String {
-        val allSkinTypes = configService.getAllSkinTypes()
-        
-        for (skinType in allSkinTypes) {
-            val structureBlocks = configService.getStructureBlocks(skinType)
-            if (structureBlocks.size >= 3) {
-                // Check the block directly below the lodestone (index 2 in structure)
-                val lowerBlockType = structureBlocks[2]
-                try {
-                    val lowerMaterial = Material.valueOf(lowerBlockType)
-                    if (lodestone.getRelative(BlockFace.DOWN).type == lowerMaterial) {
-                        return skinType
-                    }
-                } catch (e: IllegalArgumentException) {
-                    // Skip invalid material names
-                    continue
-                }
-            }
-        }
-        return "SMOOTH_STONE" // Fallback to default
+        return skinCatalogSource.catalog.creationSkinForBase(lodestone.getRelative(BlockFace.DOWN).type.name)?.key
+            ?: "SMOOTH_STONE" // Fallback to default
     }
 }

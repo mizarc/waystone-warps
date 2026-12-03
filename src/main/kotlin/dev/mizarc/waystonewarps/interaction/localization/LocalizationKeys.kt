@@ -15,6 +15,7 @@ object LocalizationKeys {
 
     // Waystone Base Interact
     const val FEEDBACK_WAYSTONE_SKIN_UPDATED = "feedback.waystone.skin_updated"
+    const val FEEDBACK_WAYSTONE_SKIN_CANNOT_AFFORD = "feedback.waystone.skin_cannot_afford"
     const val FEEDBACK_WAYSTONE_INVALID = "feedback.waystone.invalid"
 
     // Waystone Destruction
@@ -204,6 +205,8 @@ object LocalizationKeys {
 
     // Warp Skins Menu
     const val MENU_WARP_SKINS_TITLE = "menu.warp_skins.title"
+    const val MENU_WARP_SKINS_PACKS_TITLE = "menu.warp_skins.packs.title"
+    const val MENU_WARP_SKINS_ITEM_CURRENT_LORE = "menu.warp_skins.item.current.lore"
     const val MENU_WARP_SKINS_ITEM_TOOLTIP_NAME = "menu.warp_skins.item.tooltip.name"
     const val MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_1 = "menu.warp_skins.item.tooltip.line1"
     const val MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_2 = "menu.warp_skins.item.tooltip.line2"

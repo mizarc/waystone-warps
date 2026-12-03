@@ -18,6 +18,8 @@ import dev.mizarc.waystonewarps.interaction.menus.management.WarpGroupPickerMenu
 import dev.mizarc.waystonewarps.interaction.menus.management.WarpIconMenu
 import dev.mizarc.waystonewarps.interaction.menus.management.WarpPlayerMenu
 import dev.mizarc.waystonewarps.interaction.menus.management.WarpRenamingMenu
+import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
+import dev.mizarc.waystonewarps.interaction.utils.SkinIcons
 import dev.mizarc.waystonewarps.interaction.menus.management.WarpSkinsMenu
 import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
 import dev.mizarc.waystonewarps.interaction.utils.getWarpMoveTool
@@ -40,6 +42,7 @@ internal class BedrockWarpManagementMenu(
     private val localizationProvider: LocalizationProvider
 ) : KoinComponent {
     private val getWarpPlayerAccess: GetWarpPlayerAccess by inject()
+    private val skinCatalogSource: SkinCatalogSource by inject()
     private val toggleLock: ToggleLock by inject()
     private val getAllWarpGroups: GetAllWarpGroups by inject()
     private val listCoOwners: ListCoOwners by inject()
@@ -80,14 +83,14 @@ internal class BedrockWarpManagementMenu(
         // Players with access
         if (PermissionHelper.canManageWhitelist(player, warp.playerId, coOwnerIds)) {
             val playerCount = getWarpPlayerAccess.execute(warp.id).count() - 1
-            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_PLAYERS)} $playerCount", MenuIcons.texture("config.players")) {
+            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_PLAYERS)} $playerCount", MenuIcons.texture("config.players.button")) {
                 menuNavigator.openMenu(WarpPlayerMenu(player, menuNavigator, warp, localizationProvider))
             })
         }
 
         // Co-owners
         if (PermissionHelper.canManageCoOwners(player, warp.playerId)) {
-            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS)} ${coOwnerIds.size}", MenuIcons.texture("config.coowners")) {
+            buttons.add(BedrockForms.Button("${text(LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS)} ${coOwnerIds.size}", MenuIcons.texture("config.coowners.button")) {
                 menuNavigator.openMenu(WarpCoOwnerMenu(player, menuNavigator, warp, localizationProvider))
             })
         }
@@ -109,7 +112,7 @@ internal class BedrockWarpManagementMenu(
 
         // Skins (view only)
         buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_MANAGEMENT_SKINS), skinTexture()) {
-            menuNavigator.openMenu(WarpSkinsMenu(player, menuNavigator, localizationProvider))
+            menuNavigator.openMenu(WarpSkinsMenu(player, menuNavigator, localizationProvider, warp))
         })
 
         // Group
@@ -160,8 +163,7 @@ internal class BedrockWarpManagementMenu(
 
     /** The waystone's current base block, shown as the skins button image. */
     private fun skinTexture(): String {
-        val material = Material.matchMaterial(warp.block) ?: return MenuIcons.texture("default.waystone_icon")
-        return MenuIcons.textureOf(material)
+        return MenuIcons.textureOf(SkinIcons.material(skinCatalogSource.catalog, warp.block))
     }
 
     private fun givePlayerMoveTool() {

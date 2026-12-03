@@ -29,6 +29,18 @@ class PaymentServiceBukkit(private val economy: Economy?) : PaymentService {
         return true
     }
 
+    override fun canAffordXpPoints(playerId: UUID, points: Int): Boolean {
+        val player = Bukkit.getPlayer(playerId) ?: return false
+        return points > 0 && pointsAt(player.level, player.exp) >= points
+    }
+
+    override fun chargeXpPoints(playerId: UUID, points: Int): Boolean {
+        val player = Bukkit.getPlayer(playerId) ?: return false
+        if (!canAffordXpPoints(playerId, points)) return false
+        player.giveExp(-points, false)
+        return true
+    }
+
     override fun refund(playerId: UUID, cost: PaymentCost) {
         val player = Bukkit.getPlayer(playerId) ?: return
         when (cost.type) {

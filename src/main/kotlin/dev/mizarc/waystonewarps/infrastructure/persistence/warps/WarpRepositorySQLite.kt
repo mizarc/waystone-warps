@@ -54,20 +54,20 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
         warps[warp.id] = warp
         val iconMetaJsonString = iconMetaJson.encodeToString(warp.iconMeta)
         storage.connection.executeInsert("INSERT INTO warps (id, playerId, creationTime, name, worldId, " +
-                "positionX, positionY, positionZ, icon, iconMeta, block, accessLevel, groupId, paidCost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                "positionX, positionY, positionZ, icon, iconMeta, block, accessLevel, groupId, paidCost, skinPaidCost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
             warp.id, warp.playerId, warp.creationTime, warp.name, warp.worldId,
             warp.position.x, warp.position.y, warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId,
-            warp.paidCost)
+            warp.paidCost, warp.skinPaidCost)
     }
 
     override fun update(warp: Warp) {
         warps[warp.id] = warp
         val iconMetaJsonString = iconMetaJson.encodeToString(warp.iconMeta)
         storage.connection.executeUpdate("UPDATE warps SET playerId=?, creationTime=?, name=?, worldId=?, " +
-                "positionX=?, positionY=?, positionZ=?, icon=?, iconMeta=?, block=?, accessLevel=?, groupId=?, paidCost=? WHERE id=?",
+                "positionX=?, positionY=?, positionZ=?, icon=?, iconMeta=?, block=?, accessLevel=?, groupId=?, paidCost=?, skinPaidCost=? WHERE id=?",
             warp.playerId, warp.creationTime, warp.name, warp.worldId, warp.position.x, warp.position.y,
             warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId, warp.paidCost,
-            warp.id)
+            warp.skinPaidCost, warp.id)
         return
     }
 
@@ -103,7 +103,8 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
                 result.getString("block"),
                 runCatching { WarpAccess.valueOf(result.getString("accessLevel") ?: "PUBLIC") }.getOrDefault(WarpAccess.PUBLIC),
                 result.getString("groupId")?.let { runCatching { UUID.fromString(it) }.getOrNull() },
-                result.getString("paidCost")
+                result.getString("paidCost"),
+                result.getString("skinPaidCost")
             )
         }
     }

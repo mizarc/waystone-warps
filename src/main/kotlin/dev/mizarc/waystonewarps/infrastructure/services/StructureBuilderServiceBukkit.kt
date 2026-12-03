@@ -1,6 +1,7 @@
 package dev.mizarc.waystonewarps.infrastructure.services
 
 import dev.mizarc.waystonewarps.application.services.ConfigService
+import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
 import dev.mizarc.waystonewarps.application.services.StructureBuilderService
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.infrastructure.mappers.toLocation
@@ -24,7 +25,11 @@ import java.util.*
  * Builds the physical waystone. Every block and entity change runs on the thread that owns the waystone's location,
  * which is what Folia requires. On Paper that is simply the main thread.
  */
-class StructureBuilderServiceBukkit(private val scheduler: PlatformScheduler, private val configService: ConfigService): StructureBuilderService {
+class StructureBuilderServiceBukkit(
+    private val scheduler: PlatformScheduler,
+    private val configService: ConfigService,
+    private val skinCatalogSource: SkinCatalogSource
+): StructureBuilderService {
 
     override fun spawnStructure(warp: Warp) {
         val world = Bukkit.getWorld(warp.worldId) ?: return
@@ -84,12 +89,12 @@ class StructureBuilderServiceBukkit(private val scheduler: PlatformScheduler, pr
 
         val defaultName = configService.getDefaultSkin()
         if (reportedMissingSkins.add(warp.block)) {
-            Bukkit.getLogger().warning("The waystone skin '${warp.block}' is missing from waystone_skins in config.yml " +
+            Bukkit.getLogger().warning("The waystone skin '${warp.block}' is missing from the enabled skin packs (skin_packs in config.yml) " +
                 "or is not 5 valid blocks. Waystones using it are shown with the default skin '$defaultName' instead.")
         }
         readSkin(defaultName)?.let { return it }
         if (reportedMissingSkins.add("default:$defaultName")) {
-            Bukkit.getLogger().warning("default_waystone_skin '$defaultName' is not a valid skin in waystone_skins. " +
+            Bukkit.getLogger().warning("default_waystone_skin '$defaultName' is not a skin in the enabled skin packs. " +
                 "Using smooth stone.")
         }
         return listOf(Material.SMOOTH_STONE, Material.LODESTONE, Material.SMOOTH_STONE,
@@ -99,7 +104,7 @@ class StructureBuilderServiceBukkit(private val scheduler: PlatformScheduler, pr
     /** The five blocks of a skin, or null if the skin doesn't exist or isn't made of five valid blocks. */
     private fun readSkin(name: String): List<Material>? {
         return try {
-            val blocks = configService.getStructureBlocks(name)
+            val blocks = skinCatalogSource.catalog.get(name)?.blocks ?: return null
             if (blocks.size == 5) blocks.map { Material.valueOf(it) } else null
         } catch (_: IllegalArgumentException) {
             null

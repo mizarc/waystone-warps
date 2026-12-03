@@ -4,7 +4,9 @@ import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.plugin.java.JavaPlugin
 import java.io.File
+import java.io.InputStream
 import java.io.InputStreamReader
+import java.util.logging.Logger
 
 /**
  * Brings a server's config.yml up to date with the one bundled in the jar, without replacing it.
@@ -19,7 +21,10 @@ import java.io.InputStreamReader
  */
 class ConfigMigrator(private val plugin: JavaPlugin) {
     /** One step that moves a config from the version before [toVersion] to [toVersion]. */
-    class Migration(val toVersion: Int, val description: String, val apply: (YamlConfiguration) -> Unit)
+    class Migration(val toVersion: Int, val description: String, val apply: (YamlConfiguration, Context) -> Unit)
+
+    /** What a migration may touch besides the config: the data folder, bundled resources and the logger. */
+    class Context(val dataFolder: File, val openResource: (String) -> InputStream?, val logger: Logger)
 
     /** Reads config.yml from disk, updates it if it is out of date, and reloads the plugin's config. */
     fun run() {
@@ -50,8 +55,9 @@ class ConfigMigrator(private val plugin: JavaPlugin) {
         val backup = File(plugin.dataFolder, "config.yml.backup-v$current")
         if (!backup.exists()) file.copyTo(backup)
 
+        val context = Context(plugin.dataFolder, { plugin.getResource(it) }, plugin.logger)
         for (migration in MIGRATIONS.filter { it.toVersion > current && it.toVersion <= latest }.sortedBy { it.toVersion }) {
-            migration.apply(user)
+            migration.apply(user, context)
             plugin.logger.info("config.yml migrated to version ${migration.toVersion}: ${migration.description}")
         }
         addMissingKeys(user, bundled)
@@ -85,7 +91,7 @@ class ConfigMigrator(private val plugin: JavaPlugin) {
         const val VERSION_KEY = "config_version"
 
         /** Sections whose entries are chosen by the admin, so deleted or added entries must not be touched. */
-        private val FREE_FORM_SECTIONS = setOf("waystone_skins", "teleport_cost_worlds")
+        private val FREE_FORM_SECTIONS = setOf("teleport_cost_worlds")
 
         /** Moves a value to a new key, for use in migrations. Does nothing if the old key is not set. */
         fun renameKey(config: YamlConfiguration, oldKey: String, newKey: String) {
@@ -97,8 +103,10 @@ class ConfigMigrator(private val plugin: JavaPlugin) {
         /**
          * Migrations in the order they were added. Version 1 is the first versioned config, so it needs none.
          * Example for a later release:
-         *   Migration(2, "renamed boss_bar_enabled") { renameKey(it, "boss_bar_enabled", "teleport_boss_bar") }
+         *   Migration(4, "renamed boss_bar_enabled") { config, _ -> renameKey(config, "boss_bar_enabled", "teleport_boss_bar") }
          */
-        private val MIGRATIONS: List<Migration> = emptyList()
+        private val MIGRATIONS: List<Migration> = listOf(
+            Migration(3, "waystone_skins moved to skin packs") { config, context -> SkinPackMigration.migrate(config, context) }
+        )
     }
 }

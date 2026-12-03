@@ -1,9 +1,10 @@
 package dev.mizarc.waystonewarps.application.actions.world
 
-import dev.mizarc.waystonewarps.application.services.ConfigService
+import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
 
-class IsValidWarpBase(private val configService: ConfigService) {
+class IsValidWarpBase(private val skinCatalogSource: SkinCatalogSource) {
+    /** Whether [blockName], the block under a lodestone, starts a waystone with one of the skins buildable by hand. */
     fun execute(blockName: String): Boolean {
-        return configService.getStructureBlocks(blockName).isNotEmpty()
+        return skinCatalogSource.catalog.creationSkinForBase(blockName) != null
     }
 }

@@ -4,6 +4,7 @@ import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpSkin
 import dev.mizarc.waystonewarps.application.actions.world.GetWarpAtPosition
 import dev.mizarc.waystonewarps.application.results.UpdateWarpSkinResult
+import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
 import dev.mizarc.waystonewarps.infrastructure.mappers.toPosition3D
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
@@ -30,6 +31,7 @@ import org.koin.core.component.inject
 class WaystoneBaseInteractListener: Listener, KoinComponent {
     private val getWarpAtPosition: GetWarpAtPosition by inject()
     private val updateWarpSkin: UpdateWarpSkin by inject()
+    private val skinCatalogSource: SkinCatalogSource by inject()
     private val listCoOwners: ListCoOwners by inject()
     private val localizationProvider: LocalizationProvider by inject()
 
@@ -57,11 +59,14 @@ class WaystoneBaseInteractListener: Listener, KoinComponent {
         // Check if player owns or co-owns the warp
         if (warp.playerId != player.uniqueId && !listCoOwners.execute(warp.id).contains(player.uniqueId)) return
 
-        // Swap out block type if block is compatible
-        val existingBlock = Material.valueOf(warp.block)
-        val result = updateWarpSkin.execute(warp.id, itemInHand.type.toString())
+        // Swap the skin if the held block is the cost of a skin that can be applied this way. The cost (one of the
+        // block, taken from the player's inventory) and the refund of the old skin are handled by the action.
+        val skin = skinCatalogSource.catalog.selfSkinForBlock(itemInHand.type.name) ?: return
+        val result = updateWarpSkin.execute(
+            player.uniqueId, warp.id, skin.key, viaSlab = true, free = player.gameMode == GameMode.CREATIVE
+        )
         when (result) {
-            UpdateWarpSkinResult.SUCCESS -> {
+            UpdateWarpSkinResult.Success -> {
                 player.swingMainHand()
                 event.isCancelled = true
                 val message = localizationProvider.get(
@@ -70,12 +75,10 @@ class WaystoneBaseInteractListener: Listener, KoinComponent {
                 )
                 player.sendActionBar(Component.text(message)
                     .color(TextColor.color(85, 255, 85)))
-                if (player.gameMode != GameMode.CREATIVE) itemInHand.amount -= 1
-                clickedBlock.world.dropItem(clickedBlock.location, ItemStack(existingBlock))
                 clickedBlock.world.playSound(player.location, Sound.BLOCK_VAULT_CLOSE_SHUTTER,
                     SoundCategory.BLOCKS, 1.0f, 1.0f)
             }
-            UpdateWarpSkinResult.WARP_NOT_FOUND -> {
+            UpdateWarpSkinResult.WarpNotFound -> {
                 val message = localizationProvider.get(
                     player.uniqueId,
                     LocalizationKeys.FEEDBACK_WAYSTONE_INVALID

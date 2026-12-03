@@ -62,6 +62,7 @@ import dev.mizarc.waystonewarps.domain.notifications.DiscoveryNotificationReposi
 import dev.mizarc.waystonewarps.domain.whitelist.WhitelistRepository
 import dev.mizarc.waystonewarps.domain.world.WorldService
 import dev.mizarc.waystonewarps.infrastructure.config.ConfigMigrator
+import dev.mizarc.waystonewarps.infrastructure.services.SkinService
 import dev.mizarc.waystonewarps.infrastructure.localization.PropertiesLocalizationProvider
 import net.milkbowl.vault.chat.Chat
 import org.bukkit.plugin.java.JavaPlugin
@@ -79,6 +80,7 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration4
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration5_CreateDiscoveryNotificationTables
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration6_AddWarpGroupIcon
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration7_AddWarpPaidCost
+import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration8_AddWarpSkinPaidCost
 import dev.mizarc.waystonewarps.application.actions.groups.UpdateWarpGroupIcon
 import dev.mizarc.waystonewarps.infrastructure.persistence.coowner.CoOwnerRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.notifications.DiscoveryNotificationRepositorySQLite
@@ -149,6 +151,7 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var worldService: WorldService
     private lateinit var hologramService: HologramService
     private lateinit var configService: ConfigService
+    private lateinit var skinService: SkinService
     private lateinit var paymentService: PaymentService
     private lateinit var scheduler: SchedulerService
     private lateinit var warpEventPublisher: WarpEventPublisher
@@ -187,6 +190,7 @@ class WaystoneWarps: JavaPlugin() {
                     Migration5_CreateDiscoveryNotificationTables(),
                     Migration6_AddWarpGroupIcon(),
                     Migration7_AddWarpPaidCost(),
+                    Migration8_AddWarpSkinPaidCost(),
                 ),
             ).migrateToLatest()
         } catch (ex: Exception) {
@@ -311,13 +315,14 @@ class WaystoneWarps: JavaPlugin() {
 
     private fun initialiseServices() {
         movementMonitorService = MovementMonitorServiceBukkit()
+        skinService = SkinService(this).also { it.reload() }
         configService = ConfigServiceBukkit { config }
         playerAttributeService = if (::metadata.isInitialized) {
             PlayerAttributeServiceVault(configService, metadata)
         } else {
             PlayerAttributeServiceSimple(configService)
         }
-        structureBuilderService = StructureBuilderServiceBukkit(platformScheduler, configService)
+        structureBuilderService = StructureBuilderServiceBukkit(platformScheduler, configService, skinService)
         scheduler = SchedulerServiceBukkit(platformScheduler)
         paymentService = PaymentServiceBukkit(economy)
         teleportationService = TeleportationServiceBukkit(
@@ -355,6 +360,7 @@ class WaystoneWarps: JavaPlugin() {
     fun reloadSettings(): Boolean {
         return try {
             ConfigMigrator(this).run()
+            skinService.reload()
             initialiseLang()
             localizationProvider.reload()
             MenuIcons.load(this)
@@ -392,6 +398,8 @@ class WaystoneWarps: JavaPlugin() {
             single<DiscoveryNotificationRepository> { discoveryNotificationRepository }
             single<WarpGroupRepository> { warpGroupRepository }
             single<ConfigService> { configService }
+            single { skinService }
+            single<SkinCatalogSource> { skinService }
             single<PaymentService> { paymentService }
             single<SchedulerService> { scheduler }
             single<TeleportationService> { teleportationService }
@@ -432,9 +440,9 @@ class WaystoneWarps: JavaPlugin() {
             single { CycleNotificationMode(discoveryNotificationRepository) }
             single { RevokeDiscovery(discoveryRepository) }
             single { IsPositionInTeleportZone(warpRepository) }
-            single { UpdateWarpSkin(warpRepository, structureBuilderService, configService, warpEventPublisher) }
-            single { IsValidWarpBase(configService) }
-            single { GetAllWarpSkins(configService) }
+            single { UpdateWarpSkin(warpRepository, structureBuilderService, skinService, paymentService, warpEventPublisher) }
+            single { IsValidWarpBase(skinService) }
+            single { GetAllWarpSkins(skinService) }
             single { IsPlayerFavouriteWarp(discoveryRepository) }
             single { ToggleFavouriteDiscovery(discoveryRepository) }
             single { GetFavouritedWarpAccess(discoveryRepository, warpRepository) }

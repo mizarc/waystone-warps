@@ -70,8 +70,8 @@ user.options.cannot_remove: SNOWBALL
 config.access.public: REDSTONE_TORCH
 config.access.private: LEVER
 config.access.global: BEACON
-config.players: PLAYER_HEAD
-config.coowners: EMERALD
+config.players.button: PLAYER_HEAD
+config.coowners.button: EMERALD
 config.rename: NAME_TAG
 config.group: BOOKSHELF
 config.move: PISTON
@@ -86,10 +86,8 @@ config.players.view_online: REDSTONE
 # Configuration: co-owners menu
 config.coowners.add: NAME_TAG
 
-# Configuration: group picker
+# Configuration: group picker (groups show their own icon; only the 'no group' button is set here)
 config.group_picker.none: GRAY_CONCRETE
-config.group_picker.current: BOOKSHELF
-config.group_picker.other: CHISELED_BOOKSHELF
 
 # -------------------------------------
 # Administration: managing groups

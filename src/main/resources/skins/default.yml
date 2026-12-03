@@ -1,0 +1,114 @@
+# Default skin pack (shipped with the plugin; edit freely, it is only written if missing).
+# Enable packs under skin_packs in config.yml (name without .yml). Skin keys must be unique across enabled packs.
+displayname: "&fDefault"
+description: "The standard waystone looks."
+icon: LODESTONE
+
+# Per skin: blocks (5, in structure order) is required. Optional: name, icon, tags (comma separated),
+# cost_type (SELF default | FREE | ITEM | XP | MONEY), cost (ITEM: item id, XP: level|experience), amount.
+skins:
+  SMOOTH_STONE:
+    blocks:
+      - SMOOTH_STONE
+      - LODESTONE
+      - SMOOTH_STONE
+      - SMOOTH_STONE
+      - SMOOTH_STONE_SLAB
+  STONE_BRICKS:
+    blocks:
+      - STONE_BRICKS
+      - CHISELED_STONE_BRICKS
+      - STONE_BRICKS
+      - STONE_BRICKS
+      - STONE_BRICK_SLAB
+  DEEPSLATE_TILES:
+    blocks:
+      - DEEPSLATE_TILES
+      - CHISELED_DEEPSLATE
+      - DEEPSLATE_TILES
+      - DEEPSLATE_TILES
+      - DEEPSLATE_TILE_SLAB
+  POLISHED_TUFF:
+    blocks:
+      - POLISHED_TUFF
+      - CHISELED_TUFF
+      - POLISHED_TUFF
+      - POLISHED_TUFF
+      - POLISHED_TUFF_SLAB
+  TUFF_BRICKS:
+    blocks:
+      - TUFF_BRICKS
+      - CHISELED_TUFF_BRICKS
+      - TUFF_BRICKS
+      - TUFF_BRICKS
+      - TUFF_BRICK_SLAB
+  RESIN_BRICKS:
+    blocks:
+      - RESIN_BRICKS
+      - CHISELED_RESIN_BRICKS
+      - RESIN_BRICKS
+      - RESIN_BRICKS
+      - RESIN_BRICK_SLAB
+  CUT_SANDSTONE:
+    blocks:
+      - CUT_SANDSTONE
+      - CHISELED_SANDSTONE
+      - CUT_SANDSTONE
+      - CUT_SANDSTONE
+      - CUT_SANDSTONE_SLAB
+  CUT_RED_SANDSTONE:
+    blocks:
+      - CUT_RED_SANDSTONE
+      - CHISELED_RED_SANDSTONE
+      - CUT_RED_SANDSTONE
+      - CUT_RED_SANDSTONE
+      - CUT_RED_SANDSTONE_SLAB
+  NETHER_BRICKS:
+    blocks:
+      - NETHER_BRICKS
+      - CHISELED_NETHER_BRICKS
+      - NETHER_BRICKS
+      - NETHER_BRICKS
+      - NETHER_BRICK_SLAB
+  POLISHED_BLACKSTONE:
+    blocks:
+      - POLISHED_BLACKSTONE
+      - CHISELED_POLISHED_BLACKSTONE
+      - POLISHED_BLACKSTONE
+      - POLISHED_BLACKSTONE
+      - POLISHED_BLACKSTONE_SLAB
+  QUARTZ_BLOCK:
+    blocks:
+      - QUARTZ_BLOCK
+      - CHISELED_QUARTZ_BLOCK
+      - QUARTZ_BLOCK
+      - QUARTZ_BLOCK
+      - QUARTZ_SLAB
+  WAXED_CUT_COPPER:
+    blocks:
+      - WAXED_CUT_COPPER
+      - WAXED_CHISELED_COPPER
+      - WAXED_CUT_COPPER
+      - WAXED_CUT_COPPER
+      - WAXED_CUT_COPPER_SLAB
+  WAXED_EXPOSED_CUT_COPPER:
+    blocks:
+      - WAXED_EXPOSED_CUT_COPPER
+      - WAXED_EXPOSED_CHISELED_COPPER
+      - WAXED_EXPOSED_CUT_COPPER
+      - WAXED_EXPOSED_CUT_COPPER
+      - WAXED_EXPOSED_CUT_COPPER_SLAB
+  WAXED_WEATHERED_CUT_COPPER:
+    blocks:
+      - WAXED_WEATHERED_CUT_COPPER
+      - WAXED_WEATHERED_CHISELED_COPPER
+      - WAXED_WEATHERED_CUT_COPPER
+      - WAXED_WEATHERED_CUT_COPPER
+      - WAXED_WEATHERED_CUT_COPPER_SLAB
+  WAXED_OXIDIZED_CUT_COPPER:
+    blocks:
+      - WAXED_OXIDIZED_CUT_COPPER
+      - WAXED_OXIDIZED_CHISELED_COPPER
+      - WAXED_OXIDIZED_CUT_COPPER
+      - WAXED_OXIDIZED_CUT_COPPER
+      - WAXED_OXIDIZED_CUT_COPPER_SLAB

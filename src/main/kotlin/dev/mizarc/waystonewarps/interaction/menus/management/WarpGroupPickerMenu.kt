@@ -1,6 +1,7 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
 import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
+import dev.mizarc.waystonewarps.interaction.utils.iconItem
 import dev.mizarc.waystonewarps.interaction.utils.iconTexture
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
@@ -89,7 +90,7 @@ class WarpGroupPickerMenu(
             } else {
                 localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_GROUP_PICKER_ITEM_CLICK)
             }
-            val groupItem = MenuIcons.item(if (isCurrent) "config.group_picker.current" else "config.group_picker.other")
+            val groupItem = group.iconItem()
                 .name(group.name)
                 .lore(loreLine)
             currentPagePane.addItem(GuiItem(groupItem) {

@@ -13,6 +13,12 @@ interface PaymentService {
     /** Takes the cost from the player. Returns false, taking nothing, if they can't afford it. */
     fun charge(playerId: UUID, cost: PaymentCost): Boolean
 
+    /** Whether the player has [points] experience points in total (levels and progress together). */
+    fun canAffordXpPoints(playerId: UUID, points: Int): Boolean
+
+    /** Takes [points] experience points. Returns false, taking nothing, if the player doesn't have that many. */
+    fun chargeXpPoints(playerId: UUID, points: Int): Boolean
+
     /** Gives the cost back to the player. An experience cost that carries its points is returned as those points. */
     fun refund(playerId: UUID, cost: PaymentCost)
 

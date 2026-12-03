@@ -1,10 +1,10 @@
 package dev.mizarc.waystonewarps.application.actions.management
 
-import dev.mizarc.waystonewarps.application.services.ConfigService
+import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
+import dev.mizarc.waystonewarps.domain.skins.SkinCatalog
 
-class GetAllWarpSkins(private val configService: ConfigService) {
-
-    fun execute(): List<String> {
-        return configService.getAllSkinTypes()
+class GetAllWarpSkins(private val skinCatalogSource: SkinCatalogSource) {
+    fun execute(): SkinCatalog {
+        return skinCatalogSource.catalog
     }
 }

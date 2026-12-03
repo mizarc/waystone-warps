@@ -1,5 +1,7 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
+import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
+import dev.mizarc.waystonewarps.interaction.utils.SkinIcons
 import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
@@ -44,6 +46,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
     private val getAllWarpGroups: GetAllWarpGroups by inject()
     private val localizationProvider: LocalizationProvider by inject()
     private val configService: ConfigService by inject()
+    private val skinCatalogSource: SkinCatalogSource by inject()
     private val listCoOwners: ListCoOwners by inject()
     private val isDiscoveryNotificationEnabled: IsDiscoveryNotificationEnabled by inject()
     private val toggleDiscoveryNotification: ToggleDiscoveryNotification by inject()
@@ -159,7 +162,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         // Add player count icon
         val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId, coOwnerIds)
         val playerCount = getWarpPlayerAccess.execute(warp.id).count() - 1
-        val playerCountItem = MenuIcons.item("config.players")
+        val playerCountItem = MenuIcons.item("config.players.button")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_PLAYERS))
         if (canManageWhitelist) {
             playerCountItem.lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_PLAYERS_LORE, playerCount.toString()))
@@ -215,11 +218,11 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         pane.addItem(guiIconEditorItem, 4, 0)
 
         // Add skins menu
-        val skinViewItem = ItemStack(Material.valueOf(warp.block))
+        val skinViewItem = ItemStack(SkinIcons.material(skinCatalogSource.catalog, warp.block))
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_SKINS))
             .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_SKINS_LORE))
         val guiSkinViewItem = GuiItem(skinViewItem) {
-            menuNavigator.openMenu(WarpSkinsMenu(player, menuNavigator, localizationProvider))
+            menuNavigator.openMenu(WarpSkinsMenu(player, menuNavigator, localizationProvider, warp))
         }
         pane.addItem(guiSkinViewItem, 5, 0)
 
@@ -268,7 +271,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
 
         // Add co-owner button (only the owner can appoint co-owners)
         val canManageCoOwners = PermissionHelper.canManageCoOwners(player, warp.playerId)
-        val coOwnerItem = MenuIcons.item("config.coowners")
+        val coOwnerItem = MenuIcons.item("config.coowners.button")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COOWNERS))
         if (canManageCoOwners) {
             coOwnerItem.lore(wrapText(

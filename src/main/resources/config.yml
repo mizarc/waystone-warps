@@ -6,7 +6,7 @@
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 2
+config_version: 3
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -182,112 +182,14 @@ warp_groups_enabled: true
 # Waystone appearance
 # ----------------------------------------------------------------------------------------------------------------
 
-# The skins players can choose for their waystone. Each entry is a name (shown to players) followed by the five
-# blocks that make up the waystone. Use Bukkit material names, and add your own entries in the same format.
-# The five blocks must be in the following order:
-#
-#    ------    < 1 Upper Block
-#   --------
-#   |      |   < 2 Primary Block
-#   |      |
-#   --------
-#    ------     < 3 Lower Block
-#     ----      < 4 Pillar Block
-#   --------    < 5 Bottom Slab
-waystone_skins:
-  SMOOTH_STONE:
-    - SMOOTH_STONE
-    - LODESTONE
-    - SMOOTH_STONE
-    - SMOOTH_STONE
-    - SMOOTH_STONE_SLAB
-  STONE_BRICKS:
-    - STONE_BRICKS
-    - CHISELED_STONE_BRICKS
-    - STONE_BRICKS
-    - STONE_BRICKS
-    - STONE_BRICK_SLAB
-  DEEPSLATE_TILES:
-    - DEEPSLATE_TILES
-    - CHISELED_DEEPSLATE
-    - DEEPSLATE_TILES
-    - DEEPSLATE_TILES
-    - DEEPSLATE_TILE_SLAB
-  POLISHED_TUFF:
-    - POLISHED_TUFF
-    - CHISELED_TUFF
-    - POLISHED_TUFF
-    - POLISHED_TUFF
-    - POLISHED_TUFF_SLAB
-  TUFF_BRICKS:
-    - TUFF_BRICKS
-    - CHISELED_TUFF_BRICKS
-    - TUFF_BRICKS
-    - TUFF_BRICKS
-    - TUFF_BRICK_SLAB
-  RESIN_BRICKS:
-    - RESIN_BRICKS
-    - CHISELED_RESIN_BRICKS
-    - RESIN_BRICKS
-    - RESIN_BRICKS
-    - RESIN_BRICK_SLAB
-  CUT_SANDSTONE:
-    - CUT_SANDSTONE
-    - CHISELED_SANDSTONE
-    - CUT_SANDSTONE
-    - CUT_SANDSTONE
-    - CUT_SANDSTONE_SLAB
-  CUT_RED_SANDSTONE:
-    - CUT_RED_SANDSTONE
-    - CHISELED_RED_SANDSTONE
-    - CUT_RED_SANDSTONE
-    - CUT_RED_SANDSTONE
-    - CUT_RED_SANDSTONE_SLAB
-  NETHER_BRICKS:
-    - NETHER_BRICKS
-    - CHISELED_NETHER_BRICKS
-    - NETHER_BRICKS
-    - NETHER_BRICKS
-    - NETHER_BRICK_SLAB
-  POLISHED_BLACKSTONE:
-    - POLISHED_BLACKSTONE
-    - CHISELED_POLISHED_BLACKSTONE
-    - POLISHED_BLACKSTONE
-    - POLISHED_BLACKSTONE
-    - POLISHED_BLACKSTONE_SLAB
-  QUARTZ_BLOCK:
-    - QUARTZ_BLOCK
-    - CHISELED_QUARTZ_BLOCK
-    - QUARTZ_BLOCK
-    - QUARTZ_BLOCK
-    - QUARTZ_SLAB
-  WAXED_CUT_COPPER:
-    - WAXED_CUT_COPPER
-    - WAXED_CHISELED_COPPER
-    - WAXED_CUT_COPPER
-    - WAXED_CUT_COPPER
-    - WAXED_CUT_COPPER_SLAB
-  WAXED_EXPOSED_CUT_COPPER:
-    - WAXED_EXPOSED_CUT_COPPER
-    - WAXED_EXPOSED_CHISELED_COPPER
-    - WAXED_EXPOSED_CUT_COPPER
-    - WAXED_EXPOSED_CUT_COPPER
-    - WAXED_EXPOSED_CUT_COPPER_SLAB
-  WAXED_WEATHERED_CUT_COPPER:
-    - WAXED_WEATHERED_CUT_COPPER
-    - WAXED_WEATHERED_CHISELED_COPPER
-    - WAXED_WEATHERED_CUT_COPPER
-    - WAXED_WEATHERED_CUT_COPPER
-    - WAXED_WEATHERED_CUT_COPPER_SLAB
-  WAXED_OXIDIZED_CUT_COPPER:
-    - WAXED_OXIDIZED_CUT_COPPER
-    - WAXED_OXIDIZED_CHISELED_COPPER
-    - WAXED_OXIDIZED_CUT_COPPER
-    - WAXED_OXIDIZED_CUT_COPPER
-    - WAXED_OXIDIZED_CUT_COPPER_SLAB
+# Skin packs players can choose from. Each entry is the name of a file in the skins folder, without ".yml"
+# (default loads skins/default.yml). Add your own pack by creating a file there and listing it here.
+# Skin names must be unique across all listed packs. See skins/default.yml for the format.
+skin_packs:
+  - default
 
-# The skin shown for a waystone whose own skin is missing from the list above (for example a skin that was removed
-# from this file after waystones were already using it). Must be one of the names listed under waystone_skins.
+# The skin shown for a waystone whose own skin is no longer available (for example a skin that was removed
+# from a pack after waystones were already using it). Must be the name of a skin in one of the packs listed under skin_packs.
 # Only what is shown changes; the waystone keeps its saved skin and looks right again if the skin is added back.
 # If this name is not in the list either, smooth stone is used.
 default_waystone_skin: SMOOTH_STONE
