@@ -10,8 +10,11 @@ import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpSkin
 import dev.mizarc.waystonewarps.application.results.UpdateWarpSkinResult
 import dev.mizarc.waystonewarps.application.services.PaymentService
 import dev.mizarc.waystonewarps.domain.skins.Skin
+import dev.mizarc.waystonewarps.domain.skins.SkinCost
+import dev.mizarc.waystonewarps.domain.skins.SkinCostType
 import dev.mizarc.waystonewarps.domain.skins.SkinMenuLayout
 import dev.mizarc.waystonewarps.domain.skins.SkinPack
+import dev.mizarc.waystonewarps.domain.skins.SkinPreview
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
@@ -20,9 +23,11 @@ import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
+import dev.mizarc.waystonewarps.interaction.menus.common.ConfirmationMenu
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.utils.CostText
 import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
+import dev.mizarc.waystonewarps.interaction.utils.SkinIcons
 import dev.mizarc.waystonewarps.interaction.utils.lore
 import dev.mizarc.waystonewarps.interaction.utils.name
 import net.kyori.adventure.text.Component
@@ -79,21 +84,60 @@ class WarpSkinsMenu(
     }
 
     private fun openSkinList(pack: SkinPack) {
+        val creative = player.gameMode == GameMode.CREATIVE
         val entries = pack.skins.map { skin ->
-            val item = ItemStack(material(skin.icon, Material.SMOOTH_STONE)).name(skinName(skin), NamedTextColor.WHITE)
-            if (skin.key == warp.block) item.lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CURRENT_LORE), PrimaryColourPalette.INFO.color!!)
-            GuiItem(item) { apply(skin) }
+            val item = ItemStack(material(skin.icon, Material.SMOOTH_STONE)).name(SkinIcons.displayName(skin), NamedTextColor.WHITE)
+            if (skin.key == warp.block) {
+                item.lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CURRENT_LORE), PrimaryColourPalette.INFO.color)
+            } else {
+                val described = if (creative) CostText.describeSkin(SkinCost.FREE, player.uniqueId, localizationProvider, paymentService)
+                    else CostText.describeSkin(skin.cost, player.uniqueId, localizationProvider, paymentService)
+                val color = if (creative || canAfford(skin)) NamedTextColor.GRAY else NamedTextColor.RED
+                item.lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_COST_LORE, described), color)
+            }
+            GuiItem(item) { guiEvent -> onSkinClick(skin, guiEvent.click.isRightClick) }
         }
         showGrid(text(LocalizationKeys.MENU_WARP_SKINS_TITLE), entries)
     }
 
-    /** Skin name: its own name if set, otherwise the name of its block. */
-    private fun skinName(skin: Skin): String =
-        skin.name?.let { WarpNames.fromTyped(it) } ?: BedrockForms.prettyName(skin.blocks[0])
+    /** Right-click previews a skin. Left-click applies it, after a confirmation if it costs something. */
+    private fun onSkinClick(skin: Skin, rightClick: Boolean) {
+        val creative = player.gameMode == GameMode.CREATIVE
+        if (rightClick) {
+            menuNavigator.openMenu(WarpSkinPreviewMenu(player, menuNavigator, localizationProvider, skin, creative))
+            return
+        }
+        if (skin.key == warp.block) return
+        if (!SkinPreview.needsConfirmation(skin.cost, creative)) {
+            apply(skin)
+            return
+        }
+        if (!canAfford(skin)) {
+            sendCannotAfford(skin.cost)
+            return
+        }
+        val described = CostText.describeSkin(skin.cost, player.uniqueId, localizationProvider, paymentService)
+        // The confirmation steps back to this menu afterwards, which redraws it, so apply() must not reopen it too
+        menuNavigator.openMenu(ConfirmationMenu(menuNavigator, player, text(LocalizationKeys.MENU_WARP_SKINS_CONFIRM_TITLE, described)) {
+            apply(skin, reopen = false)
+        })
+    }
+
+    private fun canAfford(skin: Skin): Boolean {
+        val price = SkinCosts.toPayment(skin.cost) ?: return true
+        return if (skin.cost.type == SkinCostType.XP_POINTS) paymentService.canAffordXpPoints(player.uniqueId, price.wholeAmount)
+            else paymentService.canAfford(player.uniqueId, price)
+    }
+
+    private fun sendCannotAfford(cost: SkinCost) {
+        val described = CostText.describeSkin(cost, player.uniqueId, localizationProvider, paymentService)
+        player.sendActionBar(Component.text(text(LocalizationKeys.FEEDBACK_WAYSTONE_SKIN_CANNOT_AFFORD, described))
+            .color(NamedTextColor.RED))
+    }
 
     private fun material(name: String, fallback: Material): Material = Material.matchMaterial(name) ?: fallback
 
-    private fun apply(skin: Skin) {
+    private fun apply(skin: Skin, reopen: Boolean = true) {
         val result = updateWarpSkin.execute(
             player.uniqueId, warp.id, skin.key, free = player.gameMode == GameMode.CREATIVE
         )
@@ -101,14 +145,9 @@ class WarpSkinsMenu(
             UpdateWarpSkinResult.Success -> {
                 player.sendActionBar(Component.text(text(LocalizationKeys.FEEDBACK_WAYSTONE_SKIN_UPDATED))
                     .color(NamedTextColor.GREEN))
-                BedrockForms.runSync(player) { open() }
+                if (reopen) BedrockForms.runSync(player) { open() }
             }
-            is UpdateWarpSkinResult.CannotAfford -> {
-                val cost = SkinCosts.toPayment(result.cost)
-                val described = if (cost == null) "?" else CostText.describe(cost, player.uniqueId, localizationProvider, paymentService)
-                player.sendActionBar(Component.text(text(LocalizationKeys.FEEDBACK_WAYSTONE_SKIN_CANNOT_AFFORD, described))
-                    .color(NamedTextColor.RED))
-            }
+            is UpdateWarpSkinResult.CannotAfford -> sendCannotAfford(result.cost)
             UpdateWarpSkinResult.WarpNotFound -> {
                 player.sendActionBar(Component.text(text(LocalizationKeys.FEEDBACK_WAYSTONE_INVALID)))
             }
@@ -138,12 +177,12 @@ class WarpSkinsMenu(
         val navigationPane = StaticPane(1, rows)
         gui.addPane(Slot.fromXY(0, 0), navigationPane)
         val backItem = MenuIcons.item("generic.back")
-            .name(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color!!)
+            .name(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color)
         navigationPane.addItem(GuiItem(backItem) { menuNavigator.goBack() }, 0, 0)
 
         if (rows >= 2) {
             val tooltipItem = MenuIcons.item("generic.info")
-                .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_NAME), PrimaryColourPalette.INFO.color!!)
+                .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_NAME), PrimaryColourPalette.INFO.color)
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_1))
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_2))
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_3))
@@ -168,11 +207,11 @@ class WarpSkinsMenu(
             val prev = if (page > 0) GuiItem(MenuIcons.item("generic.prev").name(text(LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME))) {
                 page--; fill(); paginate(); gui.update()
             } else GuiItem(MenuIcons.item("generic.prev_disabled")
-                .name(text(LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME), PrimaryColourPalette.UNAVAILABLE.color!!))
+                .name(text(LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME), PrimaryColourPalette.UNAVAILABLE.color))
             val next = if (page < pages - 1) GuiItem(MenuIcons.item("generic.next").name(text(LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME))) {
                 page++; fill(); paginate(); gui.update()
             } else GuiItem(MenuIcons.item("generic.next_disabled")
-                .name(text(LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME), PrimaryColourPalette.UNAVAILABLE.color!!))
+                .name(text(LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME), PrimaryColourPalette.UNAVAILABLE.color))
             navigationPane.addItem(prev, 0, prevRow)
             navigationPane.addItem(next, 0, nextRow)
         }
@@ -188,7 +227,7 @@ class WarpSkinsMenu(
     private fun openBedrockForm(packs: List<SkinPack>, pack: SkinPack?) {
         val names = (if (pack != null) listOf(pack) else packs).joinToString("\n") { p ->
             "${WarpNames.forBedrock(WarpNames.fromTyped(p.displayName))}\n" +
-                p.skins.joinToString("\n") { "• ${WarpNames.forBedrock(skinName(it))}" }
+                p.skins.joinToString("\n") { "• ${WarpNames.forBedrock(SkinIcons.displayName(it))}" }
         }
         val content = listOf(
             text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_1),

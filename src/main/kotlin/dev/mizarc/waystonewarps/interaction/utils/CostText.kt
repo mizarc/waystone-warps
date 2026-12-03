@@ -1,7 +1,10 @@
 package dev.mizarc.waystonewarps.interaction.utils
 
+import dev.mizarc.waystonewarps.application.actions.cost.SkinCosts
 import dev.mizarc.waystonewarps.application.results.PaymentCost
 import dev.mizarc.waystonewarps.application.services.PaymentService
+import dev.mizarc.waystonewarps.domain.skins.SkinCost
+import dev.mizarc.waystonewarps.domain.skins.SkinCostType
 import dev.mizarc.waystonewarps.infrastructure.services.payment.CostItems
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
@@ -19,6 +22,23 @@ object CostText {
                 cost.wholeAmount
             )
             CostType.MONEY -> paymentService.formatMoney(cost.amount)
+        }
+    }
+
+    /**
+     * Writes a skin's cost: "Free", the skin's own block for a SELF cost, experience points as points, and anything
+     * else the way [describe] does.
+     */
+    fun describeSkin(cost: SkinCost, playerId: UUID, localizationProvider: LocalizationProvider, paymentService: PaymentService): String {
+        val payment = SkinCosts.toPayment(cost) ?: return localizationProvider.get(playerId, LocalizationKeys.COST_FORMAT_FREE)
+        return when (cost.type) {
+            SkinCostType.SELF -> itemName(payment)
+            SkinCostType.XP_POINTS -> localizationProvider.get(
+                playerId,
+                if (payment.wholeAmount == 1) LocalizationKeys.COST_FORMAT_XP_POINTS_ONE else LocalizationKeys.COST_FORMAT_XP_POINTS_MANY,
+                payment.wholeAmount
+            )
+            else -> describe(payment, playerId, localizationProvider, paymentService)
         }
     }
 

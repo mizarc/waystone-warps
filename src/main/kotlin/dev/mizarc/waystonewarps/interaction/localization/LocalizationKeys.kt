@@ -212,6 +212,9 @@ object LocalizationKeys {
     const val MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_2 = "menu.warp_skins.item.tooltip.line2"
     const val MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_3 = "menu.warp_skins.item.tooltip.line3"
     const val MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_4 = "menu.warp_skins.item.tooltip.line4"
+    const val MENU_WARP_SKINS_ITEM_COST_LORE = "menu.warp_skins.item.cost.lore"
+    const val MENU_WARP_SKINS_CONFIRM_TITLE = "menu.warp_skins.confirm.title"
+    const val MENU_WARP_SKINS_PREVIEW_TITLE = "menu.warp_skins.preview.title"
 
     // Confirmation Menu
     const val MENU_CONFIRMATION_ITEM_YES_NAME = "menu.confirmation.item.yes.name"
@@ -299,6 +302,9 @@ object LocalizationKeys {
     const val COST_FORMAT_ITEM = "cost.format.item"
     const val COST_FORMAT_XP_ONE = "cost.format.xp.one"
     const val COST_FORMAT_XP_MANY = "cost.format.xp.many"
+    const val COST_FORMAT_XP_POINTS_ONE = "cost.format.xp_points.one"
+    const val COST_FORMAT_XP_POINTS_MANY = "cost.format.xp_points.many"
+    const val COST_FORMAT_FREE = "cost.format.free"
     const val CONDITION_NAMING_CANNOT_AFFORD = "condition.naming.cannot_afford"
     const val FEEDBACK_WAYSTONE_REFUNDED = "feedback.waystone.refunded"
     const val MENU_WARP_NAMING_COST_LORE = "menu.warp_naming.cost.lore"
