@@ -254,7 +254,7 @@ class BlueMapIntegration(
             .label(displayName)
             .position(warp.position.x + 0.5, warp.position.y + 1.5, warp.position.z + 0.5)
             .maxDistance(maxMarkerDistance)
-            .sorting(warp.position.z)
+            .sorting(warp.position.X)
             .detail(detail)
 
         if (icon != null) {
