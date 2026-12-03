@@ -55,7 +55,7 @@ class WarpSkinPreviewMenu(
         gui.addPane(Slot.fromXY(0, 0), pane)
 
         val backItem = MenuIcons.item("generic.back")
-            .name(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color)
+            .name(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color!!)
         pane.addItem(GuiItem(backItem) { menuNavigator.goBack() }, SkinPreview.BACK_COLUMN, 0)
 
         for (column in SkinPreview.BORDER_COLUMNS) pane.addItem(borderItem(), column, 0)

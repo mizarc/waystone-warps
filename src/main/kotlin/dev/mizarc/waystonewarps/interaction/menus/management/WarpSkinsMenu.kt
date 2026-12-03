@@ -101,7 +101,7 @@ class WarpSkinsMenu(
         val entries = SkinSearch.searchSkins(pack.skins, SkinSearch.parse(search)).map { skin ->
             val item = ItemStack(material(skin.icon, Material.SMOOTH_STONE)).name(SkinIcons.displayName(skin), NamedTextColor.WHITE)
             if (skin.key == warp.block) {
-                item.lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CURRENT_LORE), PrimaryColourPalette.INFO.color)
+                item.lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CURRENT_LORE), PrimaryColourPalette.INFO.color!!)
             } else {
                 val described = if (creative) CostText.describeSkin(SkinCost.FREE, player.uniqueId, localizationProvider, paymentService)
                     else CostText.describeSkin(skin.cost, player.uniqueId, localizationProvider, paymentService)
@@ -215,11 +215,11 @@ class WarpSkinsMenu(
         val navigationPane = StaticPane(1, rows)
         gui.addPane(Slot.fromXY(0, 0), navigationPane)
         val backItem = MenuIcons.item("generic.back")
-            .name(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color)
+            .name(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color!!)
         navigationPane.addItem(GuiItem(backItem) { menuNavigator.goBack() }, 0, nav.back)
 
         val searchItem = MenuIcons.item("generic.search")
-            .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_SEARCH_NAME), PrimaryColourPalette.INFO.color)
+            .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_SEARCH_NAME), PrimaryColourPalette.INFO.color!!)
         if (searchActive) searchItem.lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_SEARCH_ACTIVE, search.trim()), NamedTextColor.WHITE)
         searchItem.lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_SEARCH_LORE_1))
             .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_SEARCH_LORE_2))
@@ -227,13 +227,13 @@ class WarpSkinsMenu(
 
         nav.clear?.let { clearRow ->
             val clearItem = MenuIcons.item("generic.clear_search")
-                .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CLEAR_SEARCH_NAME), PrimaryColourPalette.CANCELLED.color)
+                .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CLEAR_SEARCH_NAME), PrimaryColourPalette.CANCELLED.color!!)
             navigationPane.addItem(GuiItem(clearItem) { clearSearch() }, 0, clearRow)
         }
 
         nav.tooltip?.let { tooltipRow ->
             val tooltipItem = MenuIcons.item("generic.info")
-                .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_NAME), PrimaryColourPalette.INFO.color)
+                .name(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_NAME), PrimaryColourPalette.INFO.color!!)
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_1))
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_2))
                 .lore(text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_3))
@@ -258,11 +258,11 @@ class WarpSkinsMenu(
             val prev = if (page > 0) GuiItem(MenuIcons.item("generic.prev").name(text(LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME))) {
                 page--; fill(); paginate(); gui.update()
             } else GuiItem(MenuIcons.item("generic.prev_disabled")
-                .name(text(LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME), PrimaryColourPalette.UNAVAILABLE.color))
+                .name(text(LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME), PrimaryColourPalette.UNAVAILABLE.color!!))
             val next = if (page < pages - 1) GuiItem(MenuIcons.item("generic.next").name(text(LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME))) {
                 page++; fill(); paginate(); gui.update()
             } else GuiItem(MenuIcons.item("generic.next_disabled")
-                .name(text(LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME), PrimaryColourPalette.UNAVAILABLE.color))
+                .name(text(LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME), PrimaryColourPalette.UNAVAILABLE.color!!))
             navigationPane.addItem(prev, 0, prevRow)
             navigationPane.addItem(next, 0, nextRow)
         }
