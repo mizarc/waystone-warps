@@ -9,9 +9,11 @@ import dev.mizarc.waystonewarps.application.actions.management.GetAllWarpSkins
 import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpSkin
 import dev.mizarc.waystonewarps.application.results.UpdateWarpSkinResult
 import dev.mizarc.waystonewarps.application.services.PaymentService
+import dev.mizarc.waystonewarps.domain.skins.FormButtonKind
 import dev.mizarc.waystonewarps.domain.skins.Skin
 import dev.mizarc.waystonewarps.domain.skins.SkinCost
 import dev.mizarc.waystonewarps.domain.skins.SkinCostType
+import dev.mizarc.waystonewarps.domain.skins.SkinFormLayout
 import dev.mizarc.waystonewarps.domain.skins.SkinMenuLayout
 import dev.mizarc.waystonewarps.domain.skins.SkinPack
 import dev.mizarc.waystonewarps.domain.skins.SkinPreview
@@ -65,7 +67,7 @@ class WarpSkinsMenu(
         val pack = packId?.let { id -> catalog.packs.firstOrNull { it.id == id } }
             ?: catalog.packs.singleOrNull()
         if (BedrockSupport.isBedrock(player)) {
-            openBedrockForm(catalog.packs, pack)
+            if (pack != null) openBedrockSkinList(pack) else openBedrockPackList(catalog.packs)
             return
         }
         if (pack != null) openSkinList(pack) else openPackList(catalog.packs)
@@ -107,13 +109,17 @@ class WarpSkinsMenu(
             menuNavigator.openMenu(WarpSkinPreviewMenu(player, menuNavigator, localizationProvider, skin, creative))
             return
         }
-        if (skin.key == warp.block) return
+        if (skin.key == warp.block) {
+            reopenIfBedrock()
+            return
+        }
         if (!SkinPreview.needsConfirmation(skin.cost, creative)) {
             apply(skin)
             return
         }
         if (!canAfford(skin)) {
             sendCannotAfford(skin.cost)
+            reopenIfBedrock()
             return
         }
         val described = CostText.describeSkin(skin.cost, player.uniqueId, localizationProvider, paymentService)
@@ -121,6 +127,11 @@ class WarpSkinsMenu(
         menuNavigator.openMenu(ConfirmationMenu(menuNavigator, player, text(LocalizationKeys.MENU_WARP_SKINS_CONFIRM_TITLE, described)) {
             apply(skin, reopen = false)
         })
+    }
+
+    /** A tapped Bedrock button closes its form, so anything that leaves the player without a new menu shows the form again. */
+    private fun reopenIfBedrock() {
+        if (BedrockSupport.isBedrock(player)) BedrockForms.runSync(player) { open() }
     }
 
     private fun canAfford(skin: Skin): Boolean {
@@ -147,11 +158,14 @@ class WarpSkinsMenu(
                     .color(NamedTextColor.GREEN))
                 if (reopen) BedrockForms.runSync(player) { open() }
             }
-            is UpdateWarpSkinResult.CannotAfford -> sendCannotAfford(result.cost)
+            is UpdateWarpSkinResult.CannotAfford -> {
+                sendCannotAfford(result.cost)
+                if (reopen) reopenIfBedrock()
+            }
             UpdateWarpSkinResult.WarpNotFound -> {
                 player.sendActionBar(Component.text(text(LocalizationKeys.FEEDBACK_WAYSTONE_INVALID)))
             }
-            else -> {}
+            else -> if (reopen) reopenIfBedrock()
         }
     }
 
@@ -221,28 +235,71 @@ class WarpSkinsMenu(
         gui.show(player)
     }
 
-    // ---- Bedrock (milestone 3 replaces this with the full form list) -------------------------------------------
+    // ---- Bedrock forms -------------------------------------------------------------------------------------------
 
-    /** Bedrock players see the tooltip and the skins as text for now. */
-    private fun openBedrockForm(packs: List<SkinPack>, pack: SkinPack?) {
-        val names = (if (pack != null) listOf(pack) else packs).joinToString("\n") { p ->
-            "${WarpNames.forBedrock(WarpNames.fromTyped(p.displayName))}\n" +
-                p.skins.joinToString("\n") { "• ${WarpNames.forBedrock(SkinIcons.displayName(it))}" }
+    private fun openBedrockPackList(packs: List<SkinPack>) {
+        val entries = packs.map { pack ->
+            val subtitle = if (pack.description.isNotBlank()) "\n§8${WarpNames.forBedrock(WarpNames.fromTyped(pack.description))}" else ""
+            BedrockForms.Button(
+                "§l${WarpNames.forBedrock(WarpNames.fromTyped(pack.displayName))}§r$subtitle",
+                MenuIcons.textureOf(material(pack.icon, Material.LODESTONE))
+            ) { menuNavigator.openMenu(WarpSkinsMenu(player, menuNavigator, localizationProvider, warp, pack.id)) }
         }
-        val content = listOf(
-            text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_1),
-            text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_2),
-            text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_3),
-            text(LocalizationKeys.MENU_WARP_SKINS_ITEM_TOOLTIP_LINE_4)
-        ).joinToString("\n") + "\n\n" + names
+        showBedrockList(text(LocalizationKeys.MENU_WARP_SKINS_PACKS_TITLE), text(LocalizationKeys.BEDROCK_SKINS_PACKS_HELP), entries)
+    }
 
-        BedrockForms.menu(
-            player,
-            text(LocalizationKeys.MENU_WARP_SKINS_TITLE),
-            content,
-            listOf(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), MenuIcons.texture("generic.back")) {
-                menuNavigator.goBack()
-            })
-        )
+    private fun openBedrockSkinList(pack: SkinPack) {
+        val creative = player.gameMode == GameMode.CREATIVE
+        val entries = pack.skins.map { skin ->
+            val subtitle = when {
+                skin.key == warp.block -> "§b" + text(LocalizationKeys.MENU_WARP_SKINS_ITEM_CURRENT_LORE)
+                creative -> "§a" + text(LocalizationKeys.MENU_WARP_SKINS_ITEM_COST_LORE,
+                    CostText.describeSkin(SkinCost.FREE, player.uniqueId, localizationProvider, paymentService))
+                else -> (if (canAfford(skin)) "§8" else "§c") + text(LocalizationKeys.MENU_WARP_SKINS_ITEM_COST_LORE,
+                    CostText.describeSkin(skin.cost, player.uniqueId, localizationProvider, paymentService))
+            }
+            BedrockForms.Button(
+                "§l${WarpNames.forBedrock(SkinIcons.displayName(skin))}§r\n$subtitle",
+                MenuIcons.textureOf(material(skin.icon, Material.SMOOTH_STONE))
+            ) { onSkinClick(skin, rightClick = false) }
+        }
+        showBedrockList(text(LocalizationKeys.MENU_WARP_SKINS_TITLE), text(LocalizationKeys.BEDROCK_SKINS_HELP), entries)
+    }
+
+    /**
+     * Sends one page of [entries] as a form. Buttons follow [SkinFormLayout]: back first, previous/next only where
+     * they lead somewhere, repeated after the entries. Milestone 4 reserves the slot after back for search.
+     */
+    private fun showBedrockList(title: String, intro: String, entries: List<BedrockForms.Button>) {
+        val pages = SkinFormLayout.pageCount(entries.size)
+        page = page.coerceIn(0, pages - 1)
+
+        val back = BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), MenuIcons.texture("generic.back")) {
+            menuNavigator.goBack()
+        }
+        val prev = BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_PREV_NAME), MenuIcons.texture("generic.prev")) {
+            page--
+            open()
+        }
+        val next = BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_NEXT_NAME), MenuIcons.texture("generic.next")) {
+            page++
+            open()
+        }
+        val buttons = SkinFormLayout.layout(entries.size, page).mapNotNull { slot ->
+            when (slot.kind) {
+                FormButtonKind.BACK -> back
+                FormButtonKind.PREV -> prev
+                FormButtonKind.NEXT -> next
+                FormButtonKind.ENTRY -> slot.entryIndex?.let { entries.getOrNull(it) }
+                FormButtonKind.SEARCH -> null
+            }
+        }
+
+        val content = buildString {
+            append(intro)
+            if (pages > 1) append("\n\n").append(text(LocalizationKeys.BEDROCK_SKINS_PAGE, page + 1, pages))
+            if (entries.isEmpty()) append("\n\n").append(text(LocalizationKeys.BEDROCK_SKINS_NONE))
+        }
+        BedrockForms.menu(player, title, content, buttons)
     }
 }

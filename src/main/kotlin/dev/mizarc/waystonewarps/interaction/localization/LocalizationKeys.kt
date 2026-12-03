@@ -282,6 +282,10 @@ object LocalizationKeys {
     const val BEDROCK_PLAYER_REVOKE_ACCESS = "bedrock.player.revoke_access"
     const val BEDROCK_PLAYER_REVOKE_CONFIRM = "bedrock.player.revoke_confirm"
     const val BEDROCK_COOWNER_CONFIRM_REMOVE = "bedrock.coowner.confirm_remove"
+    const val BEDROCK_SKINS_PACKS_HELP = "bedrock.skins.packs_help"
+    const val BEDROCK_SKINS_HELP = "bedrock.skins.help"
+    const val BEDROCK_SKINS_PAGE = "bedrock.skins.page"
+    const val BEDROCK_SKINS_NONE = "bedrock.skins.none"
 
     // Co-owner picker and notification modes
     const val FEEDBACK_COOWNER_NOT_DISCOVERED = "feedback.coowner.not_discovered"
