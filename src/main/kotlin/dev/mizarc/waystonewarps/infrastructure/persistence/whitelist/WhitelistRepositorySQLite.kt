@@ -32,23 +32,29 @@ class WhitelistRepositorySQLite(private val storage: Storage<Database>): Whiteli
     }
 
     override fun add(whitelist: Whitelist) {
-        storage.connection.executeInsert("INSERT INTO whitelist (warpId, playerId, creationTime) " +
-                "VALUES (?, ?, ?);",
-            whitelist.warpId, whitelist.playerId, Instant.now())
-        whitelistMap.computeIfAbsent(whitelist.warpId) { ConcurrentHashMap.newKeySet<UUID>() }.add(whitelist.playerId)
+        storage.writer.write("whitelist ${whitelist.playerId} on ${whitelist.warpId}",
+            "INSERT INTO whitelist (warpId, playerId, creationTime) VALUES (?, ?, ?);",
+            listOf(whitelist.warpId, whitelist.playerId, Instant.now())
+        ) {
+            whitelistMap.computeIfAbsent(whitelist.warpId) { ConcurrentHashMap.newKeySet<UUID>() }.add(whitelist.playerId)
+        }
     }
 
     override fun remove(warpId: UUID, playerId: UUID) {
-        storage.connection.executeUpdate("DELETE FROM whitelist WHERE warpId=? AND playerId=?", warpId, playerId)
-        whitelistMap[warpId]?.remove(playerId)
-        if (whitelistMap[warpId]?.isEmpty() == true) {
-            whitelistMap.remove(warpId)
+        storage.writer.write("remove whitelist $playerId on $warpId",
+            "DELETE FROM whitelist WHERE warpId=? AND playerId=?", listOf(warpId, playerId)
+        ) {
+            whitelistMap[warpId]?.remove(playerId)
+            if (whitelistMap[warpId]?.isEmpty() == true) {
+                whitelistMap.remove(warpId)
+            }
         }
     }
 
     override fun removeByWarp(warpId: UUID) {
-        storage.connection.executeUpdate("DELETE FROM whitelist WHERE warpId=?", warpId)
-        whitelistMap.remove(warpId)
+        storage.writer.write("remove whitelist of $warpId", "DELETE FROM whitelist WHERE warpId=?", listOf(warpId)) {
+            whitelistMap.remove(warpId)
+        }
     }
 
     private fun preload() {

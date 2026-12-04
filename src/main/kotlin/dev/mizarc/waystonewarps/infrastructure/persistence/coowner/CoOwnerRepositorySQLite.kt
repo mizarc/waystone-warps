@@ -30,24 +30,23 @@ class CoOwnerRepositorySQLite(private val storage: Storage<Database>) : CoOwnerR
 
     override fun grant(warpId: UUID, playerId: UUID) {
         if (grants.contains(warpId to playerId)) return
-        storage.connection.executeUpdate(
+        storage.writer.write("grant co-owner $playerId on $warpId",
             "INSERT OR IGNORE INTO warp_coowners (warpId, playerId) VALUES (?, ?)",
-            warpId.toString(), playerId.toString()
-        )
-        grants.add(warpId to playerId)
+            listOf(warpId.toString(), playerId.toString())
+        ) { grants.add(warpId to playerId) }
     }
 
     override fun revoke(warpId: UUID, playerId: UUID) {
         if (!grants.contains(warpId to playerId)) return
-        storage.connection.executeUpdate(
+        storage.writer.write("revoke co-owner $playerId on $warpId",
             "DELETE FROM warp_coowners WHERE warpId = ? AND playerId = ?",
-            warpId.toString(), playerId.toString()
-        )
-        grants.remove(warpId to playerId)
+            listOf(warpId.toString(), playerId.toString())
+        ) { grants.remove(warpId to playerId) }
     }
 
     override fun revokeAll(warpId: UUID) {
-        storage.connection.executeUpdate("DELETE FROM warp_coowners WHERE warpId = ?", warpId.toString())
-        grants.removeIf { it.first == warpId }
+        storage.writer.write("revoke all co-owners on $warpId",
+            "DELETE FROM warp_coowners WHERE warpId = ?", listOf(warpId.toString())
+        ) { grants.removeIf { it.first == warpId } }
     }
 }

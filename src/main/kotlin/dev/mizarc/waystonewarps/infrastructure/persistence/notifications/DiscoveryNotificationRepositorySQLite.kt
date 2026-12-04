@@ -29,33 +29,31 @@ class DiscoveryNotificationRepositorySQLite(
     override fun setEnabled(warpId: UUID, playerId: UUID, enabled: Boolean) {
         if (enabled) {
             if (enabledPairs.contains(warpId to playerId)) return
-            storage.connection.executeUpdate(
+            storage.writer.write("enable notifications for $playerId on $warpId",
                 "INSERT OR IGNORE INTO discovery_notification_warps (warpId, playerId) VALUES (?, ?)",
-                warpId.toString(), playerId.toString()
-            )
-            enabledPairs.add(warpId to playerId)
+                listOf(warpId.toString(), playerId.toString())
+            ) { enabledPairs.add(warpId to playerId) }
         } else {
             if (!enabledPairs.contains(warpId to playerId)) return
-            storage.connection.executeUpdate(
+            storage.writer.write("disable notifications for $playerId on $warpId",
                 "DELETE FROM discovery_notification_warps WHERE warpId = ? AND playerId = ?",
-                warpId.toString(), playerId.toString()
-            )
-            enabledPairs.remove(warpId to playerId)
+                listOf(warpId.toString(), playerId.toString())
+            ) { enabledPairs.remove(warpId to playerId) }
         }
     }
 
     override fun clearWarp(warpId: UUID) {
-        storage.connection.executeUpdate("DELETE FROM discovery_notification_warps WHERE warpId = ?", warpId.toString())
-        enabledPairs.removeAll { (warp, _) -> warp == warpId }
+        storage.writer.write("clear notifications on $warpId",
+            "DELETE FROM discovery_notification_warps WHERE warpId = ?", listOf(warpId.toString())
+        ) { enabledPairs.removeAll { (warp, _) -> warp == warpId } }
     }
 
     override fun getMode(playerId: UUID): NotificationMode = modes[playerId] ?: NotificationMode.DEFAULT
 
     override fun setMode(playerId: UUID, mode: NotificationMode) {
-        storage.connection.executeUpdate(
+        storage.writer.write("set notification mode of $playerId",
             "INSERT OR REPLACE INTO discovery_notification_modes (playerId, mode) VALUES (?, ?)",
-            playerId.toString(), mode.name
-        )
-        modes[playerId] = mode
+            listOf(playerId.toString(), mode.name)
+        ) { modes[playerId] = mode }
     }
 }

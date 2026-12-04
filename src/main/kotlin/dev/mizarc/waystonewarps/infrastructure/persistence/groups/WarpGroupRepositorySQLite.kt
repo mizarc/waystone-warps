@@ -29,24 +29,23 @@ class WarpGroupRepositorySQLite(private val storage: Storage<Database>) : WarpGr
         groups.values.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     override fun add(group: WarpGroup) {
-        storage.connection.executeInsert(
+        storage.writer.write("add group ${group.id}",
             "INSERT INTO warp_groups (id, name, createdBy, icon, iconMeta) VALUES (?, ?, ?, ?, ?);",
-            group.id, group.name, group.createdBy, group.icon, iconMetaJson.encodeToString(group.iconMeta)
-        )
-        groups[group.id] = group
+            listOf(group.id, group.name, group.createdBy, group.icon, iconMetaJson.encodeToString(group.iconMeta))
+        ) { groups[group.id] = group }
     }
 
     override fun update(group: WarpGroup) {
-        storage.connection.executeUpdate(
+        storage.writer.write("update group ${group.id}",
             "UPDATE warp_groups SET name=?, createdBy=?, icon=?, iconMeta=? WHERE id=?",
-            group.name, group.createdBy, group.icon, iconMetaJson.encodeToString(group.iconMeta), group.id
-        )
-        groups[group.id] = group
+            listOf(group.name, group.createdBy, group.icon, iconMetaJson.encodeToString(group.iconMeta), group.id)
+        ) { groups[group.id] = group }
     }
 
     override fun remove(id: UUID) {
-        storage.connection.executeUpdate("DELETE FROM warp_groups WHERE id=?", id)
-        groups.remove(id)
+        storage.writer.write("remove group $id", "DELETE FROM warp_groups WHERE id=?", listOf(id)) {
+            groups.remove(id)
+        }
     }
 
     private fun preload() {

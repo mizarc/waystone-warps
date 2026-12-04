@@ -15,6 +15,8 @@ import java.util.concurrent.ConcurrentHashMap
 class WarpRepositorySQLite(private val storage: Storage<Database>): WarpRepository {
     // Concurrent because Folia calls the repositories from several region threads at once
     private val warps: MutableMap<UUID, Warp> = ConcurrentHashMap()
+    // Block events ask for the waystone at a position constantly, so that lookup must not scan every waystone
+    private val positions = WarpPositionIndex()
 
     private val iconMetaJson = Json {
         ignoreUnknownKeys = true
@@ -31,7 +33,7 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
     }
 
     override fun getById(id: UUID): Warp? {
-        return warps.values.firstOrNull { it.id == id }
+        return warps[id]
     }
 
     override fun getByPlayer(playerId: UUID): List<Warp> {
@@ -47,33 +49,44 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
     }
 
     override fun getByPosition(position: Position3D, worldId: UUID): Warp? {
-        return warps.values.firstOrNull { it.position == position && it.worldId == worldId }
+        val id = positions.idAt(worldId, position) ?: return null
+        return warps[id]
     }
 
     override fun add(warp: Warp) {
         val iconMetaJsonString = iconMetaJson.encodeToString(warp.iconMeta)
-        // The database goes first: if it fails the error goes to the caller and the cache never holds a warp that was not saved
-        storage.connection.executeInsert("INSERT INTO warps (id, playerId, creationTime, name, worldId, " +
+        // Sync writes save first, so a failed save never leaves a waystone in memory that the database lacks.
+        // Async writes update memory first and save on the writer thread, see DatabaseWriter
+        storage.writer.write("add waystone ${warp.id}",
+            "INSERT INTO warps (id, playerId, creationTime, name, worldId, " +
                 "positionX, positionY, positionZ, icon, iconMeta, block, accessLevel, groupId, paidCost, skinPaidCost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
-            warp.id, warp.playerId, warp.creationTime, warp.name, warp.worldId,
-            warp.position.x, warp.position.y, warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId,
-            warp.paidCost, warp.skinPaidCost)
-        warps[warp.id] = warp
+            listOf(warp.id, warp.playerId, warp.creationTime, warp.name, warp.worldId,
+                warp.position.x, warp.position.y, warp.position.z, warp.icon, iconMetaJsonString, warp.block,
+                warp.accessLevel.name, warp.groupId, warp.paidCost, warp.skinPaidCost)
+        ) { cache(warp) }
     }
 
     override fun update(warp: Warp) {
         val iconMetaJsonString = iconMetaJson.encodeToString(warp.iconMeta)
-        storage.connection.executeUpdate("UPDATE warps SET playerId=?, creationTime=?, name=?, worldId=?, " +
+        storage.writer.write("update waystone ${warp.id}",
+            "UPDATE warps SET playerId=?, creationTime=?, name=?, worldId=?, " +
                 "positionX=?, positionY=?, positionZ=?, icon=?, iconMeta=?, block=?, accessLevel=?, groupId=?, paidCost=?, skinPaidCost=? WHERE id=?",
-            warp.playerId, warp.creationTime, warp.name, warp.worldId, warp.position.x, warp.position.y,
-            warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId, warp.paidCost,
-            warp.skinPaidCost, warp.id)
-        warps[warp.id] = warp
+            listOf(warp.playerId, warp.creationTime, warp.name, warp.worldId, warp.position.x, warp.position.y,
+                warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId,
+                warp.paidCost, warp.skinPaidCost, warp.id)
+        ) { cache(warp) }
     }
 
     override fun remove(id: UUID) {
-        storage.connection.executeUpdate("DELETE FROM warps WHERE id=?", id)
-        warps.remove(id)
+        storage.writer.write("remove waystone $id", "DELETE FROM warps WHERE id=?", listOf(id)) {
+            warps.remove(id)
+            positions.remove(id)
+        }
+    }
+
+    private fun cache(warp: Warp) {
+        warps[warp.id] = warp
+        positions.put(warp.id, warp.worldId, warp.position)
     }
 
     private fun preload() {
@@ -88,7 +101,7 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
                 IconMeta()
             }
 
-            warps[UUID.fromString(result.getString("id"))] = Warp(
+            cache(Warp(
                 UUID.fromString(result.getString("id")),
                 UUID.fromString(result.getString("playerId")),
                 Instant.parse(result.getString("creationTime")),
@@ -105,7 +118,7 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
                 result.getString("groupId")?.let { runCatching { UUID.fromString(it) }.getOrNull() },
                 result.getString("paidCost"),
                 result.getString("skinPaidCost")
-            )
+            ))
         }
     }
 }

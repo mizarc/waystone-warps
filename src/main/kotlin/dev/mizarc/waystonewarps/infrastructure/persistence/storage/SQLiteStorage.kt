@@ -21,20 +21,25 @@ import java.util.logging.Logger
  * so nothing is ever replaced by an empty database.
  *
  * Everything before the pool opens uses plain JDBC, so it does not depend on the pool library.
+ *
+ * Writes from the repositories go through [writer], which saves them on a separate thread when [asyncWrites] is on.
  */
 class SQLiteStorage(
     private val dataFolder: File,
-    private val logger: Logger = Logger.getLogger("WaystoneWarps")
+    private val logger: Logger = Logger.getLogger("WaystoneWarps"),
+    asyncWrites: Boolean = true
 ) : Storage<Database> {
     private val dbFile = File(dataFolder, "storage.sqlite")
     private val backupFolder = File(dataFolder, "backups")
     override val connection: Database
+    override val writer: DatabaseWriter
 
     init {
         dataFolder.mkdirs()
         prepareFile()
         val options = DatabaseOptions.builder().sqlite(dbFile.path).build()
         connection = PooledDatabaseOptions.builder().options(options).createHikariDatabase()
+        writer = DatabaseWriter(StatementRunner { sql, params -> connection.executeUpdate(sql, *params) }, asyncWrites, logger)
     }
 
     /** Check, recover if needed, switch to WAL, then back up. Never throws: a failure here must not stop the plugin. */
@@ -177,8 +182,12 @@ class SQLiteStorage(
         }
     }
 
-    /** Folds the WAL back into the main file so a plain copy of storage.sqlite after shutdown is complete. */
+    /**
+     * Saves the queued writes first, then folds the WAL back into the main file so a plain copy of storage.sqlite
+     * after shutdown is complete.
+     */
     override fun shutdown() {
+        writer.shutdown()
         runCatching {
             DriverManager.getConnection("jdbc:sqlite:${dbFile.path}").use { conn ->
                 conn.createStatement().use { it.execute("PRAGMA wal_checkpoint(TRUNCATE);") }

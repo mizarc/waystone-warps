@@ -6,7 +6,7 @@
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 4
+config_version: 5
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -388,3 +388,16 @@ bluemap:
 bedrock:
   # If Bedrock players get touch-friendly forms instead of chest menus. true or false.
   forms_enabled: true
+
+# ----------------------------------------------------------------------------------------------------------------
+# Database
+# ----------------------------------------------------------------------------------------------------------------
+database:
+  # How changes are saved to the database. Everything is kept in memory and only changes are written, so this decides
+  # whether the thread that makes a change (a region thread on Folia, the main thread on Paper) waits for the disk.
+  #   true  - Changes are saved by a separate thread, in the order they were made. Nothing waits for the disk. A write
+  #           that fails for a temporary reason (database busy) is retried until it works, and one that fails for good
+  #           is logged at SEVERE and skipped. Pending writes are saved when the server stops.
+  #   false - Changes are saved immediately by the thread that made them (how versions before this option worked).
+  # Restart the server to apply a change. true or false.
+  async_writes: true

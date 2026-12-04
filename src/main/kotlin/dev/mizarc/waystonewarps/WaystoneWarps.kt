@@ -179,8 +179,11 @@ class WaystoneWarps: JavaPlugin() {
         importDataFromPreviousFolder()
         if (!dataFolder.exists()) dataFolder.mkdir()
 
+        // The config is read first because the storage settings are in it
+        initialiseConfig()
+
         // Get storage type
-        val sqliteStorage = SQLiteStorage(this.dataFolder, this.logger)
+        val sqliteStorage = SQLiteStorage(this.dataFolder, this.logger, config.getBoolean("database.async_writes", true))
         storage = sqliteStorage
 
         try {
@@ -215,7 +218,6 @@ class WaystoneWarps: JavaPlugin() {
         }
 
         // Initialise everything else
-        initialiseConfig()
         // Language files must be on disk before the localization provider reads them in initialiseServices()
         initialiseLang()
         BedrockSupport.initialize(this)
@@ -246,9 +248,12 @@ class WaystoneWarps: JavaPlugin() {
         blueMapIntegration?.disable()
         // Folia can't edit blocks and entities from the shutdown thread. Leftover displays are cleared when the
         // waystones are spawned again on the next start instead.
-        if (!platformScheduler.isFolia) {
+        // The plugin may have been disabled part way through starting, so only use what was set up
+        if (!platformScheduler.isFolia && ::warpRepository.isInitialized &&
+            ::structureBuilderService.isInitialized && ::hologramService.isInitialized) {
             RemoveAllDisplays(warpRepository, structureBuilderService, hologramService).execute()
         }
+        // Saves any database writes that are still queued
         if (::storage.isInitialized) storage.shutdown()
         logger.info("WaystoneWarps has been Disabled")
     }
