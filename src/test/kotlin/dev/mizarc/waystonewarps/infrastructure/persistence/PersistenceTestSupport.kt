@@ -1,7 +1,7 @@
 package dev.mizarc.waystonewarps.infrastructure.persistence
 
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
-import dev.mizarc.waystonewarps.domain.warps.IconMeta
+import IconMeta
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration

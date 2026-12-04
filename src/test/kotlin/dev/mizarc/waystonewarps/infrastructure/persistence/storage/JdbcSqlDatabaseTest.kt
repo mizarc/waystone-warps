@@ -29,9 +29,9 @@ class JdbcSqlDatabaseTest {
         val time = Instant.parse("2026-01-02T03:04:05Z")
         Jdbc.bind(
             recordingStatement(calls),
-            arrayOf("text", id, time, Mode.NEW, true, false, 7, 8L, null, 1.5, StringBuilder("sb"))
+            arrayOf<Any?>("text", id, time, Mode.NEW, true, false, 7, 8L, null, 1.5, StringBuilder("sb"))
         )
-        assertEquals(
+        assertEquals<List<Pair<String, List<Any?>>>>(
             listOf(
                 "setString" to listOf(1, "text"),
                 "setString" to listOf(2, "123e4567-e89b-12d3-a456-426614174000"),
