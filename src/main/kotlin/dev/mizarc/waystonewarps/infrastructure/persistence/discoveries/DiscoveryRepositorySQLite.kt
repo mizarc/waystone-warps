@@ -1,6 +1,5 @@
 package dev.mizarc.waystonewarps.infrastructure.persistence.discoveries
 
-import co.aikar.idb.Database
 import dev.mizarc.waystonewarps.domain.discoveries.Discovery
 import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
@@ -9,7 +8,8 @@ import java.time.Instant
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 
-class DiscoveryRepositorySQLite(private val storage: Storage<Database>): DiscoveryRepository {
+class DiscoveryRepositorySQLite(private val storage: Storage): DiscoveryRepository {
+    private val t = storage.connection.tables
     private val discoveries: ConcurrentHashMap<UUID, MutableSet<Discovery>> = ConcurrentHashMap()
 
     init {
@@ -41,7 +41,7 @@ class DiscoveryRepositorySQLite(private val storage: Storage<Database>): Discove
         if (discoveries[discovery.playerId]?.any { it.warpId == discovery.warpId } == true) return
         try {
             storage.writer.write("add discovery ${discovery.warpId} for ${discovery.playerId}",
-                "INSERT INTO discoveries (warpId, playerId, discoveredTime, lastVisitedTime, isFavourite) VALUES (?,?,?,?,?)",
+                "INSERT INTO ${t.discoveries} (warpId, playerId, discoveredTime, lastVisitedTime, isFavourite) VALUES (?,?,?,?,?)",
                 listOf(discovery.warpId, discovery.playerId, discovery.discoveredTime,
                     discovery.lastVisitedTime, discovery.isFavourite)
             ) {
@@ -57,7 +57,7 @@ class DiscoveryRepositorySQLite(private val storage: Storage<Database>): Discove
     override fun update(discovery: Discovery) {
         val playerDiscoveries = discoveries[discovery.playerId] ?: return
         storage.writer.write("update discovery ${discovery.warpId} for ${discovery.playerId}",
-            "UPDATE discoveries SET lastVisitedTime=?, isFavourite=? WHERE warpId=? AND playerId=?",
+            "UPDATE ${t.discoveries} SET lastVisitedTime=?, isFavourite=? WHERE warpId=? AND playerId=?",
             listOf(discovery.lastVisitedTime, discovery.isFavourite, discovery.warpId, discovery.playerId)
         ) {
             // Find the existing discovery in the set
@@ -73,7 +73,7 @@ class DiscoveryRepositorySQLite(private val storage: Storage<Database>): Discove
     override fun remove(warpId: UUID, playerId: UUID) {
         try {
             storage.writer.write("remove discovery $warpId for $playerId",
-                "DELETE FROM discoveries WHERE warpId=? AND playerId=?", listOf(warpId, playerId)
+                "DELETE FROM ${t.discoveries} WHERE warpId=? AND playerId=?", listOf(warpId, playerId)
             ) {
                 discoveries[playerId]?.removeIf { it.warpId == warpId }
             }
@@ -84,23 +84,10 @@ class DiscoveryRepositorySQLite(private val storage: Storage<Database>): Discove
     }
 
     /**
-     * Creates a new table to store discoveries data if it doesn't exist.
-     */
-    private fun createTable() {
-        try {
-            storage.connection.executeUpdate("CREATE TABLE IF NOT EXISTS discoveries (warpId TEXT, " +
-                    "playerId TEXT, discoveredTime TEXT, lastVisitedTime TEXT, isFavourite INTEGER," +
-                    "PRIMARY KEY(warpId, playerId));")
-        } catch (error: SQLException) {
-            error.printStackTrace()
-        }
-    }
-
-    /**
      * Fetches all warp discoveries from database and saves it to memory.
      */
     private fun preload() {
-        val results = storage.connection.getResults("SELECT * FROM discoveries")
+        val results = storage.connection.getResults("SELECT * FROM ${t.discoveries}")
         for (result in results) {
             val warpId = UUID.fromString(result.getString("warpId"))
             val playerId = UUID.fromString(result.getString("playerId"))

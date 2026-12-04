@@ -1,7 +1,6 @@
 package dev.mizarc.waystonewarps.infrastructure.persistence.warps
 
 import IconMeta
-import co.aikar.idb.Database
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
@@ -12,7 +11,8 @@ import java.time.Instant
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 
-class WarpRepositorySQLite(private val storage: Storage<Database>): WarpRepository {
+class WarpRepositorySQLite(private val storage: Storage): WarpRepository {
+    private val t = storage.connection.tables
     // Concurrent because Folia calls the repositories from several region threads at once
     private val warps: MutableMap<UUID, Warp> = ConcurrentHashMap()
     // Block events ask for the waystone at a position constantly, so that lookup must not scan every waystone
@@ -58,7 +58,7 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
         // Sync writes save first, so a failed save never leaves a waystone in memory that the database lacks.
         // Async writes update memory first and save on the writer thread, see DatabaseWriter
         storage.writer.write("add waystone ${warp.id}",
-            "INSERT INTO warps (id, playerId, creationTime, name, worldId, " +
+            "INSERT INTO ${t.warps} (id, playerId, creationTime, name, worldId, " +
                 "positionX, positionY, positionZ, icon, iconMeta, block, accessLevel, groupId, paidCost, skinPaidCost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
             listOf(warp.id, warp.playerId, warp.creationTime, warp.name, warp.worldId,
                 warp.position.x, warp.position.y, warp.position.z, warp.icon, iconMetaJsonString, warp.block,
@@ -69,7 +69,7 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
     override fun update(warp: Warp) {
         val iconMetaJsonString = iconMetaJson.encodeToString(warp.iconMeta)
         storage.writer.write("update waystone ${warp.id}",
-            "UPDATE warps SET playerId=?, creationTime=?, name=?, worldId=?, " +
+            "UPDATE ${t.warps} SET playerId=?, creationTime=?, name=?, worldId=?, " +
                 "positionX=?, positionY=?, positionZ=?, icon=?, iconMeta=?, block=?, accessLevel=?, groupId=?, paidCost=?, skinPaidCost=? WHERE id=?",
             listOf(warp.playerId, warp.creationTime, warp.name, warp.worldId, warp.position.x, warp.position.y,
                 warp.position.z, warp.icon, iconMetaJsonString, warp.block, warp.accessLevel.name, warp.groupId,
@@ -78,7 +78,7 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
     }
 
     override fun remove(id: UUID) {
-        storage.writer.write("remove waystone $id", "DELETE FROM warps WHERE id=?", listOf(id)) {
+        storage.writer.write("remove waystone $id", "DELETE FROM ${t.warps} WHERE id=?", listOf(id)) {
             warps.remove(id)
             positions.remove(id)
         }
@@ -90,7 +90,7 @@ class WarpRepositorySQLite(private val storage: Storage<Database>): WarpReposito
     }
 
     private fun preload() {
-        val results = storage.connection.getResults("SELECT * FROM warps;")
+        val results = storage.connection.getResults("SELECT * FROM ${t.warps};")
 
         for (result in results) {
             val iconMeta = runCatching {

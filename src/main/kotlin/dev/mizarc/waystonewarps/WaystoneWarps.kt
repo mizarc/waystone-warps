@@ -7,7 +7,6 @@ import dev.mizarc.waystonewarps.infrastructure.services.payment.PendingRefundsYa
 import dev.mizarc.waystonewarps.application.services.PendingRefunds
 import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import co.aikar.commands.PaperCommandManager
-import co.aikar.idb.Database
 import dev.mizarc.waystonewarps.api.WaystoneWarpsAPI
 import dev.mizarc.waystonewarps.application.actions.administration.ListInvalidWarps
 import dev.mizarc.waystonewarps.application.actions.administration.RemoveAllInvalidWarps
@@ -74,20 +73,14 @@ import dev.mizarc.waystonewarps.interaction.commands.WarpMenuCommand
 import dev.mizarc.waystonewarps.infrastructure.persistence.discoveries.DiscoveryRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.playerstate.PlayerStateRepositoryMemory
 import dev.mizarc.waystonewarps.infrastructure.persistence.groups.WarpGroupRepositorySQLite
-import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration0_CreateInitialTables
-import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration1_AddWarpIconMeta
-import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration2_AddWarpAccessLevel
-import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration3_AddWarpGroups
-import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration4_CreateCoOwnerTable
-import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration5_CreateDiscoveryNotificationTables
-import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration6_AddWarpGroupIcon
-import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration7_AddWarpPaidCost
-import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.Migration8_AddWarpSkinPaidCost
 import dev.mizarc.waystonewarps.application.actions.groups.UpdateWarpGroupIcon
 import dev.mizarc.waystonewarps.infrastructure.persistence.coowner.CoOwnerRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.notifications.DiscoveryNotificationRepositorySQLite
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
+import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.SQLiteMigrations
 import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.SchemaMigrator
+import dev.mizarc.waystonewarps.infrastructure.persistence.storage.MySqlSettings
+import dev.mizarc.waystonewarps.infrastructure.persistence.storage.MySqlStorage
 import dev.mizarc.waystonewarps.domain.warps.DefaultWarpGroup
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.SQLiteStorage
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
@@ -132,7 +125,7 @@ class WaystoneWarps: JavaPlugin() {
     private var blueMapIntegration: BlueMapIntegration? = null
 
     // Storage
-    private lateinit var storage: Storage<Database>
+    private lateinit var storage: Storage
 
     // Repositories
     internal lateinit var warpRepository: WarpRepository
@@ -182,32 +175,23 @@ class WaystoneWarps: JavaPlugin() {
         // The config is read first because the storage settings are in it
         initialiseConfig()
 
-        // Get storage type
-        val sqliteStorage = SQLiteStorage(this.dataFolder, this.logger, config.getBoolean("database.async_writes", true))
-        storage = sqliteStorage
-
+        // Get storage type. A database that cannot be opened or brought up to date stops the plugin instead of
+        // letting it run without saving, and never falls back to another database type
+        val databaseType = (config.getString("database.type") ?: "SQLITE").trim().uppercase()
+        val asyncWrites = config.getBoolean("database.async_writes", true)
         try {
-            SchemaMigrator(
-                db = storage.connection,
-                migrations = listOf(
-                    Migration0_CreateInitialTables(),
-                    Migration1_AddWarpIconMeta(),
-                    Migration2_AddWarpAccessLevel(),
-                    Migration3_AddWarpGroups(),
-                    Migration4_CreateCoOwnerTable(),
-                    Migration5_CreateDiscoveryNotificationTables(),
-                    Migration6_AddWarpGroupIcon(),
-                    Migration7_AddWarpPaidCost(),
-                    Migration8_AddWarpSkinPaidCost(),
-                ),
-            ).migrateToLatest()
+            storage = when (databaseType) {
+                "SQLITE" -> openSqliteStorage(asyncWrites)
+                "MYSQL", "MARIADB" -> openMySqlStorage(asyncWrites)
+                else -> throw IllegalArgumentException("database.type must be SQLITE or MYSQL, not '$databaseType'")
+            }
         } catch (ex: Exception) {
-            logger.severe("Failed to migrate database: ${ex.message}")
+            logger.severe("Failed to open the $databaseType database: ${ex.message}")
             ex.printStackTrace()
             server.pluginManager.disablePlugin(this)
             return
         }
-        sqliteStorage.sanitizeOrphans()
+        storage.sanitizeOrphans()
 
         // Get command manager. If it can't start on this server the admin reload command is still registered
         commandManager = try {
@@ -242,6 +226,34 @@ class WaystoneWarps: JavaPlugin() {
         }
 
         logger.info("WaystoneWarps has been Enabled")
+    }
+
+    /** The SQLite file in the plugin folder, migrated to the latest schema. */
+    private fun openSqliteStorage(asyncWrites: Boolean): Storage {
+        val sqliteStorage = SQLiteStorage(this.dataFolder, this.logger, asyncWrites)
+        // Assigned before migrating so onDisable still saves and closes it if a migration fails
+        storage = sqliteStorage
+        SchemaMigrator(db = sqliteStorage.idb, migrations = SQLiteMigrations.all()).migrateToLatest()
+        return sqliteStorage
+    }
+
+    /** A MySQL or MariaDB database from the `database.mysql` section of config.yml. */
+    private fun openMySqlStorage(asyncWrites: Boolean): Storage {
+        val section = "database.mysql."
+        val settings = MySqlSettings.create(
+            host = config.getString(section + "host"),
+            port = config.getInt(section + "port", 3306),
+            database = config.getString(section + "database"),
+            username = config.getString(section + "username"),
+            password = config.getString(section + "password"),
+            tablePrefix = config.getString(section + "table_prefix", "waystones_"),
+            useSsl = config.getBoolean(section + "use_ssl", false),
+            poolSize = config.getInt(section + "pool_size", 4),
+            driver = config.getString(section + "driver", "AUTO"),
+            extraOptions = config.getString(section + "extra_url_options", ""),
+            importFromSqlite = config.getBoolean(section + "import_from_sqlite", true)
+        )
+        return MySqlStorage.open(settings, this.dataFolder, this.logger, asyncWrites)
     }
 
     override fun onDisable() {

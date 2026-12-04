@@ -28,18 +28,21 @@ class SQLiteStorage(
     private val dataFolder: File,
     private val logger: Logger = Logger.getLogger("WaystoneWarps"),
     asyncWrites: Boolean = true
-) : Storage<Database> {
+) : Storage {
     private val dbFile = File(dataFolder, "storage.sqlite")
     private val backupFolder = File(dataFolder, "backups")
-    override val connection: Database
+    /** The pooled SQLite library connection. The schema migrations use it directly. */
+    val idb: Database
+    override val connection: SqlDatabase
     override val writer: DatabaseWriter
 
     init {
         dataFolder.mkdirs()
         prepareFile()
         val options = DatabaseOptions.builder().sqlite(dbFile.path).build()
-        connection = PooledDatabaseOptions.builder().options(options).createHikariDatabase()
-        writer = DatabaseWriter(StatementRunner { sql, params -> connection.executeUpdate(sql, *params) }, asyncWrites, logger)
+        idb = PooledDatabaseOptions.builder().options(options).createHikariDatabase()
+        connection = IdbSqlDatabase(idb)
+        writer = DatabaseWriter(StatementRunner { sql, params -> idb.executeUpdate(sql, *params) }, asyncWrites, logger)
     }
 
     /** Check, recover if needed, switch to WAL, then back up. Never throws: a failure here must not stop the plugin. */
@@ -151,36 +154,8 @@ class SQLiteStorage(
 
     // --- Cleanup and shutdown --------------------------------------------------------------------------------
 
-    /**
-     * Removes rows that point at waystones or groups that no longer exist. Run after the migrations, so the tables
-     * exist. Each statement stands alone, and nothing is removed when there are no waystones at all (an empty table
-     * is more likely a problem than a real state, and is not worth deleting player data over).
-     */
-    fun sanitizeOrphans() {
-        try {
-            val warps = connection.getFirstRow("SELECT COUNT(*) AS total FROM warps;")?.getInt("total") ?: 0
-            if (warps == 0) return
-            val cleaned = linkedMapOf<String, Int>()
-            val steps = listOf(
-                "discoveries" to "DELETE FROM discoveries WHERE warpId NOT IN (SELECT id FROM warps);",
-                "whitelist entries" to "DELETE FROM whitelist WHERE warpId NOT IN (SELECT id FROM warps);",
-                "co-owners" to "DELETE FROM warp_coowners WHERE warpId NOT IN (SELECT id FROM warps);",
-                "notification settings" to "DELETE FROM discovery_notification_warps WHERE warpId NOT IN (SELECT id FROM warps);",
-                "group links" to "UPDATE warps SET groupId = NULL WHERE groupId IS NOT NULL AND groupId NOT IN (SELECT id FROM warp_groups);"
-            )
-            for ((label, sql) in steps) {
-                val changed = runCatching { connection.executeUpdate(sql) }
-                    .onFailure { logger.warning("Orphan cleanup of $label failed: ${it.message}") }
-                    .getOrDefault(0)
-                if (changed > 0) cleaned[label] = changed
-            }
-            if (cleaned.isNotEmpty()) {
-                logger.info("Removed leftover database rows: " + cleaned.entries.joinToString { "${it.value} ${it.key}" })
-            }
-        } catch (e: Exception) {
-            logger.warning("Orphan cleanup was skipped: ${e.message}")
-        }
-    }
+    /** See [OrphanCleaner]. Run after the migrations, so the tables exist. */
+    override fun sanitizeOrphans() = OrphanCleaner.run(connection, logger)
 
     /**
      * Saves the queued writes first, then folds the WAL back into the main file so a plain copy of storage.sqlite

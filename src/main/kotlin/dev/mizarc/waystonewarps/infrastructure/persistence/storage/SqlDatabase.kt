@@ -1,0 +1,65 @@
+package dev.mizarc.waystonewarps.infrastructure.persistence.storage
+
+/** The SQL flavours the plugin speaks. Only what the repositories cannot write the same way in both is listed. */
+enum class SqlDialect(
+    /** Inserts a row, or does nothing if the primary key already exists. Used as `$insertIgnore INTO table ...`. */
+    val insertIgnore: String
+) {
+    SQLITE("INSERT OR IGNORE"),
+    MYSQL("INSERT IGNORE")
+}
+
+/**
+ * The table names. [prefix] is empty for SQLite and the configured `table_prefix` for MySQL, so the plugin can share
+ * a MySQL database with other plugins without clashing on names such as `warps` or `whitelist`.
+ */
+class Tables(val prefix: String = "") {
+    init {
+        require(PREFIX.matches(prefix)) { "Table prefix may only contain letters, digits and underscores (max 32), not '$prefix'" }
+    }
+
+    val schemaVersion = "${prefix}schema_version"
+    val warps = "${prefix}warps"
+    val discoveries = "${prefix}discoveries"
+    val whitelist = "${prefix}whitelist"
+    val warpGroups = "${prefix}warp_groups"
+    val warpCoOwners = "${prefix}warp_coowners"
+    val notificationWarps = "${prefix}discovery_notification_warps"
+    val notificationModes = "${prefix}discovery_notification_modes"
+
+    companion object {
+        private val PREFIX = Regex("[A-Za-z0-9_]{0,32}")
+        val DEFAULT = Tables("")
+    }
+}
+
+/**
+ * What the repositories need from a database: queries, single statements and batches. Parameters may be UUIDs,
+ * Instants, enums, booleans, numbers, strings or null; each implementation converts them for its driver.
+ */
+interface SqlDatabase {
+    val tables: Tables
+    val dialect: SqlDialect
+
+    fun getResults(sql: String, vararg params: Any?): List<SqlRow>
+
+    fun getFirstRow(sql: String, vararg params: Any?): SqlRow? = getResults(sql, *params).firstOrNull()
+
+    /** Runs an INSERT, UPDATE, DELETE or DDL statement. Returns the number of rows changed. */
+    fun executeUpdate(sql: String, vararg params: Any?): Int
+
+    /** Runs the same statement once per row of [rows]. Returns how many rows were sent. */
+    fun executeBatch(sql: String, rows: List<List<Any?>>): Int {
+        for (row in rows) executeUpdate(sql, *row.toTypedArray())
+        return rows.size
+    }
+}
+
+/** A [SqlDatabase] that can group statements into one transaction and hold a server-wide lock. */
+interface TransactionalSqlDatabase : SqlDatabase {
+    /** Runs [block] on one connection. Everything it does is committed together, or undone if it throws. */
+    fun <T> inTransaction(block: (SqlDatabase) -> T): T
+
+    /** Runs [block] while holding the named lock, so two servers cannot change the schema at once. */
+    fun <T> withLock(name: String, timeoutSeconds: Int, block: () -> T): T
+}

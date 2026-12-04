@@ -6,7 +6,7 @@
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 5
+config_version: 6
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -393,11 +393,46 @@ bedrock:
 # Database
 # ----------------------------------------------------------------------------------------------------------------
 database:
+  # Where waystones are stored.
+  #   SQLITE - A file in the plugin folder (storage.sqlite). Needs no setup. This is the default.
+  #   MYSQL  - A MySQL or MariaDB server, set up in the "mysql" section below.
+  # Restart the server to apply a change. Changing this does not move existing data by itself: a new MySQL database
+  # is filled from storage.sqlite automatically the first time (see import_from_sqlite). If the database cannot be
+  # opened the plugin turns itself off rather than run without saving, and never switches to SQLITE on its own.
+  type: SQLITE
+
   # How changes are saved to the database. Everything is kept in memory and only changes are written, so this decides
-  # whether the thread that makes a change (a region thread on Folia, the main thread on Paper) waits for the disk.
-  #   true  - Changes are saved by a separate thread, in the order they were made. Nothing waits for the disk. A write
-  #           that fails for a temporary reason (database busy) is retried until it works, and one that fails for good
-  #           is logged at SEVERE and skipped. Pending writes are saved when the server stops.
+  # whether the thread that makes a change (a region thread on Folia, the main thread on Paper) waits for the database.
+  #   true  - Changes are saved by a separate thread, in the order they were made. Nothing waits for the database. A
+  #           write that fails for a temporary reason (database busy, connection lost) is retried until it works, and
+  #           one that fails for good is logged at SEVERE and skipped. Pending writes are saved when the server stops.
+  #           Strongly recommended for MYSQL, where every write is a network round trip.
   #   false - Changes are saved immediately by the thread that made them (how versions before this option worked).
   # Restart the server to apply a change. true or false.
   async_writes: true
+
+  # Only used when type is MYSQL. Written for MySQL 8 and MariaDB 10.x.
+  # Do NOT point two running servers at the same database AND the same table_prefix: each server keeps its own copy in
+  # memory and would not see the other's changes. Servers that share one database need different prefixes.
+  mysql:
+    host: localhost
+    port: 3306
+    # The database (schema) must already exist. The tables are created automatically.
+    database: waystones
+    username: waystones
+    password: ""
+    # Put in front of every table name, so the database can be shared with other plugins. Letters, digits and
+    # underscores only, up to 32 characters. Cannot be changed later without renaming the tables by hand.
+    table_prefix: waystones_
+    # Encrypts the connection. The server certificate is not checked. Needed by some hosts.
+    use_ssl: false
+    # Connections kept for this plugin, 2 to 32. Writes use one at a time, so the default is plenty.
+    pool_size: 4
+    # AUTO uses the MySQL driver if the server has it, otherwise the MariaDB driver. Set MYSQL or MARIADB to force one.
+    driver: AUTO
+    # Extra options for the connection URL, for example: serverTimezone=UTC&tcpKeepAlive=true
+    extra_url_options: ""
+    # The first time the plugin starts against an EMPTY MySQL database, copy everything from storage.sqlite into it.
+    # storage.sqlite is only read, never changed or deleted. If the copy fails, nothing is imported and the plugin
+    # stops with the reason; fix it or set this to false to start with an empty database.
+    import_from_sqlite: true

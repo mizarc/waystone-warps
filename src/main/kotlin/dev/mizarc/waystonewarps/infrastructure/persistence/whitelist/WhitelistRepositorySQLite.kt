@@ -1,6 +1,5 @@
 package dev.mizarc.waystonewarps.infrastructure.persistence.whitelist
 
-import co.aikar.idb.Database
 import dev.mizarc.waystonewarps.domain.whitelist.Whitelist
 import dev.mizarc.waystonewarps.domain.whitelist.WhitelistRepository
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
@@ -8,7 +7,8 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-class WhitelistRepositorySQLite(private val storage: Storage<Database>): WhitelistRepository {
+class WhitelistRepositorySQLite(private val storage: Storage): WhitelistRepository {
+    private val t = storage.connection.tables
     private val whitelistMap = ConcurrentHashMap<UUID, MutableSet<UUID>>()
 
     init {
@@ -33,7 +33,7 @@ class WhitelistRepositorySQLite(private val storage: Storage<Database>): Whiteli
 
     override fun add(whitelist: Whitelist) {
         storage.writer.write("whitelist ${whitelist.playerId} on ${whitelist.warpId}",
-            "INSERT INTO whitelist (warpId, playerId, creationTime) VALUES (?, ?, ?);",
+            "INSERT INTO ${t.whitelist} (warpId, playerId, creationTime) VALUES (?, ?, ?);",
             listOf(whitelist.warpId, whitelist.playerId, Instant.now())
         ) {
             whitelistMap.computeIfAbsent(whitelist.warpId) { ConcurrentHashMap.newKeySet<UUID>() }.add(whitelist.playerId)
@@ -42,7 +42,7 @@ class WhitelistRepositorySQLite(private val storage: Storage<Database>): Whiteli
 
     override fun remove(warpId: UUID, playerId: UUID) {
         storage.writer.write("remove whitelist $playerId on $warpId",
-            "DELETE FROM whitelist WHERE warpId=? AND playerId=?", listOf(warpId, playerId)
+            "DELETE FROM ${t.whitelist} WHERE warpId=? AND playerId=?", listOf(warpId, playerId)
         ) {
             whitelistMap[warpId]?.remove(playerId)
             if (whitelistMap[warpId]?.isEmpty() == true) {
@@ -52,13 +52,13 @@ class WhitelistRepositorySQLite(private val storage: Storage<Database>): Whiteli
     }
 
     override fun removeByWarp(warpId: UUID) {
-        storage.writer.write("remove whitelist of $warpId", "DELETE FROM whitelist WHERE warpId=?", listOf(warpId)) {
+        storage.writer.write("remove whitelist of $warpId", "DELETE FROM ${t.whitelist} WHERE warpId=?", listOf(warpId)) {
             whitelistMap.remove(warpId)
         }
     }
 
     private fun preload() {
-        val results = storage.connection.getResults("SELECT * FROM whitelist;")
+        val results = storage.connection.getResults("SELECT * FROM ${t.whitelist};")
         for (result in results) {
             val warpId = UUID.fromString(result.getString("warpId"))
             val playerId = UUID.fromString(result.getString("playerId"))
