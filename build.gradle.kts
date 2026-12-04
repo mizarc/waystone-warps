@@ -56,6 +56,8 @@ repositories {
 }
 
 dependencies {
+    testImplementation("org.xerial:sqlite-jdbc:3.47.1.0")
+    testImplementation("com.zaxxer:HikariCP:7.0.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     testImplementation(kotlin("test"))
     compileOnly("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
