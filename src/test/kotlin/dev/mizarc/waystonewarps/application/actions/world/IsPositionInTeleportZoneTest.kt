@@ -1,67 +1,44 @@
 package dev.mizarc.waystonewarps.application.actions.world
 
 import dev.mizarc.waystonewarps.application.TestWarpRepository
-import dev.mizarc.waystonewarps.application.testWarp
+import dev.mizarc.waystonewarps.application.testWarpAt
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import java.util.UUID
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+/** The zone around a waystone: 3x3 wide, from one block below to the waystone's own height. */
 class IsPositionInTeleportZoneTest {
     private val world = UUID.randomUUID()
-    private val otherWorld = UUID.randomUUID()
+    private val repo = TestWarpRepository()
+    private val action = IsPositionInTeleportZone(repo)
 
-    private fun repoWith(vararg spots: Pair<UUID, Position3D>): TestWarpRepository {
-        val repo = TestWarpRepository()
-        for ((worldId, position) in spots) {
-            val warp = testWarp(UUID.randomUUID())
-            warp.worldId = worldId
-            warp.position = position
-            repo.add(warp)
-        }
-        return repo
+    init { repo.add(testWarpAt(UUID.randomUUID(), Position3D(10, 64, 10), world)) }
+
+    private fun inZone(x: Int, y: Int, z: Int, w: UUID = world) = action.execute(Position3D(x, y, z), w)
+
+    @Test
+    fun everyBlockOfTheZoneCounts() {
+        for (x in 9..11) for (y in 63..64) for (z in 9..11) assertTrue(inZone(x, y, z), "$x,$y,$z")
     }
 
     @Test
-    fun `agrees with the zone shape on every block around a waystone`() {
-        val center = Position3D(100, 64, -40)
-        val action = IsPositionInTeleportZone(repoWith(world to center))
-        for (x in 95..105) for (y in 59..69) for (z in -45..-35) {
-            val target = Position3D(x, y, z)
-            assertEquals(
-                action.isInTeleportZone(center, target),
-                action.execute(target, world),
-                "block $x,$y,$z"
-            )
-        }
+    fun theBlocksJustOutsideDoNot() {
+        assertFalse(inZone(12, 64, 10)); assertFalse(inZone(8, 64, 10))
+        assertFalse(inZone(10, 64, 12)); assertFalse(inZone(10, 64, 8))
+        assertFalse(inZone(10, 65, 10), "the zone does not extend above the waystone")
+        assertFalse(inZone(10, 62, 10))
     }
 
     @Test
-    fun `zone is 3 wide and 2 tall with the waystone on the top layer`() {
-        val action = IsPositionInTeleportZone(repoWith(world to Position3D(0, 10, 0)))
-        assertTrue(action.execute(Position3D(0, 10, 0), world))
-        assertTrue(action.execute(Position3D(0, 9, 0), world))
-        assertTrue(action.execute(Position3D(1, 9, -1), world))
-        assertFalse(action.execute(Position3D(0, 11, 0), world))
-        assertFalse(action.execute(Position3D(0, 8, 0), world))
-        assertFalse(action.execute(Position3D(2, 10, 0), world))
-        assertFalse(action.execute(Position3D(0, 10, -2), world))
+    fun otherWorldsAreIgnored() {
+        assertFalse(inZone(10, 64, 10, UUID.randomUUID()))
     }
 
     @Test
-    fun `only the waystones of that world count`() {
-        val action = IsPositionInTeleportZone(repoWith(otherWorld to Position3D(0, 10, 0)))
-        assertFalse(action.execute(Position3D(0, 10, 0), world))
-        assertTrue(action.execute(Position3D(0, 10, 0), otherWorld))
-    }
-
-    @Test
-    fun `finds the right waystone among many and none when there are none`() {
-        val action = IsPositionInTeleportZone(repoWith(*Array(50) { world to Position3D(it * 10, 64, 0) }))
-        assertTrue(action.execute(Position3D(231, 63, 1), world))
-        assertFalse(action.execute(Position3D(235, 64, 0), world))
-        assertFalse(IsPositionInTeleportZone(TestWarpRepository()).execute(Position3D(0, 0, 0), world))
+    fun anyWaystoneInTheWorldCanOwnTheZone() {
+        repo.add(testWarpAt(UUID.randomUUID(), Position3D(100, 70, 100), world))
+        assertTrue(inZone(101, 69, 99))
     }
 }

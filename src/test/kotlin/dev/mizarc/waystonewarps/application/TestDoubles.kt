@@ -63,14 +63,17 @@ class TestConfig : ConfigService {
     override fun worldNameEnabled() = true
     override fun bossBarEnabled() = true
     override fun warpGroupsEnabled() = true
-    override fun getWarpMoveRadius() = 10.0
+    var moveRadius = 10.0
+    override fun getWarpMoveRadius() = moveRadius
 }
 
 class TestAttributes(var warpLimit: Int = 1) : PlayerAttributeService {
+    var teleportTimer = 0
+    var teleportCooldown = 0
     override fun getWarpLimit(playerId: UUID) = warpLimit
     override fun getTeleportCost(playerId: UUID, worldName: String?) = 0.0
-    override fun getTeleportTimer(playerId: UUID) = 0
-    override fun getTeleportCooldown(playerId: UUID) = 0
+    override fun getTeleportTimer(playerId: UUID) = teleportTimer
+    override fun getTeleportCooldown(playerId: UUID) = teleportCooldown
 }
 
 class TestPayments : PaymentService {
@@ -133,6 +136,8 @@ class TestDiscoveries : DiscoveryRepository {
 /** Records every structure, particle, hologram and event call, and can be told to fail one of them. */
 class TestWorldEffects : StructureBuilderService, StructureParticleService, HologramService, WarpEventPublisher {
     val calls = mutableListOf<String>()
+    var lastModified: Pair<Warp, Warp>? = null  // (old, new) from the last warpModified
+    var lastDeleted: Warp? = null
     var failOnSpawnStructure: RuntimeException? = null
     var failOnRemoveHologram: RuntimeException? = null
 
@@ -146,12 +151,16 @@ class TestWorldEffects : StructureBuilderService, StructureParticleService, Holo
     override fun updateHologram(warp: Warp) { calls += "updateHologram" }
     override fun removeHologram(warp: Warp) { calls += "removeHologram"; failOnRemoveHologram?.let { throw it } }
     override fun warpCreated(warp: Warp) { calls += "warpCreated" }
-    override fun warpDeleted(warp: Warp) { calls += "warpDeleted" }
+    override fun warpDeleted(warp: Warp) { calls += "warpDeleted"; lastDeleted = warp }
     override fun warpDiscovered(playerId: UUID, warpId: UUID) { calls += "warpDiscovered" }
-    override fun warpModified(oldWarp: Warp, newWarp: Warp) { calls += "warpModified" }
+    override fun warpModified(oldWarp: Warp, newWarp: Warp) { calls += "warpModified"; lastModified = oldWarp to newWarp }
     override fun warpTeleported(playerId: UUID, warp: Warp) { calls += "warpTeleported" }
     override fun warpUsed(playerId: UUID, warp: Warp) { calls += "warpUsed" }
 }
+
+/** A waystone at [position] in [world], for tests where the place matters. */
+fun testWarpAt(owner: UUID, position: Position3D, world: UUID = UUID.randomUUID(), name: String = "w" + UUID.randomUUID()) =
+    Warp(world, owner, position, name, "LODESTONE")
 
 /** A waystone owned by [owner] with a unique name, for filling a repository up to a player's limit. */
 fun testWarp(owner: UUID, name: String = "w" + UUID.randomUUID()) =
