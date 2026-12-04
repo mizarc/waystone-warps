@@ -17,6 +17,7 @@ import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
 import java.util.UUID
+import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -172,5 +173,28 @@ class UpdateWarpSkinTest {
         assertEquals(UpdateWarpSkinResult.SkinNotValid, action.execute(player, warp.id, "NOPE"))
         assertEquals(UpdateWarpSkinResult.WarpNotFound, action.execute(player, UUID.randomUUID(), "LOGS"))
         assertTrue(pay.charged.isEmpty() && pay.refunded.isEmpty())
+    }
+
+    @Test
+    fun paidSkinAppliedInCreativeRefundsNothingWhenSwappedLater() {
+        val (warp, pay, action) = fixture("FREEONE")
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "LOGS", free = true))
+        assertNull(warp.skinPaidCost)
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "FREEONE"))
+        assertTrue(pay.charged.isEmpty() && pay.refunded.isEmpty())
+    }
+
+    // Known bug (CLAUDE.md work queue, step 2): a SELF skin applied in creative stores nothing, and a null record on a
+    // SELF skin is read as "the player paid one of its block", so a later survival swap hands out a free block.
+    // Remove @Ignore once creative changes record an explicit "nothing paid" marker.
+    @Ignore("known bug: creative-applied SELF skin is refunded as if paid for")
+    @Test
+    fun creativeSelfSkinGivesNoRefundWhenSwappedLater() {
+        val (warp, pay, action) = fixture("FREEONE")
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "SELFA", free = true))
+        assertTrue(pay.charged.isEmpty())
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "SELFB", viaSlab = true))
+        assertEquals("SELFB", pay.charged.single().item)
+        assertTrue(pay.refunded.isEmpty(), "the creative skin was never paid for, so nothing may be given back: ${pay.refunded}")
     }
 }

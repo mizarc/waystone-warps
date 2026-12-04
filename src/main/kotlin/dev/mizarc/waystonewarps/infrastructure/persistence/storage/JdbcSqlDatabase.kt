@@ -146,7 +146,7 @@ class JdbcSqlDatabase(
      */
     override fun <T> withLock(name: String, timeoutSeconds: Int, block: () -> T): T =
         dataSource.connection.use { connection ->
-            val acquired = Jdbc.query(connection, "SELECT GET_LOCK(?, ?) AS acquired", arrayOf(name, timeoutSeconds))
+            val acquired = Jdbc.query(connection, "SELECT GET_LOCK(?, ?) AS acquired", arrayOf<Any?>(name, timeoutSeconds))
                 .firstOrNull()?.getInt("acquired") ?: 0
             if (acquired != 1) {
                 throw IllegalStateException(
