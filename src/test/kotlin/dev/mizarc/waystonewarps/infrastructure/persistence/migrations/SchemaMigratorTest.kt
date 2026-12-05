@@ -161,18 +161,18 @@ class SchemaMigratorTest {
 
     @Test
     fun aMigrationThatFailsLeavesTheVersionAndTablesAsTheyWere() {
-        val db = newDb()
-        val storage = db.open()
+        val testDb = newDb()
+        val storage = testDb.open()
         val broken = object : Migration {
             override val fromVersion = latest
             override val toVersion = latest + 1
-            override fun migrate(target: Database) {
-                target.executeUpdate("CREATE TABLE half_done (x INTEGER)")
+            override fun migrate(db: Database) {
+                db.executeUpdate("CREATE TABLE half_done (x INTEGER)")
                 throw IllegalStateException("boom")
             }
         }
 
-        assertFailsWith<IllegalStateException> { db.migrate(storage, SQLiteMigrations.all() + broken) }
+        assertFailsWith<IllegalStateException> { testDb.migrate(storage, SQLiteMigrations.all() + broken) }
 
         assertEquals(latest, version(storage))
         assertTrue("half_done" !in schema(storage).keys, "the failed migration's table was kept")

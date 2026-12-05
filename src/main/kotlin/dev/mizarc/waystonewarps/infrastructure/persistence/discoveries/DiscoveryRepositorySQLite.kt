@@ -96,7 +96,8 @@ class DiscoveryRepositorySQLite(private val storage: Storage): DiscoveryReposito
                 val playerId = UUID.fromString(result.getString("playerId"))
                 val discoveredTime = Instant.parse(result.getString("discoveredTime"))
                 val lastVisitedTime = Instant.parse(result.getString("lastVisitedTime"))
-                val isFavourite = (result.getInt("isFavourite") ?: 0) != 0
+                // A missing flag means "not a favourite". Some drivers throw on a NULL number instead of returning null
+                val isFavourite = (runCatching { result.getInt("isFavourite") }.getOrNull() ?: 0) != 0
                 val discovery = Discovery(warpId, playerId, discoveredTime, lastVisitedTime, isFavourite)
                 val foundDiscoveries = discoveries.getOrPut(playerId) { ConcurrentHashMap.newKeySet<Discovery>() }
                 foundDiscoveries.add(discovery)

@@ -185,19 +185,32 @@ abstract class RepositoryContractTest {
     @Test
     fun aDiscoveryRowWithBrokenValuesIsSkippedAndTheRestStillLoad() {
         val player = UUID.randomUUID()
-        val good = UUID.randomUUID(); val noTimes = UUID.randomUUID(); val badTime = UUID.randomUUID(); val noFlag = UUID.randomUUID()
+        val good = UUID.randomUUID(); val noTimes = UUID.randomUUID(); val badTime = UUID.randomUUID()
         DiscoveryRepositorySQLite(storage).add(Discovery(good, player, Instant.now()))
         val insert = "INSERT INTO ${t.discoveries} (warpId, playerId, discoveredTime, lastVisitedTime, isFavourite) VALUES (?, ?, ?, ?, ?)"
         val now = Instant.now().toString()
         storage.connection.executeUpdate(insert, noTimes.toString(), player.toString(), null, null, 0)
         storage.connection.executeUpdate(insert, badTime.toString(), player.toString(), now, "yesterday", 0)
         storage.connection.executeUpdate(insert, "not-a-uuid", player.toString(), now, now, 0)
-        storage.connection.executeUpdate(insert, noFlag.toString(), player.toString(), now, now, null)
+        assertEquals(4, rows(t.discoveries), "setup: all four rows were inserted")
 
         val reloaded = DiscoveryRepositorySQLite(storage)
 
-        assertEquals(setOf(good, noFlag), reloaded.getByPlayer(player).map { it.warpId }.toSet())
-        assertFalse(assertNotNull(reloaded.getByWarpAndPlayer(noFlag, player)).isFavourite, "a missing flag means not a favourite")
+        assertEquals(setOf(good), reloaded.getByPlayer(player).map { it.warpId }.toSet())
+    }
+
+    @Test
+    fun aDiscoveryWithNoFavouriteFlagLoadsAsNotAFavourite() {
+        val player = UUID.randomUUID(); val warp = UUID.randomUUID()
+        val now = Instant.now().toString()
+        storage.connection.executeUpdate(
+            "INSERT INTO ${t.discoveries} (warpId, playerId, discoveredTime, lastVisitedTime, isFavourite) VALUES (?, ?, ?, ?, ?)",
+            warp.toString(), player.toString(), now, now, null)
+        assertEquals(1, rows(t.discoveries), "setup: the row was inserted")
+
+        val loaded = assertNotNull(DiscoveryRepositorySQLite(storage).getByWarpAndPlayer(warp, player))
+
+        assertFalse(loaded.isFavourite)
     }
 
     @Test
