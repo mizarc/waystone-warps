@@ -40,7 +40,7 @@ class JdbcSqlDatabaseTest {
                 "setInt" to listOf(5, 1),
                 "setInt" to listOf(6, 0),
                 "setInt" to listOf(7, 7),
-                "setLong" to listOf(8, 8L),
+                "setLong" to listOf<Any?>(8, 8L),
                 "setNull" to listOf(9, Types.VARCHAR),
                 "setDouble" to listOf(10, 1.5),
                 "setString" to listOf(11, "sb")

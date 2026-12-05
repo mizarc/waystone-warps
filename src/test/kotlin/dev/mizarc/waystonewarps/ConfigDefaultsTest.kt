@@ -1,0 +1,81 @@
+package dev.mizarc.waystonewarps
+
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * The defaults the changelog promises, read straight from the shipped config.yml. A default that drifts (a rebalance
+ * switched on, a menu hidden) would change every server that never edited its config, so each one is pinned here.
+ */
+class ConfigDefaultsTest {
+    private val lines: List<String> by lazy {
+        val file = File("src/main/resources/config.yml")
+        assertTrue(file.isFile, "config.yml not found; the tests must run from the project folder")
+        file.readLines()
+    }
+
+    private fun scalar(text: String) = text.substringBefore(" #").trim().trim('"')
+
+    private fun top(key: String): String {
+        val line = lines.firstOrNull { it.startsWith("$key:") } ?: error("config.yml has no top-level key '$key'")
+        return scalar(line.substringAfter(':'))
+    }
+
+    private fun sectionLines(name: String): List<String> =
+        lines.dropWhile { it != "$name:" }.drop(1).takeWhile { it.isBlank() || it.startsWith(" ") || it.startsWith("#") }
+
+    private fun nested(section: String, key: String): String {
+        val line = sectionLines(section).firstOrNull { it.startsWith("  $key:") }
+            ?: error("config.yml has no '$key' under '$section'")
+        return scalar(line.substringAfter(':'))
+    }
+
+    private fun listUnder(section: String, key: String): List<String> =
+        sectionLines(section).dropWhile { !it.startsWith("  $key:") }.drop(1)
+            .takeWhile { it.trim().startsWith("- ") }.map { it.trim().removePrefix("- ").trim() }
+
+    // 1.5.0 rebalances ship switched off
+
+    @Test
+    fun theRebalancesAreOffByDefault() {
+        assertEquals("0", top("maximum_warp_limit"), "0 keeps the original hard limit")
+        assertEquals("false", top("teleport_cost_dimension_scaling"))
+    }
+
+    @Test
+    fun theDimensionMultipliersMatchTheChangelog() {
+        assertEquals(8.0, top("teleport_cost_nether_multiplier").toDouble())
+        assertEquals(16.0, top("teleport_cost_end_multiplier").toDouble())
+    }
+
+    @Test
+    fun warpGroupsAndTheWarpMenuViaTheWaystoneAreOnByDefault() {
+        assertEquals("true", top("warp_groups_enabled"))
+        assertEquals("true", top("warps_menu_via_waystone"))
+    }
+
+    @Test
+    fun theMoveRadiusIs500BlocksByDefault() {
+        assertEquals(500.0, top("warp_move_radius").toDouble())
+    }
+
+    @Test
+    fun theDefaultSkinPackIsEnabledAndAFallbackSkinIsNamed() {
+        assertEquals(listOf("default"), listUnder("skin_packs", "skin_packs").ifEmpty {
+            lines.dropWhile { it != "skin_packs:" }.drop(1).takeWhile { it.trim().startsWith("- ") }
+                .map { it.trim().removePrefix("- ").trim() }
+        })
+        assertTrue(top("default_waystone_skin").isNotBlank(), "the fallback skin must not be blank")
+    }
+
+    // 1.1.3 BlueMap
+
+    @Test
+    fun blueMapIsOnShowsOnlyPublicAndGlobalAndHidesWhenFarOut() {
+        assertEquals("true", nested("bluemap", "enabled"))
+        assertEquals(listOf("PUBLIC", "GLOBAL"), listUnder("bluemap", "show_access_levels"), "private waystones must stay hidden")
+        assertEquals(16000, nested("bluemap", "hide_when_zoomed_out_blocks").toInt())
+    }
+}
