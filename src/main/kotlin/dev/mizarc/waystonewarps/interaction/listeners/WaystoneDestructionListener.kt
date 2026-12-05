@@ -5,6 +5,7 @@ import dev.mizarc.waystonewarps.application.actions.cost.RefundExtraWarpCost
 import dev.mizarc.waystonewarps.application.actions.world.BreakWarpBlock
 import dev.mizarc.waystonewarps.application.services.PaymentService
 import dev.mizarc.waystonewarps.application.services.scheduling.SchedulerService
+import dev.mizarc.waystonewarps.interaction.utils.BreakPermission
 import dev.mizarc.waystonewarps.interaction.utils.CostText
 import dev.mizarc.waystonewarps.application.actions.world.GetWarpAtPosition
 import dev.mizarc.waystonewarps.application.results.BreakWarpResult
@@ -54,7 +55,7 @@ class WaystoneDestructionListener: Listener, KoinComponent {
             val existingWarp = getWarpAtPosition.execute(position, event.block.world.uid) ?: continue
 
             // Only the warp owner or players with bypass permission can break a waystone
-            if (existingWarp.playerId != event.player.uniqueId && !event.player.hasPermission("waystonewarps.bypass.break")) {
+            if (!BreakPermission.mayBreak(event.player.uniqueId, existingWarp.playerId, event.player.hasPermission(BreakPermission.BYPASS))) {
                 event.isCancelled = true
                 event.player.sendActionBar(
                     Component.text(localizationProvider.get(event.player.uniqueId, LocalizationKeys.FEEDBACK_WAYSTONE_NOT_OWNER))
