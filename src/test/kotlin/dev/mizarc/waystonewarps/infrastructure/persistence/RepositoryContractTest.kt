@@ -115,7 +115,90 @@ abstract class RepositoryContractTest {
         assertEquals(fine.snapshot(), assertNotNull(reloaded.getById(fine.id)).snapshot())
     }
 
+    private fun warpOf(owner: UUID, world: UUID, name: String, x: Int) =
+        Warp(UUID.randomUUID(), owner, Instant.now(), name, world, Position3D(x, 64, 0), "LODESTONE", IconMeta(), "STONE", WarpAccess.PUBLIC, null)
+
+    @Test
+    fun warpsCanBeFoundByPlayerWorldAndNameAfterAReload() {
+        val alice = UUID.randomUUID(); val bob = UUID.randomUUID()
+        val overworld = UUID.randomUUID(); val nether = UUID.randomUUID()
+        val aliceHome = savedWarp(warpOf(alice, overworld, "Home", 1))
+        val aliceFarm = savedWarp(warpOf(alice, nether, "Farm", 2))
+        val bobHome = savedWarp(warpOf(bob, overworld, "home", 3))
+
+        val reloaded = warps()
+        assertEquals(3, reloaded.getAll().size)
+        assertEquals(setOf(aliceHome.id, aliceFarm.id), reloaded.getByPlayer(alice).map { it.id }.toSet())
+        assertEquals(setOf(aliceHome.id, bobHome.id), reloaded.getByWorld(overworld).map { it.id }.toSet())
+        assertEquals(aliceHome.id, reloaded.getByName(alice, "HOME")?.id, "names match without regard to case")
+        assertEquals(bobHome.id, reloaded.getByName(bob, "home")?.id, "and only among that player's waystones")
+        assertNull(reloaded.getByName(alice, "Farmhouse"))
+    }
+
+    @Test
+    fun aMovedWarpFreesItsOldBlockAfterAReload() {
+        val repo = warps()
+        val warp = simpleWarp(x = 10).also { repo.add(it) }
+        val oldPosition = warp.position
+        val newPosition = Position3D(500, 70, -3)
+
+        warp.position = newPosition // callers change the waystone in place, then save it
+        repo.update(warp)
+
+        for (view in listOf(repo, warps())) {
+            assertEquals(warp.id, view.getByPosition(newPosition, warp.worldId)?.id)
+            assertNull(view.getByPosition(oldPosition, warp.worldId), "the old block still points at the waystone")
+        }
+    }
+
+    @Test
+    fun damagedLinksAndNotificationModesLoadAsEmptyInsteadOfBlockingStartup() {
+        val warp = savedWarp(simpleWarp(groupId = UUID.randomUUID()))
+        val player = UUID.randomUUID()
+        storage.connection.executeUpdate("UPDATE ${t.warps} SET groupId=? WHERE id=?", "not-a-uuid", warp.id)
+        storage.connection.executeUpdate(
+            "INSERT INTO ${t.notificationModes} (playerId, mode) VALUES (?, ?)", player.toString(), "SHOUTING")
+
+        val loaded = assertNotNull(warps().getById(warp.id))
+        assertNull(loaded.groupId)
+        assertEquals(warp.name, loaded.name)
+        assertEquals(NotificationMode.DEFAULT, DiscoveryNotificationRepositorySQLite(storage).getMode(player))
+    }
+
     // --- Discoveries -----------------------------------------------------------------------------------------
+
+    @Test
+    fun discoveriesAreListedPerWarpAndPerPlayerAfterAReload() {
+        val first = UUID.randomUUID(); val second = UUID.randomUUID()
+        val alice = UUID.randomUUID(); val bob = UUID.randomUUID()
+        val repo = DiscoveryRepositorySQLite(storage)
+        repo.add(Discovery(first, alice, Instant.now()))
+        repo.add(Discovery(second, alice, Instant.now()))
+        repo.add(Discovery(first, bob, Instant.now()))
+
+        val reloaded = DiscoveryRepositorySQLite(storage)
+        assertEquals(setOf(first, second), reloaded.getByPlayer(alice).map { it.warpId }.toSet())
+        assertEquals(setOf(alice, bob), reloaded.getByWarp(first).map { it.playerId }.toSet())
+        assertTrue(reloaded.getByPlayer(UUID.randomUUID()).isEmpty())
+    }
+
+    @Test
+    fun aDiscoveryRowWithBrokenValuesIsSkippedAndTheRestStillLoad() {
+        val player = UUID.randomUUID()
+        val good = UUID.randomUUID(); val noTimes = UUID.randomUUID(); val badTime = UUID.randomUUID(); val noFlag = UUID.randomUUID()
+        DiscoveryRepositorySQLite(storage).add(Discovery(good, player, Instant.now()))
+        val insert = "INSERT INTO ${t.discoveries} (warpId, playerId, discoveredTime, lastVisitedTime, isFavourite) VALUES (?, ?, ?, ?, ?)"
+        val now = Instant.now().toString()
+        storage.connection.executeUpdate(insert, noTimes.toString(), player.toString(), null, null, 0)
+        storage.connection.executeUpdate(insert, badTime.toString(), player.toString(), now, "yesterday", 0)
+        storage.connection.executeUpdate(insert, "not-a-uuid", player.toString(), now, now, 0)
+        storage.connection.executeUpdate(insert, noFlag.toString(), player.toString(), now, now, null)
+
+        val reloaded = DiscoveryRepositorySQLite(storage)
+
+        assertEquals(setOf(good, noFlag), reloaded.getByPlayer(player).map { it.warpId }.toSet())
+        assertFalse(assertNotNull(reloaded.getByWarpAndPlayer(noFlag, player)).isFavourite, "a missing flag means not a favourite")
+    }
 
     @Test
     fun discoveryRoundTripsAndDuplicateIsIgnored() {

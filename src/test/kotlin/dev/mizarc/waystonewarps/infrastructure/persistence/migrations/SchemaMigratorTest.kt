@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.infrastructure.persistence.migrations
 
+import co.aikar.idb.Database
 import dev.mizarc.waystonewarps.domain.discoveries.Discovery
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import IconMeta
@@ -138,6 +139,43 @@ class SchemaMigratorTest {
         db.migrate(storage)
         assertEquals(latest, version(storage))
         assertEquals("keep", WarpRepositorySQLite(storage).getById(warp.id)?.name)
+    }
+
+    @Test
+    fun everyOldSchemaWithoutAVersionTableIsRecognisedAndUpgraded() {
+        // Databases from before schema_version existed: the version is worked out from which tables and columns are there
+        val fresh = newDb().open()
+        val all = SQLiteMigrations.all()
+        for (from in 0 until all.size - 1) {
+            val db = newDb()
+            val storage = db.open(all.take(from + 1))
+            assertEquals(from, version(storage))
+            storage.connection.executeUpdate("DROP TABLE schema_version")
+
+            db.migrate(storage)
+
+            assertEquals(latest, version(storage), "upgrading from schema $from")
+            assertEquals(schema(fresh), schema(storage), "upgrading from schema $from")
+        }
+    }
+
+    @Test
+    fun aMigrationThatFailsLeavesTheVersionAndTablesAsTheyWere() {
+        val db = newDb()
+        val storage = db.open()
+        val broken = object : Migration {
+            override val fromVersion = latest
+            override val toVersion = latest + 1
+            override fun migrate(target: Database) {
+                target.executeUpdate("CREATE TABLE half_done (x INTEGER)")
+                throw IllegalStateException("boom")
+            }
+        }
+
+        assertFailsWith<IllegalStateException> { db.migrate(storage, SQLiteMigrations.all() + broken) }
+
+        assertEquals(latest, version(storage))
+        assertTrue("half_done" !in schema(storage).keys, "the failed migration's table was kept")
     }
 
     @Test

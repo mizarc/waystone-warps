@@ -7,6 +7,7 @@ import java.sql.SQLException
 import java.time.Instant
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
+import java.util.logging.Logger
 
 class DiscoveryRepositorySQLite(private val storage: Storage): DiscoveryRepository {
     private val t = storage.connection.tables
@@ -89,18 +90,20 @@ class DiscoveryRepositorySQLite(private val storage: Storage): DiscoveryReposito
     private fun preload() {
         val results = storage.connection.getResults("SELECT * FROM ${t.discoveries}")
         for (result in results) {
-            val warpId = UUID.fromString(result.getString("warpId"))
-            val playerId = UUID.fromString(result.getString("playerId"))
-            val discoveredTime = Instant.parse(result.getString("discoveredTime"))
-            val lastVisitedTime = Instant.parse(result.getString("lastVisitedTime"))
-            val isFavourite = result.getInt("isFavourite") != 0
+            // A row with a broken id or timestamp is skipped, so one bad row cannot stop the rest from loading
             try {
+                val warpId = UUID.fromString(result.getString("warpId"))
+                val playerId = UUID.fromString(result.getString("playerId"))
+                val discoveredTime = Instant.parse(result.getString("discoveredTime"))
+                val lastVisitedTime = Instant.parse(result.getString("lastVisitedTime"))
+                val isFavourite = (result.getInt("isFavourite") ?: 0) != 0
                 val discovery = Discovery(warpId, playerId, discoveredTime, lastVisitedTime, isFavourite)
                 val foundDiscoveries = discoveries.getOrPut(playerId) { ConcurrentHashMap.newKeySet<Discovery>() }
                 foundDiscoveries.add(discovery)
-            }
-            catch (error: IllegalArgumentException) {
-                continue
+            } catch (error: Exception) {
+                Logger.getLogger("WaystoneWarps").warning(
+                    "Skipped a discovery row that could not be read (warpId=${result.getString("warpId")}, " +
+                        "playerId=${result.getString("playerId")}): ${error.message}")
             }
         }
     }
