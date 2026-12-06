@@ -54,6 +54,34 @@ class MapMarkerTextTest {
     }
 
     @Test
+    fun theFirstLegacyColourOfANameIsFound() {
+        assertEquals(0xFFAA00, MapMarkerText.firstColour("§6Spawn"))
+        assertEquals(0x55FF55, MapMarkerText.firstColour("Home §Atwo §cred"), "codes are case-insensitive, the first one wins")
+        assertEquals(0x5555FF, MapMarkerText.firstColour("§lBold §9blue"), "formatting codes are skipped")
+    }
+
+    @Test
+    fun aHexColourIsReadFromTheSectionSignForm() {
+        assertEquals(0xFF8800, MapMarkerText.firstColour("§x§f§f§8§8§0§0Orange"))
+    }
+
+    @Test
+    fun aNameWithoutAColourHasNone() {
+        assertEquals(null, MapMarkerText.firstColour("Plain"))
+        assertEquals(null, MapMarkerText.firstColour("§lJust bold"))
+        assertEquals(null, MapMarkerText.firstColour(""))
+        assertEquals(null, MapMarkerText.firstColour("ends with §"))
+    }
+
+    @Test
+    fun darkIconsGetAWhiteOutlineAndLightOnesADarkOne() {
+        assertEquals(0xFFFFFF, MapMarkerText.outlineColour(0x000000))
+        assertEquals(0xFFFFFF, MapMarkerText.outlineColour(0x0000AA))
+        assertEquals(0x10243A, MapMarkerText.outlineColour(0x8FD3FF))
+        assertEquals(0x10243A, MapMarkerText.outlineColour(0xFFFFFF))
+    }
+
+    @Test
     fun theCoordinatesAreInThePopup() {
         val html = MapMarkerText.popupHtml("Spawn", null, -25000, 380, 12)
         assertTrue("X: -25000  Y: 380  Z: 12" in html)

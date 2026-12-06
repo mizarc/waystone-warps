@@ -4,6 +4,7 @@ Changes added by this fork:
 - **Version Updates** - Updated for 26.2 - 26.3.
 - **Bluemap Integration** - Public waystones show up live as markers on bluemap, letting players have an organic way to seek waystones.
 - **Dynmap Integration** - The same live markers on Dynmap, as a toggleable layer. Private waystones stay hidden.
+- **squaremap Integration** - And on squaremap, with icons coloured like the waystone's name.
 - **Bedrock Support** - GeyserMC & Floodgate players can interact with waystones using built-in Bedrock menus.
 - **Folia Support** - Currently in beta--supported, but not extensively tested.
 - **Skin Packs** - More customization of waystone appearances, and easier skin creation/installation via skin packs.

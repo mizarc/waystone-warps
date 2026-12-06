@@ -90,6 +90,15 @@ class ConfigDefaultsTest {
         assertEquals("false", nested("dynmap", "hide_by_default"))
     }
 
+    @Test
+    fun squaremapIsOnShowsOnlyPublicAndGlobalWithTheBuiltInIcon() {
+        assertEquals("true", nested("squaremap", "enabled"))
+        assertEquals(listOf("PUBLIC", "GLOBAL"), listUnder("squaremap", "show_access_levels"), "private waystones must stay hidden")
+        assertEquals("", nested("squaremap", "icon"), "an empty icon is the built-in diamond")
+        assertEquals(20, nested("squaremap", "icon_size").toInt())
+        assertEquals("false", nested("squaremap", "hide_by_default"))
+    }
+
     // 1.6.0 menu click limit
 
     @Test

@@ -7,6 +7,50 @@ package dev.mizarc.waystonewarps.infrastructure.services
 object MapMarkerText {
     private val COLOUR_CODE = Regex("§.")
 
+    // Minecraft's sixteen legacy colour codes.
+    private val LEGACY_COLOURS = mapOf(
+        '0' to 0x000000, '1' to 0x0000AA, '2' to 0x00AA00, '3' to 0x00AAAA,
+        '4' to 0xAA0000, '5' to 0xAA00AA, '6' to 0xFFAA00, '7' to 0xAAAAAA,
+        '8' to 0x555555, '9' to 0x5555FF, 'a' to 0x55FF55, 'b' to 0x55FFFF,
+        'c' to 0xFF5555, 'd' to 0xFF55FF, 'e' to 0xFFFF55, 'f' to 0xFFFFFF
+    )
+
+    /**
+     * The first colour in a name as 0xRRGGBB, or null. Understands the legacy section-sign codes (a gold name starts
+     * with the section sign followed by 6) and the hex form (section sign, x, then six more section-sign pairs).
+     * Formatting codes such as bold or italic are ignored.
+     */
+    fun firstColour(name: String): Int? {
+        var i = 0
+        while (i < name.length - 1) {
+            if (name[i] == '§') {
+                val code = name[i + 1].lowercaseChar()
+                if (code == 'x') {
+                    val digits = StringBuilder()
+                    var j = i + 2
+                    while (digits.length < 6 && j + 1 < name.length && name[j] == '§') {
+                        digits.append(name[j + 1])
+                        j += 2
+                    }
+                    if (digits.length == 6) digits.toString().toIntOrNull(16)?.let { return it }
+                } else {
+                    LEGACY_COLOURS[code]?.let { return it }
+                }
+            }
+            i++
+        }
+        return null
+    }
+
+    /** The outline colour for an icon with this fill: white on dark fills, dark blue on light ones. */
+    fun outlineColour(fill: Int): Int {
+        val red = (fill shr 16) and 0xFF
+        val green = (fill shr 8) and 0xFF
+        val blue = fill and 0xFF
+        val isDark = (0.299 * red + 0.587 * green + 0.114 * blue) < 90
+        return if (isDark) 0xFFFFFF else 0x10243A
+    }
+
     /** The name as plain text, so colour codes never show up in a marker label or popup. */
     fun plainName(name: String): String {
         val plain = name.replace(COLOUR_CODE, "").trim()

@@ -149,6 +149,7 @@ class WaystoneWarps: JavaPlugin() {
     private var worldGroupService: WorldGroupService? = null
     private var blueMapIntegration: BlueMapIntegration? = null
     private var dynmapIntegration: DynmapIntegration? = null
+    private var squaremapIntegration: SquaremapIntegration? = null
 
     // Storage
     private lateinit var storage: Storage
@@ -249,6 +250,7 @@ class WaystoneWarps: JavaPlugin() {
         registerEvents()
         initialiseBlueMapIntegration()
         initialiseDynmapIntegration()
+        initialiseSquaremapIntegration()
         addAllDisplays.execute()
         scheduleMaintenance()
 
@@ -317,6 +319,7 @@ class WaystoneWarps: JavaPlugin() {
     override fun onDisable() {
         blueMapIntegration?.disable()
         dynmapIntegration?.disable()
+        squaremapIntegration?.disable()
         // Folia can't edit blocks and entities from the shutdown thread. Leftover displays are cleared when the
         // waystones are spawned again on the next start instead.
         // The plugin may have been disabled part way through starting, so only use what was set up
@@ -477,9 +480,21 @@ class WaystoneWarps: JavaPlugin() {
         }
     }
 
+    private fun initialiseSquaremapIntegration() {
+        if (config.getBoolean("squaremap.enabled", true) && Bukkit.getPluginManager().getPlugin("squaremap") != null) {
+            squaremapIntegration = try {
+                SquaremapIntegration(this, warpRepository).also { it.enable() }
+            } catch (e: Throwable) {
+                logger.warning("squaremap was found but the waystone markers could not start: ${e.message}")
+                null
+            }
+            if (squaremapIntegration != null) logger.info("squaremap detected; waystone markers enabled.")
+        }
+    }
+
     /**
      * Re-reads config.yml and the language files without restarting the server. Config values are read live, so
-     * they apply straight away, and the BlueMap, Dynmap and Bedrock integrations are set up again to pick up their options.
+     * they apply straight away, and the BlueMap, Dynmap, squaremap and Bedrock integrations are set up again to pick up their options.
      *
      * @return true if everything reloaded.
      */
@@ -497,6 +512,9 @@ class WaystoneWarps: JavaPlugin() {
             dynmapIntegration?.disable()
             dynmapIntegration = null
             initialiseDynmapIntegration()
+            squaremapIntegration?.disable()
+            squaremapIntegration = null
+            initialiseSquaremapIntegration()
             true
         } catch (e: Exception) {
             logger.severe("Failed to reload settings: ${e.message}")
