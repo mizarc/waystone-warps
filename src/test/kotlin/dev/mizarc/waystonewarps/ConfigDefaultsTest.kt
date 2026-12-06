@@ -79,6 +79,17 @@ class ConfigDefaultsTest {
         assertEquals(16000, nested("bluemap", "hide_when_zoomed_out_blocks").toInt())
     }
 
+    // 1.8.0 Dynmap
+
+    @Test
+    fun dynmapIsOnShowsOnlyPublicAndGlobalAndShowsAtEveryZoom() {
+        assertEquals("true", nested("dynmap", "enabled"))
+        assertEquals(listOf("PUBLIC", "GLOBAL"), listUnder("dynmap", "show_access_levels"), "private waystones must stay hidden")
+        assertEquals("diamond", nested("dynmap", "icon"))
+        assertEquals(-1, nested("dynmap", "min_zoom").toInt())
+        assertEquals("false", nested("dynmap", "hide_by_default"))
+    }
+
     // 1.6.0 menu click limit
 
     @Test

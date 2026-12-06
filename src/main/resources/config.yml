@@ -1,12 +1,12 @@
 # Waystone Warps configuration.
 # Run "/waystonewarps reload" (alias "/ww reload", permission waystonewarps.admin.reload) after editing this file.
-# The reload also re-reads the language files, icons.yml, BlueMap and Bedrock settings.
+# The reload also re-reads the language files, icons.yml, BlueMap, Dynmap and Bedrock settings.
 # Other files in the plugin folder:
 #   icons.yml        - the item shown for each menu button. Only list the buttons you want to change.
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 15
+config_version: 16
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -479,6 +479,36 @@ bluemap:
   # blocks of map height are visible on screen (they start fading at half of this).
   # Set to 0 to never hide them.
   hide_when_zoomed_out_blocks: 16000
+
+# Dynmap integration. Requires the Dynmap plugin to be installed.
+# Adds a marker layer with a marker for each waystone to Dynmap. Markers follow the waystones live (create, rename,
+# move, lock, delete). The layer is rebuilt every time Dynmap starts or reloads.
+# Dynmap shows a world only if Dynmap itself renders it; waystones in other worlds are simply not visible.
+dynmap:
+  # Set to false to disable the integration entirely.
+  enabled: true
+
+  # Name of the toggleable layer shown in Dynmap's layer menu.
+  marker_set_label: "Waystones"
+
+  # Which access levels appear on the map: PUBLIC, PRIVATE, GLOBAL.
+  show_access_levels:
+    - PUBLIC
+    - GLOBAL
+
+  # Show the owner's name in the marker popup.
+  show_owner: true
+
+  # Id of the Dynmap marker icon, such as diamond, default, pin, star, greenflag, house, portal, world, sign or key.
+  # Dynmap's own command "/dmarker icons" lists the ids. An id that does not exist falls back to diamond.
+  icon: "diamond"
+
+  # Markers are only shown once the map is zoomed in to at least this Dynmap zoom level (0 = fully zoomed out).
+  # -1 shows them at every zoom level.
+  min_zoom: -1
+
+  # Start with the waystone layer switched off in each player's Dynmap, so they tick it themselves.
+  hide_by_default: false
 
 # Bedrock (GeyserMC) support. Requires either Geyser-Spigot and/or Floodgate to be installed correctly.
 # Floodgate is optional: the plugin uses Geyser's own API when Floodgate is not installed.
