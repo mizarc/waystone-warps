@@ -193,4 +193,17 @@ class CreateWarpTest {
         assertEquals(1, payments.refunded.size)
         assertEquals(1, repo.warps.size)
     }
+
+    @Test
+    fun aWaystoneMadeInCreativeRecordsThatItsSkinWasFree() {
+        val warp = (action.execute(player, "Home", Position3D(1, 2, 3), world, "STONE", creative = true)
+            as CreateWarpResult.Success).warp
+        assertEquals(PaidCosts.NOTHING, warp.skinPaidCost, "a later survival skin swap must not refund a block")
+    }
+
+    @Test
+    fun aWaystoneMadeInSurvivalHasNoSkinRecord() {
+        val warp = (create() as CreateWarpResult.Success).warp
+        assertNull(warp.skinPaidCost)
+    }
 }

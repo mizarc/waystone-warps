@@ -333,4 +333,33 @@ object LocalizationKeys {
     const val MENU_ITEM_PAYMENT_NOT_ENOUGH = "menu.item_payment.not_enough"
     const val MENU_ITEM_PAYMENT_COST_CHANGED = "menu.item_payment.cost_changed"
     const val MENU_ITEM_PAYMENT_FAILED = "menu.item_payment.failed"
+
+    // Waystone list ordering, distance and menu click limit
+    const val MENU_WARP_ITEM_SORT_NAME = "menu.warp.item.sort.name"
+    const val MENU_WARP_ITEM_SORT_LORE = "menu.warp.item.sort.lore"
+    const val MENU_WARP_SORT_FAVOURITES = "menu.warp.sort.favourites"
+    const val MENU_WARP_SORT_RECENT = "menu.warp.sort.recent"
+    const val MENU_WARP_SORT_NEAREST = "menu.warp.sort.nearest"
+    const val MENU_WARP_ITEM_WARP_LORE_DISTANCE = "menu.warp.item.warp.lore.distance"
+    const val BEDROCK_FILTER_SORT = "bedrock.filter.sort"
+    const val FEEDBACK_MENU_TOO_FAST = "feedback.menu.too_fast"
+    const val FEEDBACK_DISCOVERY_NEARBY = "feedback.discovery.nearby"
+    const val HOLOGRAM_COORDINATES = "hologram.coordinates"
+
+    // Admin waystone commands
+    const val COMMAND_WAYSTONES_NONE = "command.waystones.none"
+    const val COMMAND_WAYSTONES_LIST_HEADER = "command.waystones.list.header"
+    const val COMMAND_WAYSTONES_NEAR_HEADER = "command.waystones.near.header"
+    const val COMMAND_WAYSTONES_ENTRY = "command.waystones.entry"
+    const val COMMAND_WAYSTONES_ENTRY_HOVER = "command.waystones.entry.hover"
+    const val COMMAND_WAYSTONES_NOT_FOUND = "command.waystones.not_found"
+    const val COMMAND_WAYSTONES_AMBIGUOUS = "command.waystones.ambiguous"
+    const val COMMAND_WAYSTONES_PLAYER_UNKNOWN = "command.waystones.player_unknown"
+    const val COMMAND_WAYSTONES_TP_SUCCESS = "command.waystones.tp.success"
+    const val COMMAND_WAYSTONES_TP_WORLD_MISSING = "command.waystones.tp.world_missing"
+    const val COMMAND_WAYSTONES_DELETE_SUCCESS = "command.waystones.delete.success"
+    const val COMMAND_WAYSTONES_TRANSFER_SUCCESS = "command.waystones.transfer.success"
+    const val COMMAND_WAYSTONES_TRANSFER_SAME_OWNER = "command.waystones.transfer.same_owner"
+    const val COMMAND_WAYSTONES_TRANSFER_NAME_TAKEN = "command.waystones.transfer.name_taken"
+    const val FEEDBACK_WAYSTONE_TRANSFERRED_TO_YOU = "feedback.waystone.transferred_to_you"
 }

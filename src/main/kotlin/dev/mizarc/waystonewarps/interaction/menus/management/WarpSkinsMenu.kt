@@ -23,7 +23,9 @@ import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
+import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
+import dev.mizarc.waystonewarps.interaction.utils.MenuThrottle
 import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.menus.common.ConfirmationMenu
@@ -58,6 +60,7 @@ class WarpSkinsMenu(
     private val getAllWarpSkins: GetAllWarpSkins by inject()
     private val updateWarpSkin: UpdateWarpSkin by inject()
     private val paymentService: PaymentService by inject()
+    private val configService: ConfigService by inject()
 
     private var page = 0
     /** What the player typed into search; blank when there is none. */
@@ -176,6 +179,10 @@ class WarpSkinsMenu(
     private fun material(name: String, fallback: Material): Material = Material.matchMaterial(name) ?: fallback
 
     private fun apply(skin: Skin, reopen: Boolean = true) {
+        if (!MenuThrottle.allow(player, "skin", configService.getMenuActionCooldown(), localizationProvider)) {
+            if (reopen) reopenIfBedrock()
+            return
+        }
         val result = updateWarpSkin.execute(
             player.uniqueId, warp.id, skin.key, free = player.gameMode == GameMode.CREATIVE
         )

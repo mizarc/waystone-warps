@@ -6,8 +6,13 @@ package dev.mizarc.waystonewarps.domain.skins
  *
  * @param isBlock true if the (uppercase) material name is a placeable block.
  * @param isItem true if the (uppercase) material name is an item usable as an icon.
+ * @param isParticle true if the (uppercase) particle name can be shown without extra data.
  */
-class SkinPackParser(private val isBlock: (String) -> Boolean, private val isItem: (String) -> Boolean) {
+class SkinPackParser(
+    private val isBlock: (String) -> Boolean,
+    private val isItem: (String) -> Boolean,
+    private val isParticle: (String) -> Boolean = { true }
+) {
     fun parse(id: String, raw: Map<*, *>, warn: (String) -> Unit = {}): SkinPack? {
         val skinsRaw = raw["skins"] as? Map<*, *>
         if (skinsRaw == null) {
@@ -64,7 +69,30 @@ class SkinPackParser(private val isBlock: (String) -> Boolean, private val isIte
             }
         }
         val name = entry["name"]?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-        return Skin(key, packId, name, blockNames, icon, cost, parseTags(entry["tags"]))
+        return Skin(key, packId, name, blockNames, icon, cost, parseTags(entry["tags"]), parseEffects(entry, warn))
+    }
+
+    /** `arrival_sound`, `arrival_particle`, `departure_sound`, `departure_particle`. A bad value is warned about and left out. */
+    private fun parseEffects(entry: Map<*, *>, warn: (String) -> Unit): SkinEffects {
+        fun effect(prefix: String) = SkinEffect(
+            sound = parseSound(prefix + "_sound", entry[prefix + "_sound"], warn),
+            particle = parseParticle(prefix + "_particle", entry[prefix + "_particle"], warn)
+        )
+        return SkinEffects(departure = effect("departure"), arrival = effect("arrival"))
+    }
+
+    private fun parseSound(field: String, raw: Any?, warn: (String) -> Unit): String? {
+        if (raw == null) return null
+        val sound = SkinEffects.normalizeSound(raw)
+        if (sound == null) warn("$field '$raw' is not a sound key such as block.amethyst_block.chime, no sound")
+        return sound
+    }
+
+    private fun parseParticle(field: String, raw: Any?, warn: (String) -> Unit): String? {
+        if (raw == null) return null
+        val particle = SkinEffects.normalizeParticle(raw)?.takeIf(isParticle)
+        if (particle == null) warn("$field '$raw' is not a particle that can be shown, no particle")
+        return particle
     }
 
     private fun parseTags(raw: Any?): List<String> = when (raw) {

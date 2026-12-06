@@ -110,8 +110,37 @@ permissions:
     description: Allows removing all warps from all invalid worlds
     default: op
 
+  waystonewarps.admin.waystones.*:
+    description: Access to all the admin waystone commands (list, near, tp, delete, transfer)
+    default: op
+    children:
+      waystonewarps.admin.waystones.list: true
+      waystonewarps.admin.waystones.teleport: true
+      waystonewarps.admin.waystones.delete: true
+      waystonewarps.admin.waystones.transfer: true
+
+  waystonewarps.admin.waystones.list:
+    description: Allows listing waystones by owner or by what is near you
+    default: op
+
+  waystonewarps.admin.waystones.teleport:
+    description: Allows teleporting to any waystone by id, ignoring its lock, cost and cooldown
+    default: op
+
+  waystonewarps.admin.waystones.delete:
+    description: Allows deleting any waystone by id
+    default: op
+
+  waystonewarps.admin.waystones.transfer:
+    description: Allows giving any waystone to another player
+    default: op
+
   waystonewarps.teleport:
     description: Allows teleportation to waystones
+    default: true
+
+  waystonewarps.teleport.pets:
+    description: Allows tame pets to follow when teleporting (when teleport_pets is on)
     default: true
 
   waystonewarps.teleport.interworld:

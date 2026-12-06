@@ -99,7 +99,8 @@ class WarpCreateCommand : BaseCommand(), KoinComponent {
             position3D = position,
             worldId = worldId,
             baseBlock = baseBlockType,
-            itemPayment = CreateWarp.ItemPayment.FROM_INVENTORY
+            itemPayment = CreateWarp.ItemPayment.FROM_INVENTORY,
+            creative = player.gameMode == org.bukkit.GameMode.CREATIVE
         )
 
         when (result) {

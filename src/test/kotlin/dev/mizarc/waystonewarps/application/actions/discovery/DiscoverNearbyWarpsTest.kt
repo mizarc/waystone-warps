@@ -1,0 +1,88 @@
+package dev.mizarc.waystonewarps.application.actions.discovery
+
+import dev.mizarc.waystonewarps.application.TestCoOwners
+import dev.mizarc.waystonewarps.application.TestDiscoveries
+import dev.mizarc.waystonewarps.application.TestWarpRepository
+import dev.mizarc.waystonewarps.application.TestWhitelists
+import dev.mizarc.waystonewarps.application.TestWorldEffects
+import dev.mizarc.waystonewarps.application.testWarpAt
+import dev.mizarc.waystonewarps.domain.positioning.Position3D
+import dev.mizarc.waystonewarps.domain.positioning.WorldPoint
+import dev.mizarc.waystonewarps.domain.warps.WarpAccess
+import dev.mizarc.waystonewarps.domain.whitelist.Whitelist
+import java.util.UUID
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Discovering a waystone by walking up to it. */
+class DiscoverNearbyWarpsTest {
+    private val owner = UUID.randomUUID()
+    private val player = UUID.randomUUID()
+    private val world = UUID.randomUUID()
+    private val warps = TestWarpRepository()
+    private val discoveries = TestDiscoveries()
+    private val whitelists = TestWhitelists()
+    private val coOwners = TestCoOwners()
+    private val effects = TestWorldEffects()
+    private val action = DiscoverNearbyWarps(
+        warps, discoveries, whitelists, coOwners, DiscoverWarp(discoveries, effects)
+    )
+
+    private fun waystone(x: Int, access: WarpAccess = WarpAccess.PUBLIC, inWorld: UUID = world, by: UUID = owner) =
+        testWarpAt(by, Position3D(x, 64, 0), inWorld).also { it.accessLevel = access; warps.add(it) }
+
+    private fun walk(radius: Int = 10, bypass: Boolean = false, at: WorldPoint = WorldPoint(world, 0.5, 64.5, 0.5)) =
+        action.execute(player, at, radius, bypass)
+
+    @Test
+    fun aWaystoneInsideTheRadiusIsDiscoveredOnceAndAnnounced() {
+        val near = waystone(5)
+        assertEquals(listOf(near), walk())
+        assertEquals(listOf("warpDiscovered"), effects.calls)
+        assertTrue(walk().isEmpty(), "already discovered, so nothing new")
+    }
+
+    @Test
+    fun aWaystoneOutsideTheRadiusOrInAnotherWorldIsLeftAlone() {
+        waystone(11)
+        waystone(2, inWorld = UUID.randomUUID())
+        assertTrue(walk().isEmpty())
+        assertTrue(discoveries.discoveries.isEmpty())
+    }
+
+    @Test
+    fun aRadiusOfZeroIsOff() {
+        waystone(1)
+        assertTrue(walk(radius = 0).isEmpty())
+    }
+
+    @Test
+    fun ownWaystonesCoOwnedOnesAndGlobalOnesNeedNoDiscovery() {
+        waystone(1, by = player)
+        waystone(2).also { coOwners.grant(it.id, player) }
+        waystone(3, WarpAccess.GLOBAL)
+        assertTrue(walk().isEmpty())
+    }
+
+    @Test
+    fun aPrivateWaystoneIsOnlyFoundByTheWhitelistedOrWhoBypass() {
+        val hidden = waystone(4, WarpAccess.PRIVATE)
+        assertTrue(walk().isEmpty())
+        assertEquals(listOf(hidden), walk(bypass = true))
+    }
+
+    @Test
+    fun aWhitelistedPlayerFindsAPrivateWaystone() {
+        val hidden = waystone(4, WarpAccess.PRIVATE)
+        whitelists.add(Whitelist(hidden.id, player))
+        assertEquals(listOf(hidden), walk())
+    }
+
+    @Test
+    fun heightCountsTowardsTheDistance() {
+        val tower = waystone(0)
+        assertTrue(walk(radius = 10, at = WorldPoint(world, 0.5, 80.5, 0.5)).isEmpty(), "16 blocks up is out of range")
+        assertEquals(listOf(tower), walk(radius = 10, at = WorldPoint(world, 0.5, 70.5, 0.5)))
+    }
+}

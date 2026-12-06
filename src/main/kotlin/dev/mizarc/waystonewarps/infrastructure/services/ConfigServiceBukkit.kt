@@ -147,6 +147,26 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
         return configFile.getBoolean("teleport_cancel_on_damage", false)
     }
 
+    override fun isTeleportPets(): Boolean {
+        return configFile.getBoolean("teleport_pets", false)
+    }
+
+    override fun getTeleportPetsRadius(): Double {
+        return configFile.getDouble("teleport_pets_radius", 8.0).coerceIn(1.0, 32.0)
+    }
+
+    override fun getTeleportPetsMax(): Int {
+        return configFile.getInt("teleport_pets_max", 5).coerceIn(0, 20)
+    }
+
+    override fun getDiscoveryProximityRadius(): Int {
+        return configFile.getInt("discovery_proximity_radius", 0).coerceIn(0, 64)
+    }
+
+    override fun getMenuActionCooldown(): Int {
+        return configFile.getInt("menu_action_cooldown", 0).coerceAtLeast(0)
+    }
+
     override fun hologramsEnabled(): Boolean {
         return configFile.getBoolean("holograms_enabled")
     }

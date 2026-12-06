@@ -34,6 +34,21 @@ interface ConfigService {
     /** Whether taking damage cancels a teleport that is still counting down. */
     fun isTeleportCancelOnDamage(): Boolean = false
 
+    /** Whether tame pets close to the player are taken along when they teleport. */
+    fun isTeleportPets(): Boolean = false
+
+    /** How far from the player (in blocks) a pet may be and still come along. */
+    fun getTeleportPetsRadius(): Double = 8.0
+
+    /** The most pets that follow one player in a single teleport. */
+    fun getTeleportPetsMax(): Int = 5
+
+    /** Walking within this many blocks of an undiscovered waystone discovers it. 0 means only right-clicking does. */
+    fun getDiscoveryProximityRadius(): Int = 0
+
+    /** Seconds a player must wait between two skin changes or two renames. 0 means no limit. */
+    fun getMenuActionCooldown(): Int = 0
+
     fun hologramsEnabled(): Boolean
     fun worldNameEnabled(): Boolean
     fun bossBarEnabled(): Boolean

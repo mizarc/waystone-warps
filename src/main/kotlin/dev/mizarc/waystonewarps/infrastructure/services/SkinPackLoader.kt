@@ -14,7 +14,8 @@ import java.io.InputStreamReader
 class SkinPackLoader(private val plugin: JavaPlugin) {
     private val parser = SkinPackParser(
         isBlock = { Material.getMaterial(it)?.let { m -> m.isBlock && !m.isAir } == true },
-        isItem = { Material.getMaterial(it)?.let { m -> m.isItem && !m.isAir } == true }
+        isItem = { Material.getMaterial(it)?.let { m -> m.isItem && !m.isAir } == true },
+        isParticle = { SkinEffectPlayer.particleOf(it) != null }
     )
 
     fun load(): SkinCatalog {

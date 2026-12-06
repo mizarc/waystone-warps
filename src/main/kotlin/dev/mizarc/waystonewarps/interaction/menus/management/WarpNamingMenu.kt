@@ -137,7 +137,8 @@ class WarpNamingMenu(
             location.world.getBlockAt(belowLocation).type.name,
             icon?.type?.name,
             icon?.toIconMeta() ?: IconMeta(),
-            itemPayment
+            itemPayment,
+            creative = player.gameMode == org.bukkit.GameMode.CREATIVE
         )
 
         when (result) {

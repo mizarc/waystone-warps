@@ -14,7 +14,9 @@ import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
+import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
+import dev.mizarc.waystonewarps.interaction.utils.MenuThrottle
 import dev.mizarc.waystonewarps.interaction.menus.Menu
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
@@ -37,6 +39,7 @@ class WarpRenamingMenu(
     private val updateWarpName: UpdateWarpName by inject()
     private val listCoOwners: ListCoOwners by inject()
     private val updateWarpIcon: UpdateWarpIcon by inject()
+    private val configService: ConfigService by inject()
 
     private var name = ""
     private var isConfirming = false
@@ -112,7 +115,10 @@ class WarpRenamingMenu(
                 return@GuiItem
             }
 
-            // Attempt renaming
+            // Attempt renaming, unless the player is clicking too fast
+            if (!MenuThrottle.allow(player, "rename", configService.getMenuActionCooldown(), localizationProvider)) {
+                return@GuiItem
+            }
             val result = updateWarpName.execute(
                 warpId = warp.id,
                 editorPlayerId = player.uniqueId,
@@ -165,6 +171,8 @@ class WarpRenamingMenu(
             if (WarpNames.fromTyped(input) == warp.name) {
                 // Nothing changed
                 menuNavigator.goBack()
+            } else if (!MenuThrottle.allow(player, "rename", configService.getMenuActionCooldown(), localizationProvider)) {
+                openBedrockForm()
             } else {
                 val result = updateWarpName.execute(
                     warpId = warp.id,

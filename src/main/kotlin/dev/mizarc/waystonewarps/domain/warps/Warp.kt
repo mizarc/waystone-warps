@@ -8,7 +8,7 @@ import java.util.*
 /**
  * Stores Warp information.
  * @property id The unique identifier.
- * @property playerId The player that owns the warp.
+ * @property playerId The player that owns the warp. It only changes when an admin gives the waystone to someone else.
  * @property name The name of the warp.
  * @property worldId The world the warp is in.
  * @property position The position in the world.
@@ -17,7 +17,7 @@ import java.util.*
  * by PaidCosts, or null if it was free. It is what a refund gives back.
  * @property skinPaidCost What was paid for the current skin, in the same form (plus the payer), or null if it was free or unpaid, or `NONE` if it was deliberately changed for free in creative mode.
  */
-class Warp(val id: UUID, val playerId: UUID, val creationTime: Instant, var name: String, var worldId: UUID,
+class Warp(val id: UUID, var playerId: UUID, val creationTime: Instant, var name: String, var worldId: UUID,
            var position: Position3D, var icon: String, var iconMeta: IconMeta, var block: String,
            var accessLevel: WarpAccess, var groupId: UUID? = null, var paidCost: String? = null,
            var skinPaidCost: String? = null) {

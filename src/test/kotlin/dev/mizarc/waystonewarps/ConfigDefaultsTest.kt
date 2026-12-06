@@ -78,4 +78,19 @@ class ConfigDefaultsTest {
         assertEquals(listOf("PUBLIC", "GLOBAL"), listUnder("bluemap", "show_access_levels"), "private waystones must stay hidden")
         assertEquals(16000, nested("bluemap", "hide_when_zoomed_out_blocks").toInt())
     }
+
+    // 1.6.0 menu click limit
+
+    @Test
+    fun theMenuClickLimitIsOffByDefault() {
+        assertEquals(0, top("menu_action_cooldown").toInt())
+    }
+
+    @Test
+    fun walkingDiscoveryAndPetsAreOffByDefault() {
+        assertEquals(0, top("discovery_proximity_radius").toInt())
+        assertEquals("false", top("teleport_pets"))
+        assertEquals(8, top("teleport_pets_radius").toInt())
+        assertEquals(5, top("teleport_pets_max").toInt())
+    }
 }

@@ -10,5 +10,4 @@ import java.util.UUID
 class PlayerState(val playerId: UUID) {
     var isTeleporting = false
     var lastTeleportTime = 0L
-    var override = false
 }

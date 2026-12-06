@@ -44,6 +44,9 @@ user.browse.view_favourites: GLOWSTONE_DUST
 user.browse.view_owned: REDSTONE
 user.browse.filter_usable: BUCKET
 user.browse.filter_unusable: WATER_BUCKET
+user.browse.sort_favourites: HOPPER
+user.browse.sort_recent: CLOCK
+user.browse.sort_nearest: COMPASS
 user.browse.groups: BOOKSHELF
 user.browse.group_info: BOOKSHELF
 user.browse.manage_groups: WRITABLE_BOOK

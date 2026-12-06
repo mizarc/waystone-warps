@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.infrastructure.services.teleportation
 
+import dev.mizarc.waystonewarps.application.actions.teleport.PetSelection
 import dev.mizarc.waystonewarps.application.actions.teleport.TeleportChecks
 import dev.mizarc.waystonewarps.application.results.TeleportResult
 import dev.mizarc.waystonewarps.application.services.ConfigService
@@ -20,6 +21,7 @@ import dev.mizarc.waystonewarps.infrastructure.mappers.toLocation
 import dev.mizarc.waystonewarps.application.results.PaymentCost
 import dev.mizarc.waystonewarps.application.services.PaymentService
 import dev.mizarc.waystonewarps.application.actions.cost.TeleportDistanceCost
+import dev.mizarc.waystonewarps.infrastructure.services.SkinEffectPlayer
 import dev.mizarc.waystonewarps.infrastructure.services.scheduling.PlatformScheduler
 import org.bukkit.Bukkit
 import org.bukkit.Location
@@ -28,7 +30,11 @@ import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.block.Container
 import org.bukkit.block.data.type.Snow
+import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
+import org.bukkit.entity.Tameable
+import org.bukkit.entity.AbstractHorse
+import org.bukkit.entity.Sittable
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import java.util.EnumSet
@@ -44,7 +50,8 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
                                  private val paymentService: PaymentService,
                                  private val townyService: TownyService?,
                                  private val worldGroupService: WorldGroupService?,
-                                 private val platform: PlatformScheduler): TeleportationService {
+                                 private val platform: PlatformScheduler,
+                                 private val skinEffects: SkinEffectPlayer): TeleportationService {
     private val activeTeleportations = ConcurrentHashMap<UUID, PendingTeleport>()
 
     override fun teleportPlayer(playerId: UUID, warp: Warp): TeleportResult {
@@ -60,8 +67,13 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
         val yaw = player.yaw
         val pitch = player.pitch
 
+        // Taken before the move, while the pets are still standing next to the player
+        val origin = player.location
+        val pets = collectPets(player)
+
         if (platform.isFolia) {
-            teleportOnFolia(player, warp, warpLocation, yaw, pitch)
+            skinEffects.departure(origin, warp.block)
+            teleportOnFolia(player, warp, warpLocation, yaw, pitch, pets)
             return TeleportResult.SUCCESS
         }
 
@@ -71,6 +83,9 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
         if (!player.teleport(destination)) return TeleportResult.FAILED
         player.addPotionEffect(PotionEffect(PotionEffectType.RESISTANCE, 200, 4, false, false))
         deductCost(player, warp)
+        skinEffects.departure(origin, warp.block)
+        skinEffects.arrival(destination, warp.block)
+        sendPets(pets, destination)
         getPlayerState(playerId).lastTeleportTime = System.currentTimeMillis()
         return TeleportResult.SUCCESS
     }
@@ -82,7 +97,8 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
      * taken once the move has completed; the cooldown starts straight away so a second request can't slip in, and is
      * given back if the move fails.
      */
-    private fun teleportOnFolia(player: Player, warp: Warp, warpLocation: Location, yaw: Float, pitch: Float) {
+    private fun teleportOnFolia(player: Player, warp: Warp, warpLocation: Location, yaw: Float, pitch: Float,
+                                pets: List<Entity>) {
         val state = getPlayerState(player.uniqueId)
         val previousTeleportTime = state.lastTeleportTime
         state.lastTeleportTime = System.currentTimeMillis()
@@ -91,12 +107,49 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
             val destination = prepareLanding(warpLocation, yaw, pitch)
             player.teleportAsync(destination).whenComplete { moved, error ->
                 if (error == null && moved == true) {
-                    platform.runForEntity(player) { deductCost(player, warp) }
+                    platform.runForEntity(player) {
+                        deductCost(player, warp)
+                        skinEffects.arrival(player.location, warp.block)
+                    }
+                    sendPets(pets, destination)
                 } else {
                     state.lastTeleportTime = previousTeleportTime
                     Bukkit.getLogger().warning("WaystoneWarps: teleport of ${player.name} did not complete" +
                             (error?.let { ": ${it.message}" } ?: " (cancelled by another plugin)"))
                 }
+            }
+        }
+    }
+
+    /**
+     * The tame pets that follow [player] (see [PetSelection]), or none when `teleport_pets` is off or the player lacks
+     * `waystonewarps.teleport.pets`. Must be called on the player's own thread.
+     */
+    private fun collectPets(player: Player): List<Entity> {
+        if (!configService.isTeleportPets() || !player.hasPermission("waystonewarps.teleport.pets")) return emptyList()
+        val radius = configService.getTeleportPetsRadius()
+        val animals = player.getNearbyEntities(radius, radius, radius).filterIsInstance<Tameable>()
+        val candidates = animals.map { pet ->
+            PetSelection.Candidate(
+                id = pet.uniqueId,
+                distance = pet.location.distance(player.location),
+                isTamed = pet.isTamed,
+                ownedByPlayer = pet.owner?.uniqueId == player.uniqueId,
+                isSitting = (pet as? Sittable)?.isSitting == true,
+                isMount = pet is AbstractHorse,
+                isBusy = pet.passengers.isNotEmpty() || pet.isInsideVehicle
+            )
+        }
+        val chosen = PetSelection.select(candidates, radius, configService.getTeleportPetsMax()).toSet()
+        return animals.filter { it.uniqueId in chosen }
+    }
+
+    /** Moves the pets next to the player, each on the thread that owns it. */
+    private fun sendPets(pets: List<Entity>, destination: Location) {
+        for (pet in pets) {
+            platform.runForEntity(pet) {
+                if (!pet.isValid) return@runForEntity
+                if (platform.isFolia) pet.teleportAsync(destination) else pet.teleport(destination)
             }
         }
     }

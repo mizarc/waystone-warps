@@ -7,6 +7,7 @@ import dev.mizarc.waystonewarps.application.actions.notifications.CycleNotificat
 import dev.mizarc.waystonewarps.application.actions.notifications.GetNotificationMode
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
+import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
@@ -18,7 +19,10 @@ import dev.mizarc.waystonewarps.interaction.utils.compassHand
 import dev.mizarc.waystonewarps.interaction.utils.iconKey
 import dev.mizarc.waystonewarps.interaction.utils.iconTexture
 import dev.mizarc.waystonewarps.interaction.utils.nameKey
-import dev.mizarc.waystonewarps.interaction.utils.sortFavouritesFirst
+import dev.mizarc.waystonewarps.domain.positioning.WorldPoint
+import dev.mizarc.waystonewarps.interaction.utils.WarpSortMode
+import dev.mizarc.waystonewarps.interaction.utils.recentVisits
+import dev.mizarc.waystonewarps.interaction.utils.sortWarps
 import me.xdrop.fuzzywuzzy.FuzzySearch
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
@@ -45,6 +49,7 @@ internal class BedrockWarpMenu(
     private val getOwnedWarps: GetOwnedWarps by inject()
     private val configService: ConfigService by inject()
     private val coOwnerRepository: CoOwnerRepository by inject()
+    private val discoveryRepository: DiscoveryRepository by inject()
     private val getNotificationMode: GetNotificationMode by inject()
     private val cycleNotificationMode: CycleNotificationMode by inject()
 
@@ -53,6 +58,7 @@ internal class BedrockWarpMenu(
     private var viewMode = 0 // 0 = discovered, 1 = favourites, 2 = owned
     private var usableOnly = true
     private var warpNameSearch = ""
+    private var sortMode = WarpSortMode.FAVOURITES_FIRST
 
     private fun text(key: String, vararg args: Any?): String = localizationProvider.get(player.uniqueId, key, *args)
 
@@ -74,7 +80,11 @@ internal class BedrockWarpMenu(
             1 -> getFavouritedWarpAccess.execute(player.uniqueId)
             else -> getOwnedWarps.execute(player.uniqueId)
         }.let { list -> if (groupId != null) list.filter { it.groupId == groupId } else list }
-        warps = sortFavouritesFirst(warps, favouriteIds)
+        val here = player.location
+        warps = sortWarps(
+            warps, favouriteIds, sortMode, recentVisits(discoveryRepository.getByPlayer(player.uniqueId)),
+            WorldPoint(player.world.uid, here.x, here.y, here.z)
+        )
 
         if (warpNameSearch.isNotBlank()) {
             val names = warps.map { WarpNames.plain(it.name) }
@@ -166,6 +176,7 @@ internal class BedrockWarpMenu(
         }
 
         val summary = StringBuilder("$viewName  •  $usableName")
+        if (sortMode != WarpSortMode.FAVOURITES_FIRST) summary.append("  •  ").append(text(sortMode.nameKey()))
         if (warpNameSearch.isNotBlank()) summary.append("  •  \"$warpNameSearch\"")
         if (shown == 0) summary.append("\n\n").append(text(LocalizationKeys.BEDROCK_WARP_NONE))
         return summary.toString()
@@ -183,14 +194,17 @@ internal class BedrockWarpMenu(
             .dropdown(text(LocalizationKeys.BEDROCK_FILTER_VIEW), viewNames, viewMode)
             .toggle(text(LocalizationKeys.BEDROCK_FILTER_USABLE_ONLY), usableOnly)
             .input(text(LocalizationKeys.BEDROCK_FILTER_SEARCH), text(LocalizationKeys.BEDROCK_FILTER_SEARCH_PLACEHOLDER), warpNameSearch)
+            .dropdown(text(LocalizationKeys.BEDROCK_FILTER_SORT), WarpSortMode.entries.map { text(it.nameKey()) }, sortMode.ordinal)
             .validResultHandler { response ->
                 val newViewMode = response.asDropdown(0)
                 val newUsableOnly = response.asToggle(1)
                 val newSearch = (response.asInput(2) ?: "").trim()
+                val newSort = WarpSortMode.entries[response.asDropdown(3).coerceIn(0, WarpSortMode.entries.size - 1)]
                 BedrockForms.runSync(player) {
                     viewMode = newViewMode
                     usableOnly = newUsableOnly
                     warpNameSearch = newSearch
+                    sortMode = newSort
                     open()
                 }
             }

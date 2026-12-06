@@ -6,7 +6,7 @@
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 7
+config_version: 9
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -76,6 +76,16 @@ extra_warp_cost_menu: true
 # ignore this limit. Can have decimals.
 warp_move_radius: 500.0
 
+# The pause in seconds between two skin changes, and between two renames, by the same player. It stops a player from
+# hammering the confirm button, which matters most when skins cost something. 0 means no limit. Whole number.
+menu_action_cooldown: 0
+
+# Discovery by walking. When above 0, a player who comes within this many blocks of a waystone they have not
+# discovered yet discovers it, as if they had right-clicked it. Their own waystones, ones they co-own and global
+# ones are skipped, and a private waystone is only found by players on its whitelist. 0 means only right-clicking
+# discovers. Whole number, at most 64.
+discovery_proximity_radius: 0
+
 # ----------------------------------------------------------------------------------------------------------------
 # Teleporting
 # ----------------------------------------------------------------------------------------------------------------
@@ -85,6 +95,17 @@ teleport_timer: 5
 
 # If taking damage cancels a teleport that is still counting down. Moving always cancels it. true or false.
 teleport_cancel_on_damage: false
+
+# If the player's tame pets (wolves, cats, parrots and the like) that are close by come along when they teleport.
+# Pets that are sitting, carrying a passenger or are mounts (horses, donkeys, llamas) stay behind. Players without the
+# waystonewarps.teleport.pets permission leave their pets behind too. true or false.
+teleport_pets: false
+
+# How close (in blocks) a pet must be to the player to come along. Between 1 and 32.
+teleport_pets_radius: 8
+
+# The most pets that come along on one teleport. The nearest ones are taken first. Between 0 and 20.
+teleport_pets_max: 5
 
 # The cooldown in seconds after a successful teleport before the player can use a waystone again. 0 for none.
 teleport_cooldown: 30

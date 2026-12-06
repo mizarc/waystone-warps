@@ -62,11 +62,13 @@ class CreateWarp(private val warpRepository: WarpRepository,
      * @param name The name of the warp to be created.
      * @param icon The material name for the warp's icon, or null for the default icon.
      * @param itemPayment How an item cost for an extra waystone is paid. Other costs are always taken from the player.
+     * @param creative True when the player placed it in creative mode. The base block was not paid for then, so the
+     * waystone records that nothing was paid for its skin, and a later survival skin change refunds nothing.
      * @return A `CreateWarpResult` indicating the outcome of the operation.
      */
     fun execute(playerId: UUID, name: String, position3D: Position3D, worldId: UUID,
                 baseBlock: String, icon: String? = null, iconMeta: IconMeta = IconMeta(),
-                itemPayment: ItemPayment = ItemPayment.MENU_REQUIRED): CreateWarpResult {
+                itemPayment: ItemPayment = ItemPayment.MENU_REQUIRED, creative: Boolean = false): CreateWarpResult {
         // Past the free limit, waystones cost something (if the server allows them at all)
         val extraCost = when (val extra = calculateExtraWarpCost.execute(playerId)) {
             ExtraWarpCostResult.Free -> null
@@ -105,6 +107,7 @@ class CreateWarp(private val warpRepository: WarpRepository,
 
         val newWarp = Warp(worldId, playerId, position3D, warpName, baseBlock)
         newWarp.paidCost = paid?.let { PaidCosts.encode(it) }
+        if (creative) newWarp.skinPaidCost = PaidCosts.NOTHING
         newWarp.icon = icon ?: defaultIcon()
         newWarp.iconMeta = iconMeta
         // Servers can put every new waystone in a group straight away. The player can still change it in the menu

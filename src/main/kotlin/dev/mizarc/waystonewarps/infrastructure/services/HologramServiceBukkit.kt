@@ -20,7 +20,12 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import org.bukkit.entity.TextDisplay
 
-class HologramServiceBukkit(private val scheduler: PlatformScheduler, private val configService: ConfigService): HologramService {
+class HologramServiceBukkit(
+    private val scheduler: PlatformScheduler,
+    private val configService: ConfigService,
+    /** The line under the name, given the three coordinates as text. Holograms are shared, so it is in the server language. */
+    private val coordinatesText: (String, String, String) -> String = { x, y, z -> "X: $x  Y: $y  Z: $z" }
+): HologramService {
     // Where each hologram was last placed, so it can still be found after its waystone has been moved
     private val placedAt = ConcurrentHashMap<UUID, Location>()
 
@@ -34,7 +39,7 @@ class HologramServiceBukkit(private val scheduler: PlatformScheduler, private va
         val nameComponent = Component.text(warp.name)
             .color(NamedTextColor.GOLD)
             .decorate(TextDecoration.BOLD)
-        val coordinatesComponent = Component.text("X: ${warp.position.x}  Y: ${warp.position.y}  Z: ${warp.position.z}")
+        val coordinatesComponent = Component.text(coordinatesText(warp.position.x.toString(), warp.position.y.toString(), warp.position.z.toString()))
             .color(NamedTextColor.GRAY)
         val componentsToJoin = if (warp.accessLevel == WarpAccess.PRIVATE) listOf(nameComponent)
                                else listOf(nameComponent, coordinatesComponent)

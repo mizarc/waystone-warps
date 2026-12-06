@@ -6,6 +6,10 @@ icon: LODESTONE
 
 # Per skin: blocks (5, in structure order) is required. Optional: name, icon, tags (comma separated),
 # cost_type (SELF default | FREE | ITEM | XP | MONEY), cost (ITEM: item id, XP: level|experience), amount.
+# Optional effects, played when somebody teleports to a waystone wearing the skin, on top of the normal teleport effects:
+# departure_sound / departure_particle where the player stood, arrival_sound / arrival_particle where they land.
+# A sound is a sound key with a dot (block.amethyst_block.chime) or a resource pack key (mypack:teleport). A particle is
+# a name that needs no extra data (END_ROD, ENCHANT). A value that is not valid is warned about and ignored.
 skins:
   SMOOTH_STONE:
     blocks:

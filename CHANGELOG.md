@@ -9,6 +9,18 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 
 ## [Unreleased]
 
+### Added
+- Sort the waystone list by "recently used" or "nearest first" (new button in the Java menu, a dropdown in the Bedrock filter form). The tooltip shows how far each waystone is when it is in your world.
+- Admin commands: `/ww waystones list <player>`, `near [radius]`, `tp <id>`, `delete <id>` and `transfer <id> <player>` (permissions `waystonewarps.admin.waystones.*`). Players have no commands for these.
+- `menu_action_cooldown` (default 0, off): a pause between two skin changes or two renames by the same player.
+- `discovery_proximity_radius` (default 0, off): walking within this many blocks of an undiscovered waystone discovers it, like right-clicking it. Private waystones are only found by players on their whitelist.
+- Skins can play their own sounds and particles when someone teleports to a waystone wearing them: `departure_sound`, `departure_particle`, `arrival_sound` and `arrival_particle` in the skin pack file. They are added to the normal teleport effects; a value that is not valid is warned about and ignored.
+- `teleport_pets` (default off, with `teleport_pets_radius` and `teleport_pets_max`): tame pets close by come along when their owner teleports. Sitting pets, mounts and pets carrying a passenger stay behind. Players need `waystonewarps.teleport.pets` (given by default).
+
+### Fixed
+- A waystone placed in creative mode no longer refunds one block when a survival player later changes its skin.
+- The hologram coordinates line is now in the language files (`hologram.coordinates`).
+
 ### Changed
 - Changing a skin now refunds the old skin's cost to the player who paid for it, not to whoever changed it. If that player is offline the refund is kept and paid when they next join. Before, a co-owner changing the skin received what the owner had paid.
 - Co-owners can relocate a waystone with the move tool, and still hit the move radius limit. (The 1.2.0-pre1 notes said they could not.) They still cannot delete a waystone or manage co-owners.

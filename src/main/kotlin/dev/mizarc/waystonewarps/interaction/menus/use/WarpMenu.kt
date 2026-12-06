@@ -19,6 +19,7 @@ import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.TeleportationService
 import dev.mizarc.waystonewarps.application.services.WorldGroupService
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
+import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
 import dev.mizarc.waystonewarps.domain.notifications.NotificationMode
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpNames
@@ -29,7 +30,11 @@ import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.utils.iconKey
 import dev.mizarc.waystonewarps.interaction.utils.nameKey
-import dev.mizarc.waystonewarps.interaction.utils.sortFavouritesFirst
+import dev.mizarc.waystonewarps.domain.positioning.WorldPoint
+import dev.mizarc.waystonewarps.interaction.utils.WarpSortMode
+import dev.mizarc.waystonewarps.domain.positioning.distanceInBlocks
+import dev.mizarc.waystonewarps.interaction.utils.recentVisits
+import dev.mizarc.waystonewarps.interaction.utils.sortWarps
 import dev.mizarc.waystonewarps.interaction.utils.wrapText
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.Menu
@@ -50,6 +55,7 @@ import org.bukkit.event.inventory.ClickType
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.UUID
+import kotlin.math.roundToInt
 
 class WarpMenu(
     private val player: Player,
@@ -69,11 +75,13 @@ class WarpMenu(
     private val teleportationService: TeleportationService by inject()
     private val configService: ConfigService by inject()
     private val worldGroupService: WorldGroupService? by inject()
+    private val discoveryRepository: DiscoveryRepository by inject()
 
     private var viewMode = 0  // 0 = All, Favourites, Owned
     private var page = 1
     private var warpNameSearch: String = ""
     private var usableOnly = true  // if true filters out unusable (other world, locked, etc.)
+    private var sortMode = WarpSortMode.FAVOURITES_FIRST
 
     // Bedrock players get a native form instead of the inventory menu
     private val bedrockMenu by lazy {
@@ -110,7 +118,12 @@ class WarpMenu(
             2 -> getOwnedWarps.execute(player.uniqueId)
             else -> emptyList()
         }.let { list -> if (groupId != null) list.filter { it.groupId == groupId } else list }
-            .let { list -> sortFavouritesFirst(list, getFavouritedWarpAccess.execute(player.uniqueId).map { it.id }.toSet()) }
+            .let { list ->
+                sortWarps(
+                    list, getFavouritedWarpAccess.execute(player.uniqueId).map { it.id }.toSet(), sortMode,
+                    recentVisits(discoveryRepository.getByPlayer(player.uniqueId)), sortOrigin()
+                )
+            }
 
         // Filter by warp name if specified
         val filteredWarps = if (warpNameSearch.isNotBlank()) {
@@ -134,6 +147,12 @@ class WarpMenu(
         }
 
         gui.show(player)
+    }
+
+    /** Where "nearest first" and the distance in each tooltip are measured from. */
+    private fun sortOrigin(): WorldPoint {
+        val location = player.location
+        return WorldPoint(player.world.uid, location.x, location.y, location.z)
     }
 
     override fun passData(data: Any?) {
@@ -291,6 +310,21 @@ class WarpMenu(
         }
         controlsPane.addItem(guiFilterItem, 4, 0)
 
+        // Add sort item. Left-click goes to the next ordering, right-click to the previous one
+        val sortItem = MenuIcons.item(sortMode.iconKey())
+            .name(localizationProvider.get(
+                player.uniqueId,
+                LocalizationKeys.MENU_WARP_ITEM_SORT_NAME,
+                localizationProvider.get(player.uniqueId, sortMode.nameKey())
+            ))
+            .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_SORT_LORE))
+        val guiSortItem = GuiItem(sortItem) { guiEvent ->
+            sortMode = if (guiEvent.isLeftClick) sortMode.next() else sortMode.previous()
+            page = 1
+            open()
+        }
+        controlsPane.addItem(guiSortItem, 5, 0)
+
         return controlsPane
     }
 
@@ -366,6 +400,7 @@ class WarpMenu(
         )
 
         val playerLocale = player.locale()
+        val origin = sortOrigin()
         // The item a cost is paid in can differ per world, so its name is worked out for each waystone
         fun costItemName(item: String): String? {
             val material = Material.getMaterial(item.uppercase()) ?: return null
@@ -394,7 +429,11 @@ class WarpMenu(
                     customLore.add(0, "§a${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_WARP_LORE_COST, cost, itemDisplayName)}")
                 }
             }
-            customLore.add(0, "§8$locationText")
+            val distanceText = distanceInBlocks(warp, origin)?.let { blocks ->
+                "  §7• " + localizationProvider.get(
+                    player.uniqueId, LocalizationKeys.MENU_WARP_ITEM_WARP_LORE_DISTANCE, blocks.roundToInt().toString())
+            } ?: ""
+            customLore.add(0, "§8$locationText$distanceText")
             customLore.add(0, "§b${warpModel.player.name}")
 
             val hasTeleportPermission = player.hasPermission("waystonewarps.teleport")

@@ -8,9 +8,13 @@ import dev.mizarc.waystonewarps.application.services.PendingRefunds
 import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import co.aikar.commands.PaperCommandManager
 import dev.mizarc.waystonewarps.api.WaystoneWarpsAPI
+import dev.mizarc.waystonewarps.application.actions.administration.DeleteWarp
+import dev.mizarc.waystonewarps.application.actions.administration.FindWarps
 import dev.mizarc.waystonewarps.application.actions.administration.ListInvalidWarps
+import dev.mizarc.waystonewarps.application.actions.administration.TransferWarp
 import dev.mizarc.waystonewarps.application.actions.administration.RemoveAllInvalidWarps
 import dev.mizarc.waystonewarps.application.actions.administration.RemoveInvalidWarpsForWorld
+import dev.mizarc.waystonewarps.application.actions.discovery.DiscoverNearbyWarps
 import dev.mizarc.waystonewarps.application.actions.discovery.DiscoverWarp
 import dev.mizarc.waystonewarps.application.actions.discovery.GetFavouritedWarpAccess
 import dev.mizarc.waystonewarps.application.actions.teleport.LogPlayerMovement
@@ -64,12 +68,14 @@ import dev.mizarc.waystonewarps.domain.notifications.DiscoveryNotificationReposi
 import dev.mizarc.waystonewarps.domain.whitelist.WhitelistRepository
 import dev.mizarc.waystonewarps.domain.world.WorldService
 import dev.mizarc.waystonewarps.infrastructure.config.ConfigMigrator
+import dev.mizarc.waystonewarps.infrastructure.services.SkinEffectPlayer
 import dev.mizarc.waystonewarps.infrastructure.services.SkinService
 import dev.mizarc.waystonewarps.infrastructure.localization.PropertiesLocalizationProvider
 import net.milkbowl.vault.chat.Chat
 import org.bukkit.plugin.java.JavaPlugin
 import dev.mizarc.waystonewarps.interaction.commands.ReloadCommand
 import dev.mizarc.waystonewarps.interaction.commands.WarpGroupsCommand
+import dev.mizarc.waystonewarps.interaction.commands.WaystoneAdminCommand
 import dev.mizarc.waystonewarps.interaction.commands.WarpMenuCommand
 import dev.mizarc.waystonewarps.infrastructure.persistence.discoveries.DiscoveryRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.playerstate.PlayerStateRepositoryMemory
@@ -95,6 +101,7 @@ import dev.mizarc.waystonewarps.infrastructure.services.scheduling.SchedulerServ
 import dev.mizarc.waystonewarps.interaction.commands.InvalidsCommand
 import dev.mizarc.waystonewarps.interaction.commands.WarpCreateCommand
 import dev.mizarc.waystonewarps.interaction.listeners.*
+import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import net.milkbowl.vault.economy.Economy
 import org.bukkit.Bukkit
@@ -353,11 +360,14 @@ class WaystoneWarps: JavaPlugin() {
         pendingRefunds = PendingRefundsYaml(File(dataFolder, "pending-refunds.yml"), logger)
         teleportationService = TeleportationServiceBukkit(
             playerAttributeService, configService, movementMonitorService, whitelistRepository,
-            playerStateRepository, scheduler, paymentService, townyService, worldGroupService, platformScheduler
+            playerStateRepository, scheduler, paymentService, townyService, worldGroupService, platformScheduler,
+            SkinEffectPlayer(skinService)
         )
         structureParticleService = StructureParticleServiceBukkit(platformScheduler, discoveryRepository, whitelistRepository)
         playerParticleService = PlayerParticleServiceBukkit(platformScheduler, playerAttributeService)
-        hologramService = HologramServiceBukkit(platformScheduler, configService)
+        hologramService = HologramServiceBukkit(platformScheduler, configService) { x, y, z ->
+            localizationProvider.getConsole(LocalizationKeys.HOLOGRAM_COORDINATES, x, y, z)
+        }
         worldService = WorldServiceBukkit()
         warpEventPublisher = WarpEventPublisherBukkit()
         playerLocaleService = PlayerLocaleServicePaper()
@@ -459,6 +469,7 @@ class WaystoneWarps: JavaPlugin() {
             single { LogPlayerMovement(movementMonitorService) }
             single { ReleasePlayerState(playerStateRepository, playerAttributeService) }
             single { DiscoverWarp(discoveryRepository, warpEventPublisher) }
+            single { DiscoverNearbyWarps(warpRepository, discoveryRepository, whitelistRepository, coOwnerRepository, get<DiscoverWarp>()) }
             single { MoveWarp(warpRepository, structureBuilderService, structureParticleService, hologramService, warpEventPublisher, configService, coOwnerRepository) }
             single { ToggleLock(warpRepository, warpEventPublisher, coOwnerRepository, hologramService) }
             single { GetWhitelistedPlayers(whitelistRepository) }
@@ -480,6 +491,10 @@ class WaystoneWarps: JavaPlugin() {
             single { GetFavouritedWarpAccess(discoveryRepository, warpRepository) }
             single { GetOwnedWarps(warpRepository) }
             single { ListInvalidWarps(warpRepository, worldService) }
+            single { FindWarps(warpRepository) }
+            single { DeleteWarp(warpRepository, structureBuilderService, discoveryRepository, whitelistRepository,
+                structureParticleService, hologramService, warpEventPublisher, coOwnerRepository, discoveryNotificationRepository) }
+            single { TransferWarp(warpRepository, coOwnerRepository, discoveryRepository, warpEventPublisher) }
             single { RemoveAllInvalidWarps(warpRepository, worldService, discoveryRepository, whitelistRepository, coOwnerRepository, discoveryNotificationRepository, warpEventPublisher) }
             single { RemoveInvalidWarpsForWorld(warpRepository, worldService, discoveryRepository, whitelistRepository, coOwnerRepository, discoveryNotificationRepository, warpEventPublisher) }
 
@@ -504,6 +519,7 @@ class WaystoneWarps: JavaPlugin() {
             try {
                 manager.registerCommand(WarpMenuCommand())
                 manager.registerCommand(InvalidsCommand())
+                manager.registerCommand(WaystoneAdminCommand())
                 manager.registerCommand(WarpCreateCommand())
                 manager.registerCommand(WarpGroupsCommand())
                 manager.registerCommand(ReloadCommand())
@@ -553,6 +569,7 @@ class WaystoneWarps: JavaPlugin() {
         server.pluginManager.registerEvents(WaystoneInteractListener(configService), this)
         server.pluginManager.registerEvents(WaystoneDestructionListener(), this)
         server.pluginManager.registerEvents(PlayerMovementListener(), this)
+        server.pluginManager.registerEvents(ProximityDiscoveryListener(configService, localizationProvider), this)
         server.pluginManager.registerEvents(PlayerDamageListener(configService), this)
         server.pluginManager.registerEvents(PlayerQuitListener(platformScheduler), this)
         server.pluginManager.registerEvents(

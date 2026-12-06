@@ -26,7 +26,9 @@ data class Skin(
     val blocks: List<String>,
     val icon: String,
     val cost: SkinCost,
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    /** Sounds and particles played when somebody is teleported to a waystone with this skin. */
+    val effects: SkinEffects = SkinEffects.NONE
 )
 
 data class SkinPack(
