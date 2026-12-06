@@ -79,7 +79,7 @@ class BreakWarpBlockTest {
     @Test
     fun hitsMoreThanTenSecondsApartDoNotAddUp() {
         var now = 1_000L
-        val timed = BreakWarpBlock(repo, effects, discoveries, whitelists, effects, effects, effects, coOwners, notifications) { now }
+        val timed = BreakWarpBlock(repo, effects, discoveries, whitelists, effects, effects, effects, coOwners, notifications, clock = { now })
         assertEquals(BreakWarpResult.Breaking(2), timed.execute(spot, world))
         now += 11_000
         assertEquals(BreakWarpResult.Breaking(2), timed.execute(spot, world), "the earlier hit has expired")
