@@ -15,8 +15,9 @@ import java.util.UUID
 
 /**
  * Puts a waystone that is about to be deleted into the trash, with its co-owners, whitelist and discoveries, so an
- * admin can restore it. Deleting actions call [archive] BEFORE they clear those lists. Nothing is kept while
- * [retentionDays] is 0, which is how the plugin behaved before the trash existed.
+ * admin can restore it. Deleting actions call [archive] BEFORE they clear those lists. [retentionDays] is the
+ * number of days an entry is kept; -1 keeps it for ever (the default), and 0 keeps nothing, which is how the plugin
+ * behaved before the trash existed.
  *
  * [retentionDays] is read for every call, so `soft_delete_days` applies without a restart. The whitelist the plugin
  * uses also lists co-owners, so they are taken out of the archived whitelist (they are archived as co-owners).
@@ -30,7 +31,7 @@ class WarpArchive(
     private val clock: () -> Instant = Instant::now
 ) {
     /** True when deleted waystones are being kept. */
-    fun isOn(): Boolean = retentionDays() > 0
+    fun isOn(): Boolean = retentionDays() != 0
 
     /**
      * Keeps a copy of [warp] and what hangs on it. Never throws: a failure to keep it must not stop the deletion,
@@ -54,7 +55,7 @@ class WarpArchive(
         }
     }
 
-    /** Deletes the entries older than the retention time. Returns how many went. Does nothing while it is 0. */
+    /** Deletes the entries older than the retention time. Returns how many went. Does nothing while it is -1 or 0. */
     fun purgeExpired(): Int {
         val days = retentionDays()
         if (days <= 0) return 0

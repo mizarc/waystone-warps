@@ -6,7 +6,7 @@
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 13
+config_version: 14
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -105,12 +105,20 @@ audit_log_max_entries: 5000
 # ----------------------------------------------------------------------------------------------------------------
 # Deleted waystones (trash)
 # ----------------------------------------------------------------------------------------------------------------
-# How many days a waystone that was broken, deleted by an admin or removed as inactive is kept in the trash, so an
-# admin can put it back with /ww waystones restore <id> (list them with /ww waystones trash [player]). Its co-owners
+# How long a waystone that was broken, deleted by an admin or removed as inactive is kept in the trash, so an admin
+# can put it back with /ww waystones restore <id> (list them with /ww waystones trash [player]). Its co-owners
 # (with their permissions), whitelist and discoveries are kept with it. Refunds are paid when it is deleted, as
 # always, and a restored waystone is not refunded a second time. Waystones removed because their world is gone are
-# not kept. 0 turns it off: nothing is kept and a deleted waystone is gone for good. Whole number, at most 3650.
-soft_delete_days: 0
+# not kept.
+#   -1  keep them for ever; nothing in the trash is ever deleted by the plugin. The default.
+#    0  turn the trash off: nothing is kept and a deleted waystone is gone for good.
+#   1+  keep them this many days (at most 3650), then delete them for good.
+soft_delete_days: -1
+
+# While there are deleted waystones in the trash, the console prints a reminder once after the server has started
+# (players never see it). /ww waystones trash ignore hides the waystones that are in the trash now: the reminder only
+# comes back when another waystone is deleted after that. Set this to false to never print the reminder.
+trash_startup_notice: true
 
 # ----------------------------------------------------------------------------------------------------------------
 # Inactive owners
@@ -125,8 +133,8 @@ inactive_owner_days: 0
 # What the check does with an inactive waystone:
 #   FLAG    only notes it (one audit log entry per waystone and a console message); nothing changes. The default.
 #   GLOBAL  makes it global, so everyone sees it. It stays global (only an admin can change it back).
-#   REMOVE  deletes it like /ww waystones delete: it goes to the trash when soft_delete_days is above 0 and the owner's
-#           refund is kept for their next join. Without the trash this cannot be undone, so turn that on first.
+#   REMOVE  deletes it like /ww waystones delete: it goes to the trash (unless soft_delete_days is 0) and the owner's
+#           refund is kept for their next join. With soft_delete_days 0 this cannot be undone.
 # Anything else counts as FLAG. A waystone whose owner or co-owner is online is never touched.
 inactive_owner_action: FLAG
 

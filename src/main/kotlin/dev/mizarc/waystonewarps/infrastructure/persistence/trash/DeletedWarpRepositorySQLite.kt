@@ -79,10 +79,10 @@ class DeletedWarpRepositorySQLite(private val storage: Storage) : DeletedWarpRep
             warp.paidCost, warp.skinPaidCost, TrashCodec.stamp(entry.deletedAt), entry.deletedBy?.toString(),
             entry.reason.name, TrashCodec.encodeCoOwners(entry.coOwners), TrashCodec.encodeWhitelist(entry.whitelist),
             TrashCodec.encodeDiscoveries(entry.discoveries))
-        // A waystone can be deleted, restored and deleted again, so an older entry with the same id is replaced
-        storage.writer.write("remove old trash entry ${warp.id}", "DELETE FROM ${t.deletedWarps} WHERE id=?", listOf(warp.id)) {}
+        // A waystone can be deleted, restored and deleted again, so an older entry with the same id is replaced.
+        // REPLACE INTO is one statement in both SQLite and MySQL, so a crash cannot lose the entry between two writes
         storage.writer.write("add trash entry ${warp.id}",
-            "INSERT INTO ${t.deletedWarps} (id, playerId, creationTime, name, worldId, positionX, positionY, positionZ, " +
+            "REPLACE INTO ${t.deletedWarps} (id, playerId, creationTime, name, worldId, positionX, positionY, positionZ, " +
                 "icon, iconMeta, block, accessLevel, groupId, paidCost, skinPaidCost, deletedAt, deletedBy, reason, " +
                 "coOwners, whitelist, discoveries) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             values

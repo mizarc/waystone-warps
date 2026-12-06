@@ -70,7 +70,7 @@ class InactiveCleanupRunner(
                 )
                 InactiveAction.REMOVE -> if (outcome.removed > 0) logger.info(
                     "Removed ${outcome.removed} inactive waystone(s) (no activity from their owner for $days days)." +
-                        if (config.getSoftDeleteDays() > 0) " They are in the trash." else ""
+                        if (config.getSoftDeleteDays() != 0) " They are in the trash." else ""
                 )
             }
             if (outcome.skipped > 0) logger.info("Skipped ${outcome.skipped} inactive waystone(s) that changed or whose owner is back.")

@@ -379,6 +379,8 @@ object LocalizationKeys {
     const val COMMAND_WAYSTONES_TRASH_NONE = "command.waystones.trash.none"
     const val COMMAND_WAYSTONES_TRASH_MORE = "command.waystones.trash.more"
     const val COMMAND_WAYSTONES_TRASH_DISABLED = "command.waystones.trash.disabled"
+    const val COMMAND_WAYSTONES_TRASH_IGNORED = "command.waystones.trash.ignored"
+    const val COMMAND_WAYSTONES_TRASH_IGNORE_FAILED = "command.waystones.trash.ignore_failed"
     const val COMMAND_WAYSTONES_INACTIVE_HEADER = "command.waystones.inactive.header"
     const val COMMAND_WAYSTONES_INACTIVE_ENTRY = "command.waystones.inactive.entry"
     const val COMMAND_WAYSTONES_INACTIVE_NONE = "command.waystones.inactive.none"

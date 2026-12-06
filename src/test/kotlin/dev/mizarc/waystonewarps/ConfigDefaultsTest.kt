@@ -110,8 +110,13 @@ class ConfigDefaultsTest {
     }
 
     @Test
-    fun deletedWaystonesAreNotKeptByDefault() {
-        assertEquals("0", top("soft_delete_days"))
+    fun deletedWaystonesAreKeptForEverByDefault() {
+        assertEquals("-1", top("soft_delete_days"))
+    }
+
+    @Test
+    fun theTrashReminderIsOnByDefault() {
+        assertEquals("true", top("trash_startup_notice"))
     }
 
     @Test

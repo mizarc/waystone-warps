@@ -14,6 +14,7 @@ import dev.mizarc.waystonewarps.application.actions.administration.FindWarps
 import dev.mizarc.waystonewarps.application.actions.administration.RestoreWarp
 import dev.mizarc.waystonewarps.application.results.RestoreWarpResult
 import dev.mizarc.waystonewarps.application.services.ConfigService
+import dev.mizarc.waystonewarps.application.services.TrashNotice
 import dev.mizarc.waystonewarps.application.services.scheduling.SchedulerService
 import dev.mizarc.waystonewarps.domain.inactive.InactiveWarps
 import dev.mizarc.waystonewarps.infrastructure.services.InactiveCleanupRunner
@@ -53,6 +54,7 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
     private val findDeletedWarps: FindDeletedWarps by inject()
     private val restoreWarp: RestoreWarp by inject()
     private val configService: ConfigService by inject()
+    private val trashNotice: TrashNotice by inject()
     private val inactiveRunner: InactiveCleanupRunner by inject()
     private val schedulerService: SchedulerService by inject()
     private val localizationProvider: LocalizationProvider by inject()
@@ -141,7 +143,7 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
             entries = findDeletedWarps.byOwner(owner.uniqueId)
             label = owner.name ?: typed
         }
-        if (configService.getSoftDeleteDays() <= 0) {
+        if (configService.getSoftDeleteDays() == 0) {
             send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_TRASH_DISABLED)
         }
         if (entries.isEmpty()) {
@@ -169,6 +171,18 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
         if (entries.size > TRASH_PAGE) {
             send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_TRASH_MORE, (entries.size - TRASH_PAGE).toString())
         }
+    }
+
+    @Subcommand("waystones trash ignore")
+    @CommandPermission("waystonewarps.admin.waystones.restore")
+    @Description("Hide the deleted waystones in the trash now from the startup message until another one is deleted")
+    fun onTrashIgnore(sender: CommandSender) {
+        val count = trashNotice.ignore()
+        if (count == null) {
+            send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_TRASH_IGNORE_FAILED)
+            return
+        }
+        send(sender, NamedTextColor.GREEN, LocalizationKeys.COMMAND_WAYSTONES_TRASH_IGNORED, count.toString())
     }
 
     @Subcommand("waystones restore")

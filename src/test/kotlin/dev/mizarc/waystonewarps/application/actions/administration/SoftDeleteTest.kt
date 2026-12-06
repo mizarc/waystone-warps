@@ -303,6 +303,17 @@ class SoftDeleteTest {
     }
 
     @Test
+    fun minusOneKeepsDeletedWaystonesForEver() {
+        days = -1
+        val warp = busyWarp()
+        delete.execute(warp.id, admin)
+        assertNotNull(trash.getById(warp.id), "-1 still archives")
+        now = now.plus(Duration.ofDays(5000))
+        assertEquals(0, archive.purgeExpired(), "and never expires them")
+        assertNotNull(trash.getById(warp.id))
+    }
+
+    @Test
     fun theTrashIsListedNewestFirstAndByOwner() {
         val a = busyWarp("A", Position3D(1, 64, 1))
         val b = testWarpAt(friend, Position3D(2, 64, 2), world, "B").also { repo.add(it) }

@@ -184,6 +184,7 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var localizationProvider: LocalizationProvider
     private lateinit var auditLog: AuditLog
     private lateinit var warpArchive: WarpArchive
+    private lateinit var trashNotice: TrashNotice
 
     override fun onEnable() {
         // Runs the same way on Paper and Folia. On Folia, work is handed to the thread that owns what it touches
@@ -441,6 +442,8 @@ class WaystoneWarps: JavaPlugin() {
         )
         warpArchive = WarpArchive(deletedWarpRepository, coOwnerRepository, whitelistRepository, discoveryRepository,
             { configService.getSoftDeleteDays() })
+        trashNotice = TrashNotice(deletedWarpRepository, TrashNoticeFile(File(dataFolder, "trash-notice.properties")),
+            { configService.isTrashStartupNoticeEnabled() })
         playerLocaleService = PlayerLocaleServicePaper()
         localizationProvider = PropertiesLocalizationProvider(configService, dataFolder, PlayerLocaleServicePaper())
         playerCountdownService = PlayerCountdownServiceBukkit(platformScheduler, localizationProvider, playerAttributeService, configService)
@@ -496,6 +499,8 @@ class WaystoneWarps: JavaPlugin() {
     }
 
     private fun registerDependencies() {
+        // Inside module { } the name `logger` is Koin's own logger, so the plugin's is captured here
+        val pluginLogger = this.logger
         val repositories = module {
             single<WarpRepository> { warpRepository }
             single<DiscoveryRepository> { discoveryRepository }
@@ -570,10 +575,11 @@ class WaystoneWarps: JavaPlugin() {
             single { DeleteWarp(warpRepository, structureBuilderService, discoveryRepository, whitelistRepository,
                 structureParticleService, hologramService, warpEventPublisher, coOwnerRepository, discoveryNotificationRepository, auditLog, warpArchive) }
             single { FindDeletedWarps(deletedWarpRepository) }
+            single { trashNotice }
             single { InactiveWarpCleanup(warpRepository, coOwnerRepository, discoveryRepository, get<DeleteWarp>(),
                 get<RefundExtraWarpCost>(), hologramService, warpEventPublisher, auditLog,
                 isOnline = { Bukkit.getPlayer(it) != null }) }
-            single { InactiveCleanupRunner(platformScheduler, get(), PlayerActivityBukkit(), configService, logger) }
+            single { InactiveCleanupRunner(platformScheduler, get(), PlayerActivityBukkit(), configService, pluginLogger) }
             single { RestoreWarp(deletedWarpRepository, warpRepository, worldService, coOwnerRepository, whitelistRepository,
                 discoveryRepository, warpGroupRepository, structureBuilderService, structureParticleService, hologramService,
                 warpEventPublisher, auditLog) }
@@ -664,6 +670,7 @@ class WaystoneWarps: JavaPlugin() {
         server.pluginManager.registerEvents(WarpItemListener(configService), this)
         server.pluginManager.registerEvents(WaystoneBaseInteractListener(), this)
         server.pluginManager.registerEvents(PendingRefundListener(), this)
+        server.pluginManager.registerEvents(ServerBootListener(trashNotice, logger), this)
         server.pluginManager.registerEvents(
             DiscoveryNotificationListener(discoveryNotificationRepository, coOwnerRepository, warpRepository, localizationProvider),
             this

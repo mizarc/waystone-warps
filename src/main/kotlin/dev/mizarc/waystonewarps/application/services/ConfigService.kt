@@ -65,8 +65,14 @@ interface ConfigService {
     /** The most audit entries kept (and held in memory). 0 means no limit in the database. */
     fun getAuditLogMaxEntries(): Int = 5000
 
-    /** How many days a deleted waystone waits in the trash to be restored. 0 turns the trash off (nothing is kept). */
-    fun getSoftDeleteDays(): Int = 0
+    /**
+     * How many days a deleted waystone waits in the trash to be restored. -1 keeps it for ever (the default), 0 turns
+     * the trash off (nothing is kept).
+     */
+    fun getSoftDeleteDays(): Int = -1
+
+    /** Whether the console prints a reminder after startup when deleted waystones are waiting in the trash. */
+    fun isTrashStartupNoticeEnabled(): Boolean = true
 
     /** Days without the owner (or any co-owner) showing up before a waystone counts as inactive. 0 turns the check off. */
     fun getInactiveOwnerDays(): Int = 0

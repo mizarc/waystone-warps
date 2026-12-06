@@ -9,6 +9,10 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 
 ## [Unreleased]
 
+Pending 1.8.0. Planned: Dynmap, squaremap and Pl3xMap support (one map plugin per step, each behind its own `dynmap.*`, `squaremap.*` and `pl3xmap.*` config), a "Deleted" view with a Restore button and an inactive-waystones view in the admin menu, a check that restore does not overwrite a block built on the spot, a per-run cap and an exemption list for the inactive-owner cleanup, and a `zh_cn` translation of the new keys.
+
+## [1.7.0] - 2026-12-06 - Admin Tools, Audit Log & MySQL
+
 ### Added
 - Sort the waystone list by "recently used" or "nearest first" (new button in the Java menu, a dropdown in the Bedrock filter form). The tooltip shows how far each waystone is when it is in your world.
 - Admin commands: `/ww waystones list <player>`, `near [radius]`, `tp <id>`, `delete <id>` and `transfer <id> <player>` (permissions `waystonewarps.admin.waystones.*`). Players have no commands for these.
@@ -20,15 +24,12 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 - With `teleport_pets` on, mobs on the player's lead (`teleport_leashed`) and the mob the player is riding (`teleport_mounts`, rider still in the saddle) now come along too, and the lead stays attached. A mount with a second rider or too big for the landing spot stays behind. Every mob that arrives is protected from all damage for 10 seconds, and the landing spot makes room for a tall mount.
 - Co-owner permissions: the owner chooses what each co-owner may do (change access, manage players, rename, change the icon, change the skin including swapping the slab, change the group, move the waystone). Click a co-owner in the Co-Owners menu to open their permission buttons (a form on Bedrock). A new co-owner starts with everything and existing co-owners keep everything. Deleting a waystone and appointing co-owners stay with the owner. The database is upgraded to schema 9 on first start: **back up `storage.sqlite` (and your MySQL database) first.**
 - Audit log: every create, break, move, rename, lock change, skin change, transfer, admin delete and co-owner change (and waystones removed because their world is gone) is recorded with who did it and when. Read it with `/ww waystones log [player|id] [count]` (permission `waystonewarps.admin.waystones.log`); an id also finds the history of a waystone that no longer exists. Options `audit_log_enabled` (default on), `audit_log_retention_days` (90) and `audit_log_max_entries` (5000). Whitelist edits, icons, groups, teleports and discoveries are not logged. The database is upgraded on first start (schema 10 for the audit log, 11 for the trash below): **back up `storage.sqlite` (and your MySQL database) first.**
-- Deleted waystones can be restored: with `soft_delete_days` above 0 (default 0, off, nothing is kept), a waystone that is broken, deleted by an admin or removed as inactive is kept in a trash for that many days together with its co-owners (and their permissions), whitelist and discoveries. `/ww waystones trash [player]` lists the trash and `/ww waystones restore <id>` puts a waystone back (permission `waystonewarps.admin.waystones.restore`). A restore needs the world to be loaded and the spot to be free, renames a clashing name to "Name (restored)", drops a group that no longer exists, and is logged. Refunds are paid when a waystone is deleted as before, and a restored waystone is not refunded a second time. Waystones removed because their world is gone are not kept.
-- Inactive-owner cleanup: with `inactive_owner_days` above 0 (default 0, off), a waystone whose owner and co-owners were all last on the server more than that many days ago, and that nobody has created, discovered or teleported to in that time, counts as inactive. `inactive_owner_action` chooses what happens: `FLAG` (default: one audit entry per waystone and a console message, nothing changes), `GLOBAL` (the waystone becomes global and stays so) or `REMOVE` (deleted like an admin delete: into the trash when `soft_delete_days` is above 0, and the owner's refund is kept for their next join). The check uses the server's own play data (nothing new is stored), runs a minute after startup and every 6 hours with the player data read off the main thread, never touches a waystone whose owner or co-owner is online, and never takes a player with no play data as gone. `/ww waystones inactive [days]` lists them (permission `waystonewarps.admin.waystones.list`). No database change.
-
-### Fixed
-- Riding a boat, minecart or horse away, or being teleported by an ender pearl, another plugin or a command, now cancels a pending teleport at once instead of when the countdown ends.
-- A co-owner could not use the move tool (only the owner or an admin could), although the menu button and the move rules allowed co-owners.
-- Display entities left behind by a removed or moved waystone, or duplicated by an earlier run, are removed when their chunk loads.
-- A waystone placed in creative mode no longer refunds one block when a survival player later changes its skin.
-- The hologram coordinates line is now in the language files (`hologram.coordinates`).
+- Deleted waystones can be restored: with `soft_delete_days` not 0 (default -1: kept for ever; a number keeps them that many days), a waystone that is broken, deleted by an admin or removed as inactive is kept in a trash for that many days together with its co-owners (and their permissions), whitelist and discoveries. `/ww waystones trash [player]` lists the trash and `/ww waystones restore <id>` puts a waystone back (permission `waystonewarps.admin.waystones.restore`). A restore needs the world to be loaded and the spot to be free, renames a clashing name to "Name (restored)", drops a group that no longer exists, and is logged. Refunds are paid when a waystone is deleted as before, and a restored waystone is not refunded a second time. Waystones removed because their world is gone are not kept.
+- Inactive-owner cleanup: with `inactive_owner_days` above 0 (default 0, off), a waystone whose owner and co-owners were all last on the server more than that many days ago, and that nobody has created, discovered or teleported to in that time, counts as inactive. `inactive_owner_action` chooses what happens: `FLAG` (default: one audit entry per waystone and a console message, nothing changes), `GLOBAL` (the waystone becomes global and stays so) or `REMOVE` (deleted like an admin delete: into the trash unless `soft_delete_days` is 0, and the owner's refund is kept for their next join). The check uses the server's own play data (nothing new is stored), runs a minute after startup and every 6 hours with the player data read off the main thread, never touches a waystone whose owner or co-owner is online, and never takes a player with no play data as gone. `/ww waystones inactive [days]` lists them (permission `waystonewarps.admin.waystones.list`). No database change.
+- MySQL and MariaDB storage (`database.type`, with the `mysql` section for host, credentials, `table_prefix` and `import_from_sqlite`). The first start against an empty MySQL database copies everything from `storage.sqlite`, which is only read. If the database cannot be opened the plugin stops instead of falling back to SQLite. Do not point two servers at one database with the same `table_prefix`.
+- `database.async_writes` (default on): database writes go through an ordered background queue that retries temporary failures and is flushed on shutdown, so the main thread never waits for the database.
+- A console reminder after startup when deleted waystones are waiting in the trash, with `/ww waystones trash ignore` to hide the ones that are there now (it comes back only when another waystone is deleted) and `trash_startup_notice` (default on) to turn it off. The reminder is only printed on the console.
+- Unit tests run in GitHub Actions (`unit-test.yml`) on every push.
 
 ### Changed
 - `waystonewarps.teleport.interworld` and `waystonewarps.teleport.interworldgroup` are now given to everyone by default (they were op only), so players can use waystones in other worlds. Deny them in your permissions plugin to keep players in their own world.
@@ -41,8 +42,15 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 - Holograms of private waystones no longer show their coordinates. The hologram updates when a waystone is locked or unlocked.
 - Waystone particles are only shown within 32 blocks and the check is much cheaper on servers with many waystones.
 - Skins that cost money now say "this server has no economy set up" when there is no Vault economy, instead of the generic "can't afford" message.
+- BlueMap markers now set a `sorting` value (the waystone's x coordinate), so overlapping markers stack in a stable order. Not yet checked visually on a live map.
+- `soft_delete_days` takes -1 (the default: deleted waystones are kept in the trash for ever), 0 (the trash is off, nothing is kept) or a number of days. Existing servers with a value in their `config.yml` keep it.
 
 ### Fixed
+- Riding a boat, minecart or horse away, or being teleported by an ender pearl, another plugin or a command, now cancels a pending teleport at once instead of when the countdown ends.
+- A co-owner could not use the move tool (only the owner or an admin could), although the menu button and the move rules allowed co-owners.
+- Display entities left behind by a removed or moved waystone, or duplicated by an earlier run, are removed when their chunk loads.
+- A waystone placed in creative mode no longer refunds one block when a survival player later changes its skin.
+- The hologram coordinates line is now in the language files (`hologram.coordinates`).
 - A waystone skin applied for free in creative mode and swapped for another skin later in survival could hand out a free block. Skins applied in creative now record that nothing was paid, so nothing is refunded for them.
 - Removing waystones of deleted worlds (`/waystonewarps invalids remove` and `removeall`) now also removes their co-owners and discovery notification settings.
 - Teleport arrival particles now play after an instant teleport to a waystone the player has not discovered, such as a global one.
@@ -54,6 +62,10 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 - Waystones in worlds that load after the server has started (for example with Multiverse) now get their structure and hologram when the world loads. `Vault` and `Multiverse-Inventories` are now soft dependencies so they load first.
 - The platform block list is no longer re-read for every block of every teleport.
 - When old `waystone_skins` are moved to a skin pack, the explanation comment for `skin_packs` is now written to `config.yml` as well.
+
+### Upgrading
+- **Back up `storage.sqlite` (and your MySQL database, if you use one) first.** The database is upgraded from schema 8 to 11 on first start (co-owner permissions, audit log, trash) and `config.yml` moves to version 14. Existing settings are kept; new options are added with their defaults.
+- Deleted waystones are now kept in the trash for ever by default (`soft_delete_days: -1`). Set it to 0 for the old behaviour (nothing is kept) or to a number of days to let old entries expire.
 
 ## [1.6.0] - 2026-12-03 - Skin Packs & Bedrock Icons
 

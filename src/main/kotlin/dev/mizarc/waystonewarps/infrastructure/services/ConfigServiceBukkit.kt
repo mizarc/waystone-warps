@@ -189,7 +189,11 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
     }
 
     override fun getSoftDeleteDays(): Int {
-        return configFile.getInt("soft_delete_days", 0).coerceIn(0, 3650)
+        return configFile.getInt("soft_delete_days", -1).coerceIn(-1, 3650)
+    }
+
+    override fun isTrashStartupNoticeEnabled(): Boolean {
+        return configFile.getBoolean("trash_startup_notice", true)
     }
 
     override fun getInactiveOwnerDays(): Int {
