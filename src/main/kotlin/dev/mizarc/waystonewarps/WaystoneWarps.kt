@@ -68,6 +68,7 @@ import dev.mizarc.waystonewarps.domain.notifications.DiscoveryNotificationReposi
 import dev.mizarc.waystonewarps.domain.whitelist.WhitelistRepository
 import dev.mizarc.waystonewarps.domain.world.WorldService
 import dev.mizarc.waystonewarps.infrastructure.config.ConfigMigrator
+import dev.mizarc.waystonewarps.infrastructure.services.DisplayTags
 import dev.mizarc.waystonewarps.infrastructure.services.SkinEffectPlayer
 import dev.mizarc.waystonewarps.infrastructure.services.SkinService
 import dev.mizarc.waystonewarps.infrastructure.localization.PropertiesLocalizationProvider
@@ -148,6 +149,8 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var movementMonitorService: MovementMonitorService
     private lateinit var playerAttributeService: PlayerAttributeService
     private lateinit var structureBuilderService: StructureBuilderService
+    private lateinit var displayTags: DisplayTags
+    private lateinit var addAllDisplays: AddAllDisplays
     private lateinit var teleportationService: TeleportationService
     private lateinit var structureParticleService: StructureParticleService
     private lateinit var playerParticleService: PlayerParticleService
@@ -223,7 +226,7 @@ class WaystoneWarps: JavaPlugin() {
         registerCommands()
         registerEvents()
         initialiseBlueMapIntegration()
-        AddAllDisplays(warpRepository, structureBuilderService, hologramService).execute()
+        addAllDisplays.execute()
 
         // Initialise API
         api = WaystoneWarpsAPI(warpRepository)
@@ -354,7 +357,8 @@ class WaystoneWarps: JavaPlugin() {
         } else {
             PlayerAttributeServiceSimple(configService)
         }
-        structureBuilderService = StructureBuilderServiceBukkit(platformScheduler, configService, skinService)
+        displayTags = DisplayTags(this)
+        structureBuilderService = StructureBuilderServiceBukkit(platformScheduler, configService, skinService, displayTags)
         scheduler = SchedulerServiceBukkit(platformScheduler)
         paymentService = PaymentServiceBukkit(economy)
         pendingRefunds = PendingRefundsYaml(File(dataFolder, "pending-refunds.yml"), logger)
@@ -365,9 +369,10 @@ class WaystoneWarps: JavaPlugin() {
         )
         structureParticleService = StructureParticleServiceBukkit(platformScheduler, discoveryRepository, whitelistRepository)
         playerParticleService = PlayerParticleServiceBukkit(platformScheduler, playerAttributeService)
-        hologramService = HologramServiceBukkit(platformScheduler, configService) { x, y, z ->
+        hologramService = HologramServiceBukkit(platformScheduler, configService, displayTags) { x, y, z ->
             localizationProvider.getConsole(LocalizationKeys.HOLOGRAM_COORDINATES, x, y, z)
         }
+        addAllDisplays = AddAllDisplays(warpRepository, structureBuilderService, hologramService)
         worldService = WorldServiceBukkit()
         warpEventPublisher = WarpEventPublisherBukkit()
         playerLocaleService = PlayerLocaleServicePaper()
@@ -572,8 +577,9 @@ class WaystoneWarps: JavaPlugin() {
         server.pluginManager.registerEvents(ProximityDiscoveryListener(configService, localizationProvider), this)
         server.pluginManager.registerEvents(PlayerDamageListener(configService), this)
         server.pluginManager.registerEvents(PlayerQuitListener(platformScheduler), this)
+        server.pluginManager.registerEvents(WorldLoadListener(addAllDisplays), this)
         server.pluginManager.registerEvents(
-            WorldLoadListener(AddAllDisplays(warpRepository, structureBuilderService, hologramService)), this)
+            ChunkDisplayListener(platformScheduler, displayTags, warpRepository, addAllDisplays), this)
         server.pluginManager.registerEvents(MoveToolListener(), this)
         server.pluginManager.registerEvents(ToolRemovalListener(), this)
         server.pluginManager.registerEvents(TeleportZoneProtectionListener(), this)

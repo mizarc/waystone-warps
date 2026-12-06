@@ -134,7 +134,7 @@ class TestDiscoveries : DiscoveryRepository {
 }
 
 /** Records every structure, particle, hologram and event call, and can be told to fail one of them. */
-class TestWorldEffects : StructureBuilderService, StructureParticleService, HologramService, WarpEventPublisher {
+open class TestWorldEffects : StructureBuilderService, StructureParticleService, HologramService, WarpEventPublisher {
     val calls = mutableListOf<String>()
     var lastModified: Pair<Warp, Warp>? = null  // (old, new) from the last warpModified
     var lastDeleted: Warp? = null

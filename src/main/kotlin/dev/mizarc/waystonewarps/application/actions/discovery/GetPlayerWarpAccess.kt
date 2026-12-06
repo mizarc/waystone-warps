@@ -18,7 +18,7 @@ class GetPlayerWarpAccess(private val discoveryRepository: DiscoveryRepository,
                 discoveredWarps.add(warp)
             }
         }
-        val globalWarps = warpRepository.getAll().filter { it.accessLevel == WarpAccess.GLOBAL }
+        val globalWarps = warpRepository.getByAccessLevel(WarpAccess.GLOBAL)
         return (discoveredWarps + globalWarps).distinctBy { it.id }
     }
 }

@@ -59,8 +59,8 @@ To teleport to waystones, right click with a compass in hand. This will bring up
 | `waystonewarps.admin.manage_groups`      | Allows managing global warp groups. |
 | `waystonewarps.admin.reload`             | Allows usage of reload command. |
 | `waystonewarps.teleport`                 | Allows teleportation |
-| `waystonewarps.teleport.interworld`      | Allows teleportation between different worlds |
-| `waystonewarps.teleport.interworldgroup` | Allows teleportation between different worlds of same world group (requires [Multiverse-Inventories](https://mvplugins.org/inventories/)) |
+| `waystonewarps.teleport.interworld`      | Allows teleportation between different worlds (given to everyone by default; deny it to keep players in their own world) |
+| `waystonewarps.teleport.interworldgroup` | Allows teleportation between different worlds of same world group (requires [Multiverse-Inventories](https://mvplugins.org/inventories/); given to everyone by default) |
 | `waystonewarps.create`                   | Allow the creation of warps |
 | `waystonewarps.discover`                 | Allow the discovery of warps |
 

@@ -10,6 +10,8 @@ import java.util.concurrent.ConcurrentHashMap
 class WhitelistRepositorySQLite(private val storage: Storage): WhitelistRepository {
     private val t = storage.connection.tables
     private val whitelistMap = ConcurrentHashMap<UUID, MutableSet<UUID>>()
+    // The reverse of whitelistMap (player -> waystones), so asking where a player is whitelisted does not scan all
+    private val warpsByPlayer = ConcurrentHashMap<UUID, MutableSet<UUID>>()
 
     init {
         preload()
@@ -25,10 +27,7 @@ class WhitelistRepositorySQLite(private val storage: Storage): WhitelistReposito
     }
 
     override fun getByPlayer(playerId: UUID): List<UUID> {
-        return whitelistMap.entries
-            .filter { (_, players) -> players.contains(playerId) }
-            .map { (warpId, _) -> warpId }
-            .toList()
+        return warpsByPlayer[playerId]?.toList() ?: emptyList()
     }
 
     override fun add(whitelist: Whitelist) {
@@ -37,6 +36,7 @@ class WhitelistRepositorySQLite(private val storage: Storage): WhitelistReposito
             listOf(whitelist.warpId, whitelist.playerId, Instant.now())
         ) {
             whitelistMap.computeIfAbsent(whitelist.warpId) { ConcurrentHashMap.newKeySet<UUID>() }.add(whitelist.playerId)
+            noteWarp(whitelist.playerId, whitelist.warpId)
         }
     }
 
@@ -48,12 +48,27 @@ class WhitelistRepositorySQLite(private val storage: Storage): WhitelistReposito
             if (whitelistMap[warpId]?.isEmpty() == true) {
                 whitelistMap.remove(warpId)
             }
+            forgetWarp(playerId, warpId)
         }
     }
 
     override fun removeByWarp(warpId: UUID) {
         storage.writer.write("remove whitelist of $warpId", "DELETE FROM ${t.whitelist} WHERE warpId=?", listOf(warpId)) {
-            whitelistMap.remove(warpId)
+            whitelistMap.remove(warpId)?.forEach { forgetWarp(it, warpId) }
+        }
+    }
+
+    // compute() keeps adding and removing the last waystone of a player from losing each other's change
+    private fun noteWarp(playerId: UUID, warpId: UUID) {
+        warpsByPlayer.compute(playerId) { _, warps ->
+            (warps ?: ConcurrentHashMap.newKeySet<UUID>()).also { it.add(warpId) }
+        }
+    }
+
+    private fun forgetWarp(playerId: UUID, warpId: UUID) {
+        warpsByPlayer.computeIfPresent(playerId) { _, warps ->
+            warps.remove(warpId)
+            if (warps.isEmpty()) null else warps
         }
     }
 
@@ -63,6 +78,7 @@ class WhitelistRepositorySQLite(private val storage: Storage): WhitelistReposito
             val warpId = UUID.fromString(result.getString("warpId"))
             val playerId = UUID.fromString(result.getString("playerId"))
             whitelistMap.computeIfAbsent(warpId) { ConcurrentHashMap.newKeySet<UUID>() }.add(playerId)
+            noteWarp(playerId, warpId)
         }
     }
 }

@@ -5,8 +5,6 @@ import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
 import dev.mizarc.waystonewarps.application.services.StructureBuilderService
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.infrastructure.mappers.toLocation
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.TextComponent
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
@@ -28,11 +26,26 @@ import java.util.*
 class StructureBuilderServiceBukkit(
     private val scheduler: PlatformScheduler,
     private val configService: ConfigService,
-    private val skinCatalogSource: SkinCatalogSource
+    private val skinCatalogSource: SkinCatalogSource,
+    private val tags: DisplayTags
 ): StructureBuilderService {
+
+    override fun ensureStructure(warp: Warp): Boolean {
+        if (tags.isBuilt(warp.id)) return false
+        spawnStructure(warp)
+        return tags.isBuilt(warp.id)
+    }
+
+    override fun isLoaded(warp: Warp): Boolean {
+        // Folia has to load the chunk to get at it anyway, so there everything is set up at startup
+        if (scheduler.isFolia) return true
+        val world = Bukkit.getWorld(warp.worldId) ?: return false
+        return world.isChunkLoaded(warp.position.x shr 4, warp.position.z shr 4)
+    }
 
     override fun spawnStructure(warp: Warp) {
         val world = Bukkit.getWorld(warp.worldId) ?: return
+        tags.markBuilt(warp.id)
         val structureBlocks = getStructureBlocks(warp)
         val location = warp.position.toLocation(world)
         scheduler.runAtLocationLoaded(location) {
@@ -44,6 +57,7 @@ class StructureBuilderServiceBukkit(
 
     override fun updateStructure(warp: Warp) {
         val world = Bukkit.getWorld(warp.worldId) ?: return
+        tags.markBuilt(warp.id)
         val structureBlocks = getStructureBlocks(warp)
 
         // Generate and then remove existing block display after 2 ticks to prevent flashing
@@ -58,6 +72,7 @@ class StructureBuilderServiceBukkit(
 
     override fun revertStructure(warp: Warp) {
         val world = Bukkit.getWorld(warp.worldId) ?: return
+        tags.markUnbuilt(warp.id)
         val location = warp.position.toLocation(world)
         scheduler.runAtLocationLoaded(location) {
             world.getBlockAt(location.blockX, location.blockY, location.blockZ).type = Material.LODESTONE
@@ -68,6 +83,7 @@ class StructureBuilderServiceBukkit(
 
     override fun destroyStructure(warp: Warp) {
         val world = Bukkit.getWorld(warp.worldId) ?: return
+        tags.markUnbuilt(warp.id)
         val location = warp.position.toLocation(world)
         scheduler.runAtLocationLoaded(location) {
             location.block.type = Material.AIR
@@ -151,7 +167,7 @@ class StructureBuilderServiceBukkit(
             Vector3f(offsetX, offsetY, offsetZ), AxisAngle4f(),
             Vector3f(scaleX, scaleY, scaleZ), AxisAngle4f())
         blockDisplay.transformation = transformation
-        blockDisplay.customName(Component.text((warpId.toString())))
+        tags.tag(blockDisplay, warpId)
 
         return blockDisplay
     }
@@ -162,8 +178,8 @@ class StructureBuilderServiceBukkit(
         for (entity in entities) {
             if (entityExclusions.contains(entity)) continue
             if (entity !is BlockDisplay) continue
-            val customName = entity.customName() ?: continue
-            if (customName is TextComponent && customName.content() == warp.id.toString()) {
+            if (tags.warpIdOf(entity) == warp.id) {
+                tags.forget(entity)
                 entity.remove()
             }
         }

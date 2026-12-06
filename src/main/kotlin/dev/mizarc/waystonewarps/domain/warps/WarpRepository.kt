@@ -40,6 +40,14 @@ interface WarpRepository {
     fun getByWorld(worldId: UUID): List<Warp>
 
     /**
+     * Gets all warps that have a particular access level, such as every global warp.
+     *
+     * @param accessLevel The access level to look for.
+     * @return The warps with that access level.
+     */
+    fun getByAccessLevel(accessLevel: WarpAccess): List<Warp> = getAll().filter { it.accessLevel == accessLevel }
+
+    /**
      * Gets a warp owned by a player by name.
      *
      * @param playerId The player that owns the warp.

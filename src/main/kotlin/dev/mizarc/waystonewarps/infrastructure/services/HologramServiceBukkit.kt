@@ -8,7 +8,6 @@ import dev.mizarc.waystonewarps.infrastructure.mappers.toLocation
 import dev.mizarc.waystonewarps.infrastructure.services.scheduling.PlatformScheduler
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.JoinConfiguration
-import net.kyori.adventure.text.TextComponent
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
@@ -23,6 +22,7 @@ import org.bukkit.entity.TextDisplay
 class HologramServiceBukkit(
     private val scheduler: PlatformScheduler,
     private val configService: ConfigService,
+    private val tags: DisplayTags,
     /** The line under the name, given the three coordinates as text. Holograms are shared, so it is in the server language. */
     private val coordinatesText: (String, String, String) -> String = { x, y, z -> "X: $x  Y: $y  Z: $z" }
 ): HologramService {
@@ -54,7 +54,7 @@ class HologramServiceBukkit(
                 entity.text(combinedText)
                 entity.billboard = Display.Billboard.VERTICAL
             }
-            display.customName(Component.text((warp.id.toString())))
+            tags.tag(display, warp.id)
         }
     }
 
@@ -91,8 +91,8 @@ class HologramServiceBukkit(
         val entities = center.world.getNearbyEntities(BoundingBox.of(center, 3.0, 4.0, 3.0))
         for (entity in entities) {
             if (entity !is TextDisplay) continue
-            val customName = entity.customName() ?: continue
-            if (customName is TextComponent && customName.content() == warpId.toString()) {
+            if (tags.warpIdOf(entity) == warpId) {
+                tags.forget(entity)
                 entity.remove()
             }
         }

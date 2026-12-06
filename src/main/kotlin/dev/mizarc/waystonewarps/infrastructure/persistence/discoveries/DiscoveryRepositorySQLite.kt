@@ -12,6 +12,8 @@ import java.util.logging.Logger
 class DiscoveryRepositorySQLite(private val storage: Storage): DiscoveryRepository {
     private val t = storage.connection.tables
     private val discoveries: ConcurrentHashMap<UUID, MutableSet<Discovery>> = ConcurrentHashMap()
+    // Which players discovered each waystone, so asking who knows a waystone does not scan every player
+    private val playersByWarp = ConcurrentHashMap<UUID, MutableSet<UUID>>()
 
     init {
         preload()
@@ -19,13 +21,8 @@ class DiscoveryRepositorySQLite(private val storage: Storage): DiscoveryReposito
 
     override fun getByWarp(warpId: UUID): Set<Discovery> {
         val discoverySet: MutableSet<Discovery> = mutableSetOf()
-
-        for ((_, discoveriesSet) in discoveries) {
-            for (discovery in discoveriesSet) {
-                if (discovery.warpId == warpId) {
-                    discoverySet.add(discovery)
-                }
-            }
+        for (playerId in playersByWarp[warpId] ?: return discoverySet) {
+            discoveries[playerId]?.find { it.warpId == warpId }?.let { discoverySet.add(it) }
         }
         return discoverySet
     }
@@ -47,6 +44,7 @@ class DiscoveryRepositorySQLite(private val storage: Storage): DiscoveryReposito
                     discovery.lastVisitedTime, discovery.isFavourite)
             ) {
                 discoveries.getOrPut(discovery.playerId) { ConcurrentHashMap.newKeySet<Discovery>() }.add(discovery)
+                noteDiscoverer(discovery.warpId, discovery.playerId)
             }
         } catch (error: SQLException) {
             // Only reached when writes are synchronous. Not remembered in memory either, so the cache never
@@ -77,10 +75,25 @@ class DiscoveryRepositorySQLite(private val storage: Storage): DiscoveryReposito
                 "DELETE FROM ${t.discoveries} WHERE warpId=? AND playerId=?", listOf(warpId, playerId)
             ) {
                 discoveries[playerId]?.removeIf { it.warpId == warpId }
+                forgetDiscoverer(warpId, playerId)
             }
         } catch (error: SQLException) {
             // Only reached when writes are synchronous
             error.printStackTrace()
+        }
+    }
+
+    // compute() keeps adding and removing the last player of a waystone from losing each other's change
+    private fun noteDiscoverer(warpId: UUID, playerId: UUID) {
+        playersByWarp.compute(warpId) { _, players ->
+            (players ?: ConcurrentHashMap.newKeySet<UUID>()).also { it.add(playerId) }
+        }
+    }
+
+    private fun forgetDiscoverer(warpId: UUID, playerId: UUID) {
+        playersByWarp.computeIfPresent(warpId) { _, players ->
+            players.remove(playerId)
+            if (players.isEmpty()) null else players
         }
     }
 
@@ -101,6 +114,7 @@ class DiscoveryRepositorySQLite(private val storage: Storage): DiscoveryReposito
                 val discovery = Discovery(warpId, playerId, discoveredTime, lastVisitedTime, isFavourite)
                 val foundDiscoveries = discoveries.getOrPut(playerId) { ConcurrentHashMap.newKeySet<Discovery>() }
                 foundDiscoveries.add(discovery)
+                noteDiscoverer(warpId, playerId)
             } catch (error: Exception) {
                 Logger.getLogger("WaystoneWarps").warning(
                     "Skipped a discovery row that could not be read (warpId=${result.getString("warpId")}, " +

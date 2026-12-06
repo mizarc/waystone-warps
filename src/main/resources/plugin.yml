@@ -145,10 +145,10 @@ permissions:
 
   waystonewarps.teleport.interworld:
     description: Allows teleportation between different worlds
-    default: op
+    default: true
 
   waystonewarps.teleport.interworldgroup:
     description: Allows teleportation between different worlds of same world group
-    default: op
+    default: true
 
 

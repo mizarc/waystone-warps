@@ -17,6 +17,21 @@ class WarpRepositorySQLite(private val storage: Storage): WarpRepository {
     private val warps: MutableMap<UUID, Warp> = ConcurrentHashMap()
     // Block events ask for the waystone at a position constantly, so that lookup must not scan every waystone
     private val positions = WarpPositionIndex()
+    // Menus, discovery and name checks ask for the waystones of one player, world, name or access level all the time,
+    // so each of those lookups has its own index instead of a scan of every waystone
+    private val byPlayer = KeyedIdIndex<UUID>()
+    private val byWorld = KeyedIdIndex<UUID>()
+    private val byName = KeyedIdIndex<NameKey>()
+    private val byAccess = KeyedIdIndex<WarpAccess>()
+    // getAll() is rebuilt only after something changed. Both the rebuild and the reset take the lock, and a change
+    // resets it after the waystones are updated, so a stale copy is never kept
+    private val snapshotLock = Any()
+    @Volatile private var allSnapshot: Set<Warp>? = null
+
+    private data class NameKey(val playerId: UUID, val name: String)
+
+    private fun nameKey(playerId: UUID, name: String) =
+        NameKey(playerId, name.uppercase(Locale.ROOT).lowercase(Locale.ROOT))
 
     private val iconMetaJson = Json {
         ignoreUnknownKeys = true
@@ -29,23 +44,39 @@ class WarpRepositorySQLite(private val storage: Storage): WarpRepository {
     }
 
     override fun getAll(): Set<Warp> {
-        return warps.values.toSet()
+        allSnapshot?.let { return it }
+        synchronized(snapshotLock) {
+            allSnapshot?.let { return it }
+            val snapshot = Collections.unmodifiableSet(warps.values.toSet())
+            allSnapshot = snapshot
+            return snapshot
+        }
     }
 
     override fun getById(id: UUID): Warp? {
         return warps[id]
     }
 
+    // A hit is checked against the waystone itself, so a waystone that was changed in place and not saved yet is
+    // never listed under something it no longer has
     override fun getByPlayer(playerId: UUID): List<Warp> {
-        return warps.values.filter { it.playerId == playerId }
+        return byPlayer.idsOf(playerId).mapNotNull { warps[it] }.filter { it.playerId == playerId }
     }
 
     override fun getByWorld(worldId: UUID): List<Warp> {
-        return warps.values.filter { it.worldId == worldId }
+        return byWorld.idsOf(worldId).mapNotNull { warps[it] }.filter { it.worldId == worldId }
+    }
+
+    override fun getByAccessLevel(accessLevel: WarpAccess): List<Warp> {
+        return byAccess.idsOf(accessLevel).mapNotNull { warps[it] }.filter { it.accessLevel == accessLevel }
     }
 
     override fun getByName(playerId: UUID, name: String): Warp? {
-        return warps.values.find { it.playerId == playerId && it.name.equals(name, ignoreCase = true) }
+        for (id in byName.idsOf(nameKey(playerId, name))) {
+            val warp = warps[id] ?: continue
+            if (warp.playerId == playerId && warp.name.equals(name, ignoreCase = true)) return warp
+        }
+        return null
     }
 
     override fun getByPosition(position: Position3D, worldId: UUID): Warp? {
@@ -81,12 +112,26 @@ class WarpRepositorySQLite(private val storage: Storage): WarpRepository {
         storage.writer.write("remove waystone $id", "DELETE FROM ${t.warps} WHERE id=?", listOf(id)) {
             warps.remove(id)
             positions.remove(id)
+            byPlayer.remove(id)
+            byWorld.remove(id)
+            byName.remove(id)
+            byAccess.remove(id)
+            forgetSnapshot()
         }
+    }
+
+    private fun forgetSnapshot() {
+        synchronized(snapshotLock) { allSnapshot = null }
     }
 
     private fun cache(warp: Warp) {
         warps[warp.id] = warp
         positions.put(warp.id, warp.worldId, warp.position)
+        byPlayer.put(warp.id, warp.playerId)
+        byWorld.put(warp.id, warp.worldId)
+        byName.put(warp.id, nameKey(warp.playerId, warp.name))
+        byAccess.put(warp.id, warp.accessLevel)
+        forgetSnapshot()
     }
 
     private fun preload() {

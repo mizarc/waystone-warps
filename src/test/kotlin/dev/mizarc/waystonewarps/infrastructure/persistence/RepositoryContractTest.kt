@@ -136,6 +136,48 @@ abstract class RepositoryContractTest {
     }
 
     @Test
+    fun lookupsFollowAWarpThatIsChangedAndSaved() {
+        val alice = UUID.randomUUID(); val bob = UUID.randomUUID()
+        val overworld = UUID.randomUUID(); val nether = UUID.randomUUID()
+        val repo = warps()
+        val warp = warpOf(alice, overworld, "Home", 1)
+        repo.add(warp)
+        val other = warpOf(alice, overworld, "Farm", 2)
+        repo.add(other)
+
+        warp.playerId = bob
+        warp.name = "Base"
+        warp.worldId = nether
+        warp.accessLevel = WarpAccess.GLOBAL
+        repo.update(warp)
+
+        assertEquals(listOf(other.id), repo.getByPlayer(alice).map { it.id })
+        assertEquals(listOf(warp.id), repo.getByPlayer(bob).map { it.id })
+        assertEquals(listOf(other.id), repo.getByWorld(overworld).map { it.id })
+        assertEquals(listOf(warp.id), repo.getByWorld(nether).map { it.id })
+        assertNull(repo.getByName(alice, "Home"))
+        assertEquals(warp.id, repo.getByName(bob, "BASE")?.id)
+        assertEquals(listOf(warp.id), repo.getByAccessLevel(WarpAccess.GLOBAL).map { it.id })
+        assertEquals(listOf(other.id), repo.getByAccessLevel(WarpAccess.PUBLIC).map { it.id })
+        assertEquals(setOf(warp.id, other.id), repo.getAll().map { it.id }.toSet(), "the full list is not left stale")
+    }
+
+    @Test
+    fun aRemovedWarpDisappearsFromEveryLookup() {
+        val alice = UUID.randomUUID(); val world = UUID.randomUUID()
+        val repo = warps()
+        val warp = warpOf(alice, world, "Home", 1)
+        repo.add(warp)
+        assertEquals(1, repo.getAll().size)
+        repo.remove(warp.id)
+        assertTrue(repo.getByPlayer(alice).isEmpty())
+        assertTrue(repo.getByWorld(world).isEmpty())
+        assertNull(repo.getByName(alice, "Home"))
+        assertTrue(repo.getByAccessLevel(WarpAccess.PUBLIC).isEmpty())
+        assertTrue(repo.getAll().isEmpty(), "the full list is not left stale")
+    }
+
+    @Test
     fun aMovedWarpFreesItsOldBlockAfterAReload() {
         val repo = warps()
         val warp = simpleWarp(x = 10).also { repo.add(it) }
@@ -180,6 +222,23 @@ abstract class RepositoryContractTest {
         assertEquals(setOf(first, second), reloaded.getByPlayer(alice).map { it.warpId }.toSet())
         assertEquals(setOf(alice, bob), reloaded.getByWarp(first).map { it.playerId }.toSet())
         assertTrue(reloaded.getByPlayer(UUID.randomUUID()).isEmpty())
+    }
+
+    @Test
+    fun whoDiscoveredAWarpFollowsAddsAndRemoves() {
+        val warp = UUID.randomUUID(); val other = UUID.randomUUID()
+        val alice = UUID.randomUUID(); val bob = UUID.randomUUID()
+        val repo = DiscoveryRepositorySQLite(storage)
+        repo.add(Discovery(warp, alice, Instant.now()))
+        repo.add(Discovery(warp, bob, Instant.now()))
+        repo.add(Discovery(other, alice, Instant.now()))
+        assertEquals(setOf(alice, bob), repo.getByWarp(warp).map { it.playerId }.toSet())
+        repo.remove(warp, alice)
+        assertEquals(setOf(bob), repo.getByWarp(warp).map { it.playerId }.toSet())
+        assertEquals(setOf(alice), repo.getByWarp(other).map { it.playerId }.toSet())
+        repo.remove(warp, bob)
+        assertTrue(repo.getByWarp(warp).isEmpty())
+        assertTrue(repo.getByWarp(UUID.randomUUID()).isEmpty())
     }
 
     @Test
@@ -240,6 +299,22 @@ abstract class RepositoryContractTest {
     // --- Whitelist, co-owners, notifications -----------------------------------------------------------------
 
     @Test
+    fun whereAPlayerIsWhitelistedFollowsAddsAndRemoves() {
+        val first = UUID.randomUUID(); val second = UUID.randomUUID(); val player = UUID.randomUUID()
+        val repo = WhitelistRepositorySQLite(storage)
+        repo.add(Whitelist(first, player))
+        repo.add(Whitelist(second, player))
+        assertEquals(setOf(first, second), repo.getByPlayer(player).toSet())
+        repo.remove(first, player)
+        assertEquals(setOf(second), repo.getByPlayer(player).toSet())
+        repo.add(Whitelist(first, player))
+        repo.removeByWarp(second)
+        assertEquals(setOf(first), repo.getByPlayer(player).toSet())
+        assertEquals(setOf(first), WhitelistRepositorySQLite(storage).getByPlayer(player).toSet())
+        assertTrue(repo.getByPlayer(UUID.randomUUID()).isEmpty())
+    }
+
+    @Test
     fun whitelistRoundTrips() {
         val warp = UUID.randomUUID(); val a = UUID.randomUUID(); val b = UUID.randomUUID()
         val repo = WhitelistRepositorySQLite(storage)
@@ -270,6 +345,22 @@ abstract class RepositoryContractTest {
         assertFalse(CoOwnerRepositorySQLite(storage).isCoOwner(warp, a))
         repo.revokeAll(warp)
         assertEquals(0, rows(t.warpCoOwners))
+    }
+
+    @Test
+    fun coOwnerLookupsAgreeAfterGrantsAndRevokes() {
+        val first = UUID.randomUUID(); val second = UUID.randomUUID(); val a = UUID.randomUUID(); val b = UUID.randomUUID()
+        val repo = CoOwnerRepositorySQLite(storage)
+        repo.grant(first, a); repo.grant(first, b); repo.grant(second, a)
+        assertEquals(setOf(a, b), repo.coOwnersOf(first).toSet())
+        assertEquals(setOf(first, second), repo.warpsCoOwnedBy(a).toSet())
+        repo.revoke(first, a)
+        assertFalse(repo.isCoOwner(first, a))
+        assertEquals(listOf(second), repo.warpsCoOwnedBy(a))
+        repo.revokeAll(first)
+        assertTrue(repo.coOwnersOf(first).isEmpty())
+        assertTrue(repo.warpsCoOwnedBy(b).isEmpty())
+        assertTrue(repo.isCoOwner(second, a))
     }
 
     @Test

@@ -18,10 +18,16 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 - `teleport_pets` (default off, with `teleport_pets_radius` and `teleport_pets_max`): tame pets close by come along when their owner teleports. Sitting pets, mounts and pets carrying a passenger stay behind. Players need `waystonewarps.teleport.pets` (given by default).
 
 ### Fixed
+- Riding a boat, minecart or horse away, or being teleported by an ender pearl, another plugin or a command, now cancels a pending teleport at once instead of when the countdown ends.
+- Display entities left behind by a removed or moved waystone, or duplicated by an earlier run, are removed when their chunk loads.
 - A waystone placed in creative mode no longer refunds one block when a survival player later changes its skin.
 - The hologram coordinates line is now in the language files (`hologram.coordinates`).
 
 ### Changed
+- `waystonewarps.teleport.interworld` and `waystonewarps.teleport.interworldgroup` are now given to everyone by default (they were op only), so players can use waystones in other worlds. Deny them in your permissions plugin to keep players in their own world.
+- Looking up the waystones of a player, a world, a name or an access level, who discovered a waystone, where a player is whitelisted and which waystones someone co-owns no longer scans every waystone, so menus, discovery and name checks stay fast on servers with many waystones.
+- Waystone structures and holograms are no longer built by loading every chunk that holds one at startup (Paper and forks). Each waystone is set up when its chunk loads, and shutdown only takes down waystones whose chunk is loaded. Folia still sets everything up at startup.
+- Waystone displays are marked with a tag in their own data instead of a custom name. Displays from older versions are still recognised and replaced when their waystone is rebuilt.
 - Changing a skin now refunds the old skin's cost to the player who paid for it, not to whoever changed it. If that player is offline the refund is kept and paid when they next join. Before, a co-owner changing the skin received what the owner had paid.
 - Co-owners can relocate a waystone with the move tool, and still hit the move radius limit. (The 1.2.0-pre1 notes said they could not.) They still cannot delete a waystone or manage co-owners.
 - Landing beside a waystone no longer breaks chests, barrels or other containers (their contents used to drop), nor unbreakable blocks. If the side you face is blocked, the nearest clear side is used instead; blocks are only broken when no side is clear.

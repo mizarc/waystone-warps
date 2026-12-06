@@ -146,6 +146,54 @@ class QueryAndDisplayActionsTest {
         assertEquals(2, repo.warps.size, "removing the displays must not delete the waystones")
     }
 
+    /** Effects that only consider the waystones in [loaded] chunks to be set up, and only build each one once. */
+    private class LazyEffects(var loaded: Boolean = true) : TestWorldEffects() {
+        private val built = mutableSetOf<UUID>()
+        override fun isLoaded(warp: dev.mizarc.waystonewarps.domain.warps.Warp) = loaded
+        override fun ensureStructure(warp: dev.mizarc.waystonewarps.domain.warps.Warp): Boolean {
+            if (!built.add(warp.id)) return false
+            return super.ensureStructure(warp)
+        }
+    }
+
+    @Test
+    fun waystonesInUnloadedChunksAreLeftAloneWhenAddingAndRemovingDisplays() {
+        repeat(2) { repo.add(testWarp(owner)) }
+        val effects = LazyEffects(loaded = false)
+        AddAllDisplays(repo, effects, effects).execute()
+        RemoveAllDisplays(repo, effects, effects).execute()
+        assertTrue(effects.calls.isEmpty(), "nothing may be touched when its chunk is not loaded")
+    }
+
+    @Test
+    fun aWaystoneThatIsAlreadyBuiltIsNotBuiltAgain() {
+        repo.add(testWarp(owner))
+        val effects = LazyEffects()
+        val action = AddAllDisplays(repo, effects, effects)
+        action.execute()
+        action.execute()
+        assertEquals(listOf("spawnStructure", "spawnHologram"), effects.calls)
+    }
+
+    @Test
+    fun loadingAChunkOnlySetsUpTheWaystonesInThatChunk() {
+        val world = UUID.randomUUID()
+        val inChunk = testWarpAt(owner, Position3D(17, 64, 33), world)       // chunk (1, 2)
+        val sameChunk = testWarpAt(owner, Position3D(31, 70, 47), world)     // chunk (1, 2)
+        val neighbour = testWarpAt(owner, Position3D(32, 64, 33), world)     // chunk (2, 2)
+        val otherWorld = testWarpAt(owner, Position3D(17, 64, 33))           // chunk (1, 2) of another world
+        val negative = testWarpAt(owner, Position3D(-1, 64, -16), world)     // chunk (-1, -1)
+        listOf(inChunk, sameChunk, neighbour, otherWorld, negative).forEach { repo.add(it) }
+
+        val effects = LazyEffects()
+        AddAllDisplays(repo, effects, effects).executeForChunk(world, 1, 2)
+        assertEquals(listOf("spawnStructure", "spawnHologram", "spawnStructure", "spawnHologram"), effects.calls)
+
+        val negativeEffects = LazyEffects()
+        AddAllDisplays(repo, negativeEffects, negativeEffects).executeForChunk(world, -1, -1)
+        assertEquals(listOf("spawnStructure", "spawnHologram"), negativeEffects.calls)
+    }
+
     @Test
     fun noWarpsMeansNoDisplayWork() {
         val effects = TestWorldEffects()
