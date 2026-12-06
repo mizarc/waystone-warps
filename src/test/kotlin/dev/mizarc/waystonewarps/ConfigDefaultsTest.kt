@@ -99,6 +99,15 @@ class ConfigDefaultsTest {
         assertEquals("false", nested("squaremap", "hide_by_default"))
     }
 
+    @Test
+    fun pl3xmapIsOnShowsOnlyPublicAndGlobalWithTheBuiltInIcon() {
+        assertEquals("true", nested("pl3xmap", "enabled"))
+        assertEquals(listOf("PUBLIC", "GLOBAL"), listUnder("pl3xmap", "show_access_levels"), "private waystones must stay hidden")
+        assertEquals("", nested("pl3xmap", "icon"), "an empty icon is the built-in diamond")
+        assertEquals(20, nested("pl3xmap", "icon_size").toInt())
+        assertEquals("false", nested("pl3xmap", "hide_by_default"))
+    }
+
     // 1.6.0 menu click limit
 
     @Test

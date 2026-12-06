@@ -1,7 +1,7 @@
 package dev.mizarc.waystonewarps.infrastructure.services
 
 /**
- * Text helpers for the web map integrations (Dynmap now, squaremap and Pl3xMap later). Pure Kotlin with no map or
+ * Text helpers for the web map integrations (Dynmap, squaremap and Pl3xMap). Pure Kotlin with no map or
  * Bukkit classes, so it is safe to use from every integration and is unit tested.
  */
 object MapMarkerText {
@@ -84,5 +84,22 @@ object MapMarkerText {
             .append("X: $x  Y: $y  Z: $z").append("</div>")
         html.append("</div>")
         return html.toString()
+    }
+
+    /**
+     * The name a web map uses for a server world, found among [mapNames], or null. A map may list a world by its
+     * folder name (`world`) or by its namespaced key (`minecraft:overworld`), so both [worldName] and [worldKey] are
+     * tried, exact spelling first and then ignoring case, and finally the key without its namespace.
+     */
+    fun matchWorldName(mapNames: Collection<String>, worldName: String, worldKey: String): String? {
+        mapNames.firstOrNull { it == worldName }?.let { return it }
+        mapNames.firstOrNull { it == worldKey }?.let { return it }
+        mapNames.firstOrNull { it.equals(worldName, ignoreCase = true) }?.let { return it }
+        mapNames.firstOrNull { it.equals(worldKey, ignoreCase = true) }?.let { return it }
+        val bare = worldKey.substringAfter(':')
+        if (bare.isNotEmpty() && bare != worldKey) {
+            mapNames.firstOrNull { it.equals(bare, ignoreCase = true) }?.let { return it }
+        }
+        return null
     }
 }

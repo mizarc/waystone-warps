@@ -1,12 +1,12 @@
 # Waystone Warps configuration.
 # Run "/waystonewarps reload" (alias "/ww reload", permission waystonewarps.admin.reload) after editing this file.
-# The reload also re-reads the language files, icons.yml, BlueMap, Dynmap, squaremap and Bedrock settings.
+# The reload also re-reads the language files, icons.yml, BlueMap, Dynmap, squaremap, Pl3xMap and Bedrock settings.
 # Other files in the plugin folder:
 #   icons.yml        - the item shown for each menu button. Only list the buttons you want to change.
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 17
+config_version: 18
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -519,6 +519,35 @@ squaremap:
   enabled: true
 
   # Name of the toggleable layer shown in squaremap's layer menu.
+  marker_set_label: "Waystones"
+
+  # Which access levels appear on the map: PUBLIC, PRIVATE, GLOBAL.
+  show_access_levels:
+    - PUBLIC
+    - GLOBAL
+
+  # Show the owner's name in the icon's popup.
+  show_owner: true
+
+  # Icon.
+  #   ""        - small built-in diamond, coloured to match the waystone name (see icon_size)
+  #   anything else - the name of a PNG file in this plugin's folder, e.g. "waystone.png", used for every waystone
+  icon: ""
+  # Size in pixels of the icon, built-in or custom (8 to 64).
+  icon_size: 20
+
+  # Start with the waystone layer switched off in each player's browser, so they tick it themselves.
+  hide_by_default: false
+
+# Pl3xMap integration. Requires the Pl3xMap plugin to be installed.
+# Adds a layer with one icon per waystone to every world Pl3xMap maps. Icons follow the waystones live (create,
+# rename, move, lock, delete). The layer is rebuilt from the waystones whenever it is missing, which includes after
+# "/map reload" (within 30 seconds) and for worlds Pl3xMap starts mapping later.
+pl3xmap:
+  # Set to false to disable the integration entirely.
+  enabled: true
+
+  # Name of the toggleable layer shown in Pl3xMap's layer controls.
   marker_set_label: "Waystones"
 
   # Which access levels appear on the map: PUBLIC, PRIVATE, GLOBAL.

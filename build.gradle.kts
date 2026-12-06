@@ -56,6 +56,18 @@ repositories {
             includeGroup("us.dynmap")
         }
     }
+    // Pl3xMap is published on Modrinth's Maven, which only serves the maven.modrinth group
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "modrinth"
+                url = uri("https://api.modrinth.com/maven")
+            }
+        }
+        filter {
+            includeGroup("maven.modrinth")
+        }
+    }
     maven {
         name = "opencollab"
         url = uri("https://repo.opencollab.dev/main/")
@@ -82,6 +94,7 @@ dependencies {
     compileOnly("de.bluecolored:bluemap-api:2.7.6")
     compileOnly("us.dynmap:DynmapCoreAPI:3.7-beta-6")
     compileOnly("xyz.jpenilla:squaremap-api:1.4.4")
+    compileOnly("maven.modrinth:pl3xmap:26.2-556")
     compileOnly("org.geysermc.floodgate:api:2.2.2-SNAPSHOT")
     compileOnly("org.geysermc.geyser:api:2.11.2-SNAPSHOT")
 }

@@ -86,4 +86,23 @@ class MapMarkerTextTest {
         val html = MapMarkerText.popupHtml("Spawn", null, -25000, 380, 12)
         assertTrue("X: -25000  Y: 380  Z: 12" in html)
     }
+
+    @Test
+    fun aMapWorldIsFoundByTheWorldNameFirstAndThenByItsKey() {
+        val names = listOf("world", "minecraft:overworld", "minecraft:the_nether")
+        assertEquals("world", MapMarkerText.matchWorldName(names, "world", "minecraft:overworld"))
+        assertEquals("minecraft:the_nether", MapMarkerText.matchWorldName(names, "world_nether", "minecraft:the_nether"))
+    }
+
+    @Test
+    fun theMatchIgnoresCaseAndAnUnusedNamespace() {
+        assertEquals("Survival", MapMarkerText.matchWorldName(listOf("Survival"), "survival", "minecraft:survival"))
+        assertEquals("the_end", MapMarkerText.matchWorldName(listOf("the_end"), "world_the_end", "minecraft:the_end"))
+    }
+
+    @Test
+    fun aWorldTheMapDoesNotListHasNoMatch() {
+        assertEquals(null, MapMarkerText.matchWorldName(listOf("world"), "creative", "minecraft:creative"))
+        assertEquals(null, MapMarkerText.matchWorldName(emptyList(), "world", "minecraft:overworld"))
+    }
 }
