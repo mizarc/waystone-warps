@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.application.actions.management
 
+import dev.mizarc.waystonewarps.application.TestPendingRefunds
 import dev.mizarc.waystonewarps.application.actions.cost.PaidCosts
 import dev.mizarc.waystonewarps.application.results.PaymentCost
 import dev.mizarc.waystonewarps.application.results.UpdateWarpSkinResult
@@ -17,7 +18,6 @@ import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
 import java.util.UUID
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -25,6 +25,8 @@ import kotlin.test.assertTrue
 
 class UpdateWarpSkinTest {
     private class FakePayments(var affordable: Boolean = true) : PaymentService {
+        val offline = mutableSetOf<UUID>()
+        val refundedTo = mutableListOf<UUID>()
         val charged = mutableListOf<PaymentCost>()
         val refunded = mutableListOf<PaymentCost>()
         val pointsCharged = mutableListOf<Int>()
@@ -32,7 +34,8 @@ class UpdateWarpSkinTest {
         override fun charge(playerId: UUID, cost: PaymentCost): Boolean { if (!affordable) return false; charged += cost; return true }
         override fun canAffordXpPoints(playerId: UUID, points: Int) = affordable
         override fun chargeXpPoints(playerId: UUID, points: Int): Boolean { if (!affordable) return false; pointsCharged += points; return true }
-        override fun refund(playerId: UUID, cost: PaymentCost) { refunded += cost }
+        override fun isOnline(playerId: UUID) = playerId !in offline
+        override fun refund(playerId: UUID, cost: PaymentCost) { refunded += cost; refundedTo += playerId }
         override fun xpPointsForLevels(playerId: UUID, levels: Int) = levels * 10
         override fun formatMoney(amount: Double) = amount.toString()
     }
@@ -85,6 +88,13 @@ class UpdateWarpSkinTest {
         warp.skinPaidCost = paid
         val pay = FakePayments(affordable)
         return Triple(warp, pay, UpdateWarpSkin(FakeRepo(warp), FakeBuilder(), source, pay, FakeEvents()))
+    }
+
+    private fun fixtureWithQueue(block: String): Triple<Warp, FakePayments, Pair<UpdateWarpSkin, TestPendingRefunds>> {
+        val warp = Warp(UUID.randomUUID(), player, Position3D(0, 0, 0), "w", block)
+        val pay = FakePayments()
+        val queue = TestPendingRefunds()
+        return Triple(warp, pay, UpdateWarpSkin(FakeRepo(warp), FakeBuilder(), source, pay, FakeEvents(), queue) to queue)
     }
 
     @Test
@@ -144,7 +154,7 @@ class UpdateWarpSkinTest {
         val (warp, pay, action) = fixture("LOGS", stored)
         assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "LEVELS", free = true))
         assertTrue(pay.charged.isEmpty() && pay.refunded.isEmpty() && pay.pointsCharged.isEmpty())
-        assertNull(warp.skinPaidCost)
+        assertEquals(PaidCosts.NOTHING, warp.skinPaidCost)
     }
 
     @Test
@@ -179,15 +189,12 @@ class UpdateWarpSkinTest {
     fun paidSkinAppliedInCreativeRefundsNothingWhenSwappedLater() {
         val (warp, pay, action) = fixture("FREEONE")
         assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "LOGS", free = true))
-        assertNull(warp.skinPaidCost)
+        assertEquals(PaidCosts.NOTHING, warp.skinPaidCost)
         assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "FREEONE"))
         assertTrue(pay.charged.isEmpty() && pay.refunded.isEmpty())
     }
 
-    // Known bug (CLAUDE.md work queue, step 2): a SELF skin applied in creative stores nothing, and a null record on a
-    // SELF skin is read as "the player paid one of its block", so a later survival swap hands out a free block.
-    // Remove @Ignore once creative changes record an explicit "nothing paid" marker.
-    @Ignore("known bug: creative-applied SELF skin is refunded as if paid for")
+    // A SELF skin applied in creative used to store nothing, which a later survival swap read as "one block was paid".
     @Test
     fun creativeSelfSkinGivesNoRefundWhenSwappedLater() {
         val (warp, pay, action) = fixture("FREEONE")
@@ -196,5 +203,54 @@ class UpdateWarpSkinTest {
         assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "SELFB", viaSlab = true))
         assertEquals("SELFB", pay.charged.single().item)
         assertTrue(pay.refunded.isEmpty(), "the creative skin was never paid for, so nothing may be given back: ${pay.refunded}")
+    }
+
+    @Test
+    fun theRefundGoesToWhoPaidNotToWhoChangesTheSkin() {
+        val (warp, pay, action) = fixture("FREEONE")
+        action.execute(player, warp.id, "LOGS")
+        val coOwner = UUID.randomUUID()
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(coOwner, warp.id, "FREEONE"))
+        assertEquals(listOf(player), pay.refundedTo, "the owner paid for the logs, so the owner gets them back")
+    }
+
+    @Test
+    fun anOfflinePayerIsPaidOnTheirNextJoin() {
+        val (warp, pay, action) = fixtureWithQueue("FREEONE")
+        action.first.execute(player, warp.id, "LOGS")
+        pay.offline += player
+        action.first.execute(UUID.randomUUID(), warp.id, "FREEONE")
+        assertTrue(pay.refunded.isEmpty(), "nothing is handed to the player who changed the skin")
+        assertEquals(3, action.second.waiting.getValue(player).single().wholeAmount)
+    }
+
+    @Test
+    fun anOfflinePayerWithNoQueueFallsBackToTheChanger() {
+        val (warp, pay, action) = fixture("FREEONE")
+        action.execute(player, warp.id, "LOGS")
+        pay.offline += player
+        val changer = UUID.randomUUID()
+        action.execute(changer, warp.id, "FREEONE")
+        assertEquals(listOf(changer), pay.refundedTo)
+    }
+
+    @Test
+    fun aRecordWithNoPayerRefundsTheChangerLikeBefore() {
+        val stored = PaidCosts.encode(PaymentCost(CostType.ITEM, "OAK_LOG", null, 3.0))
+        val (warp, pay, action) = fixture("LOGS", stored)
+        val changer = UUID.randomUUID()
+        action.execute(changer, warp.id, "FREEONE")
+        assertEquals(listOf(changer), pay.refundedTo)
+    }
+
+    @Test
+    fun theCreativeMarkerIsReplacedByARealRecordWhenPaidLater() {
+        val (warp, pay, action) = fixture("FREEONE")
+        action.execute(player, warp.id, "SELFA", free = true)
+        action.execute(player, warp.id, "LOGS")
+        assertEquals(3.0, PaidCosts.decode(warp.skinPaidCost)!!.amount)
+        assertTrue(pay.refunded.isEmpty())
+        action.execute(player, warp.id, "FREEONE")
+        assertEquals("OAK_LOG", pay.refunded.single().item)
     }
 }

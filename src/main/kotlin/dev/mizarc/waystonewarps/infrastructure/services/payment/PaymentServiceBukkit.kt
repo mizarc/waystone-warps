@@ -77,6 +77,8 @@ class PaymentServiceBukkit(private val economy: Economy?) : PaymentService {
         return atLevel + Math.round(progress * toNext)
     }
 
+    override fun hasEconomy(): Boolean = economy != null
+
     override fun formatMoney(amount: Double): String {
         return economy?.format(amount) ?: String.format("%.2f", amount)
     }

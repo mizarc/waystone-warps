@@ -4,6 +4,128 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 
+Entries from 1.1.2 up are for this fork ("Waystones"). Entries from 1.1.0 down are the original Waystone Warps by Mizarc.
+There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and development then jumped to 1.5.0.
+
+## [Unreleased]
+
+### Changed
+- Changing a skin now refunds the old skin's cost to the player who paid for it, not to whoever changed it. If that player is offline the refund is kept and paid when they next join. Before, a co-owner changing the skin received what the owner had paid.
+- Co-owners can relocate a waystone with the move tool, and still hit the move radius limit. (The 1.2.0-pre1 notes said they could not.) They still cannot delete a waystone or manage co-owners.
+- Skins that cost money now say "this server has no economy set up" when there is no Vault economy, instead of the generic "can't afford" message.
+
+### Fixed
+- A waystone skin applied for free in creative mode and swapped for another skin later in survival could hand out a free block. Skins applied in creative now record that nothing was paid, so nothing is refunded for them.
+- Removing waystones of deleted worlds (`/waystonewarps invalids remove` and `removeall`) now also removes their co-owners and discovery notification settings.
+- Teleport arrival particles now play after an instant teleport to a waystone the player has not discovered, such as a global one.
+- When old `waystone_skins` are moved to a skin pack, the explanation comment for `skin_packs` is now written to `config.yml` as well.
+
+## [1.6.0] - 2026-12-03 - Skin Packs & Bedrock Icons
+
+### Added
+- Skin packs. Instead of one `waystone_skins` list in the config, there is a `skins` folder with one file per pack, and `skin_packs` in `config.yml` enables them. This makes skin management and custom skins much easier to create and share.
+- The skin menu sizes itself dynamically and supports pages, so a pack can hold as many skins as there are blocks.
+- Each skin can have its own price: its own block (the default, like before), free, an item, XP, or money with Vault. Skins that cost anything other than their own block can only be applied from the menu.
+- A search function in the skin menu.
+- The skin menu shows prices, asks you to confirm before paying, and has a right-click preview. Bedrock gets the same menu with paging.
+- Changing a skin refunds what you actually paid for the old one.
+
+### Changed
+- Shift-right-clicking the slab now returns the old block to your inventory instead of dropping it.
+- Proper Java to Bedrock mappings. No more missing textures in menus and custom waystone icons.
+- The Bedrock UI is close to its final form.
+- Database improvements, including rolling backups, to make the plugin more robust.
+
+### Fixed
+- The group icon now shows in the waystone management menu.
+- The notifications button shows the right icon when off.
+- If an owner is offline when their extra waystone is removed, the refund is saved and paid when they next join.
+- If creating a waystone fails after you have paid, everything is rolled back and refunded.
+
+### Upgrading
+- Back up your database and config first. This moves the config to version 3 and the database to schema 8.
+- If you had edited `waystone_skins`, it is moved to `skins/legacy.yml` and stays enabled. Otherwise the default pack is used.
+
+## [1.5.0] - 2026-12-02 - Full Customization, Folia Support, & Rebalances
+
+### Added
+- Custom menu icons for every button, set in the new `icons.yml` file, including all on/off and toggle states.
+- Group icons. Admins can set an icon for each group. The Manage Groups setting moved inside Browse by Group to keep the menu cleaner.
+- Folia support (beta). Bedrock together with Folia has not been tested.
+- Dimension-aware teleport costs (off by default): `teleport_cost_dimension_scaling`, `teleport_cost_nether_multiplier` (8.0) and `teleport_cost_end_multiplier` (16.0). When on, overworld-to-nether trips are worked out from scaled coordinates instead of always costing the maximum.
+- Per-world teleport costs. An optional `teleport_cost_worlds.<world>` section overrides `enabled`, `type`, `item`, `item_model`, `amount`, `distance_scaling`, `min`, `max` and `scale_distance`. The destination world decides.
+- Warp limit rebalances (off by default). `maximum_warp_limit` is 0 for off (original behaviour), -1 for unlimited, or a number for a cap that includes the free waystones. When on, each extra waystone costs more as the player owns more, set with `extra_warp_cost_start`, `extra_warp_cost_increase`, `extra_warp_cost_scale_every` and `extra_warp_cost_scale_mode`. It can be paid with items, XP, or money through Vault.
+- Item payment opens an anvil-style menu. Costs bigger than one stack can be paid with shulker boxes containing them, which are given back. Controlled by `extra_warp_cost_menu`.
+- Breaking an extra waystone refunds exactly what was paid, controlled by `extra_warp_cost_refund`.
+- Items held in the payment menu are returned if the menu is closed, the player disconnects, or placement fails.
+- Config migration and versioning. Waystones from the original fork are imported.
+- A default waystone skin setting, used as a fallback when a skin is removed from the config.
+
+### Changed
+- Bedrock forms and UI revamped to be more intuitive and less clunky.
+- Favourites are sorted to the top of the waystone list, on both Bedrock and Java.
+- Language files were reorganised and gained about 50 new entries.
+- The project and plugin are now called "Waystones" to tell this fork apart. An existing `WaystoneWarps` folder is migrated to `Waystones`.
+- Every `config.yml` key is documented with comments.
+- Warp groups and the warp menu via waystone are now enabled by default.
+- Teleport costs round to the nearest whole number. Before, they were truncated.
+- "Locate" in the waystone options menu is now "Bind Compass".
+- Worlds with their own teleport cost settings show their own cost lines in the waystone menu and Bedrock form.
+
+### Fixed
+- Broken or invalid waystones are reset properly if the server owner deletes a waystone skin from the config.
+- Waystones placed on thin blocks could teleport players to the wrong spot. For example, carpets can now be placed beside waystones without breaking them.
+- The repositories and the movement monitor use thread-safe collections, so concurrent access can no longer corrupt them (for Folia).
+- Items are no longer lost if waystone placement breaks.
+- Delayed teleports are handled safely if the player logs off mid-countdown, which counts as cancelled (for Folia).
+
+### Known issues at release
+- Missing Bedrock icons for many items (fixed in 1.6.0).
+- The Discovered Players and Co-owners icons in the waystone management menu ignore `icons.yml` on Java.
+- Custom group icons did not show in the waystone management menu (fixed in 1.6.0).
+- BlueMap markers sometimes overlap the marker info box when clicked.
+- An offline owner got no refund when their extra waystone was removed by an admin (fixed in 1.6.0).
+- Items held in the payment menu are lost if the server hard-crashes mid-payment.
+- There was no rollback if creating a waystone failed after money or XP was charged (fixed in 1.6.0).
+- On Folia, InventoryFramework menus and the ACF command library are unverified. If ACF fails, a plain `/waystonewarps reload` is registered instead.
+- Bedrock with Floodgate has not been tested live, and Folia has not been tested with hundreds of players.
+
+## [1.2.0-pre1] - 2026-12-01 - Bedrock Integration (pre-release)
+
+### Added
+- Bedrock integration. Most functions are in the menu, but it still needs formatting work.
+- Co-owners. They can do everything except edit co-owners, or move or remove the waystone.
+- `/waystone reload` command to reload the config and language files, using the `waystonewarps.admin.reload` permission.
+- Notifications for waystone discovery, with a per-waystone toggle in the waystone management menu and a per-user global toggle in the warp menu. The toggle only shows when you own or co-own a waystone.
+- Name colour support. Waystone names allow colour codes and hex.
+
+### Changed
+- The BlueMap icon is coloured from the first colour in the waystone name.
+- BlueMap marker info is fixed-width and uses scaled fonts, so it looks tidier.
+
+### Known issues at release
+- Waystone icons are not synced between the Bedrock and Java menus. An icon set on Java overwrites the Bedrock one once this is fixed.
+
+## [1.1.3] - 2026-11-28 - BlueMap Integration
+
+### Added
+- BlueMap integration, configurable and enabled by default.
+  - Waystones are shown as markers on the web map.
+  - Markers show the waystone's name, owner and coordinates, like the in-game menu.
+  - Private waystones are hidden by default.
+  - Markers scale with the zoom level.
+  - Markers hide automatically when zoomed out past a configurable radius, 16,000 blocks by default. Set it to 0 to disable.
+
+## [1.1.2] - 2026-11-28
+
+### Added
+- Support for Minecraft 26.2 and up, working up to 26.3.
+- A maximum waystone moving radius, configurable, 500 blocks by default.
+
+### Fixed
+- Waystone discovery chaining through the moving radius.
+- The broken warp menu offset.
+
 ## [1.1.0]
 
 ### Added

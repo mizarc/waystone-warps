@@ -78,6 +78,7 @@ class TeleportPlayerTest {
         run()  // e.g. a global waystone the player never discovered
         assertEquals(listOf("success"), log)
         assertTrue("warpTeleported" in effects.calls)
+        assertTrue("post" in fx.calls, "the arrival particles play even when there is no discovery to update")
     }
 
     @Test

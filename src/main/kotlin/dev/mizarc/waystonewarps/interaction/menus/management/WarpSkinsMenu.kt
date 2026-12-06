@@ -163,6 +163,11 @@ class WarpSkinsMenu(
     }
 
     private fun sendCannotAfford(cost: SkinCost) {
+        if (cost.type == SkinCostType.MONEY && !paymentService.hasEconomy()) {
+            player.sendActionBar(Component.text(text(LocalizationKeys.FEEDBACK_WAYSTONE_SKIN_NEEDS_ECONOMY))
+                .color(NamedTextColor.RED))
+            return
+        }
         val described = CostText.describeSkin(cost, player.uniqueId, localizationProvider, paymentService)
         player.sendActionBar(Component.text(text(LocalizationKeys.FEEDBACK_WAYSTONE_SKIN_CANNOT_AFFORD, described))
             .color(NamedTextColor.RED))

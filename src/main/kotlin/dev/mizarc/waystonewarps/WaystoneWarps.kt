@@ -470,7 +470,7 @@ class WaystoneWarps: JavaPlugin() {
             single { CycleNotificationMode(discoveryNotificationRepository) }
             single { RevokeDiscovery(discoveryRepository) }
             single { IsPositionInTeleportZone(warpRepository) }
-            single { UpdateWarpSkin(warpRepository, structureBuilderService, skinService, paymentService, warpEventPublisher) }
+            single { UpdateWarpSkin(warpRepository, structureBuilderService, skinService, paymentService, warpEventPublisher, pendingRefunds) }
             single { IsValidWarpBase(skinService) }
             single { GetAllWarpSkins(skinService) }
             single { IsPlayerFavouriteWarp(discoveryRepository) }
@@ -478,8 +478,8 @@ class WaystoneWarps: JavaPlugin() {
             single { GetFavouritedWarpAccess(discoveryRepository, warpRepository) }
             single { GetOwnedWarps(warpRepository) }
             single { ListInvalidWarps(warpRepository, worldService) }
-            single { RemoveAllInvalidWarps(warpRepository, worldService, discoveryRepository, whitelistRepository, warpEventPublisher) }
-            single { RemoveInvalidWarpsForWorld(warpRepository, worldService, discoveryRepository, whitelistRepository, warpEventPublisher) }
+            single { RemoveAllInvalidWarps(warpRepository, worldService, discoveryRepository, whitelistRepository, coOwnerRepository, discoveryNotificationRepository, warpEventPublisher) }
+            single { RemoveInvalidWarpsForWorld(warpRepository, worldService, discoveryRepository, whitelistRepository, coOwnerRepository, discoveryNotificationRepository, warpEventPublisher) }
 
             // Group actions
             single { CreateWarpGroup(warpGroupRepository) }

@@ -16,6 +16,7 @@ object LocalizationKeys {
     // Waystone Base Interact
     const val FEEDBACK_WAYSTONE_SKIN_UPDATED = "feedback.waystone.skin_updated"
     const val FEEDBACK_WAYSTONE_SKIN_CANNOT_AFFORD = "feedback.waystone.skin_cannot_afford"
+    const val FEEDBACK_WAYSTONE_SKIN_NEEDS_ECONOMY = "feedback.waystone.skin_needs_economy"
     const val FEEDBACK_WAYSTONE_INVALID = "feedback.waystone.invalid"
 
     // Waystone Destruction

@@ -22,6 +22,9 @@ interface PaymentService {
     /** Whether the player is online, which is the only time a refund can be handed to them. */
     fun isOnline(playerId: UUID): Boolean = true
 
+    /** Whether money costs can be paid at all, which needs Vault and an economy plugin. */
+    fun hasEconomy(): Boolean = true
+
     /** Gives the cost back to the player. An experience cost that carries its points is returned as those points. */
     fun refund(playerId: UUID, cost: PaymentCost)
 

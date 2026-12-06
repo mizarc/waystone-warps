@@ -102,9 +102,12 @@ class TeleportPlayer(private val teleportationService: TeleportationService,
             TeleportResult.SUCCESS -> {
                 onSuccess()
                 warpEventPublisher.warpTeleported(playerId, warp)
-                val discovery = discoveryRepository.getByWarpAndPlayer(warp.id, playerId) ?: return
-                discovery.lastVisitedTime = Instant.now()
-                discoveryRepository.update(discovery)
+                // A global waystone may never have been discovered: there is no visit time to keep, but the effects still play
+                val discovery = discoveryRepository.getByWarpAndPlayer(warp.id, playerId)
+                if (discovery != null) {
+                    discovery.lastVisitedTime = Instant.now()
+                    discoveryRepository.update(discovery)
+                }
                 playerParticleService.spawnPostParticles(playerId)
             }
             TeleportResult.INSUFFICIENT_FUNDS -> onInsufficientFunds()

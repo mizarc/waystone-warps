@@ -38,6 +38,18 @@ object SkinPackMigration {
         for ((key, blocks) in old) pack.set("skins.$key.blocks", blocks)
         pack.save(File(dir, "$name.yml"))
         config.set("skin_packs", listOf(name))
+        copyBundledComment(config, context)
         context.logger.info("Moved your customised waystone_skins to skins/$name.yml and enabled it as a skin pack.")
+    }
+
+    /** Setting the key here stops the migrator copying its comment later, so bring the bundled explanation along. */
+    private fun copyBundledComment(config: YamlConfiguration, context: ConfigMigrator.Context) {
+        runCatching {
+            context.openResource("config.yml")?.use { stream ->
+                val bundled = YamlConfiguration.loadConfiguration(InputStreamReader(stream, Charsets.UTF_8))
+                config.setComments("skin_packs", bundled.getComments("skin_packs"))
+                config.setInlineComments("skin_packs", bundled.getInlineComments("skin_packs"))
+            }
+        }
     }
 }

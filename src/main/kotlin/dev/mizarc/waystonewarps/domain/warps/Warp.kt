@@ -16,7 +16,7 @@ import kotlin.concurrent.thread
  * @property icon The name of the material to use as an icon.
  * @property paidCost What the player actually paid to place this waystone beyond their free limit, in the form written
  * by PaidCosts, or null if it was free. It is what a refund gives back.
- * @property skinPaidCost What was paid for the current skin, in the same form, or null if it was free or unpaid.
+ * @property skinPaidCost What was paid for the current skin, in the same form (plus the payer), or null if it was free or unpaid, or `NONE` if it was deliberately changed for free in creative mode.
  */
 class Warp(val id: UUID, val playerId: UUID, val creationTime: Instant, var name: String, var worldId: UUID,
            var position: Position3D, var icon: String, var iconMeta: IconMeta, var block: String,

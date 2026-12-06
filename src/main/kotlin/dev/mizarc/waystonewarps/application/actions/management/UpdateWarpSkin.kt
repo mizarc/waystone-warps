@@ -5,6 +5,7 @@ import dev.mizarc.waystonewarps.application.actions.cost.SkinCosts
 import dev.mizarc.waystonewarps.application.results.PaymentCost
 import dev.mizarc.waystonewarps.application.results.UpdateWarpSkinResult
 import dev.mizarc.waystonewarps.application.services.PaymentService
+import dev.mizarc.waystonewarps.application.services.PendingRefunds
 import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
 import dev.mizarc.waystonewarps.application.services.StructureBuilderService
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
@@ -18,18 +19,21 @@ import java.util.UUID
 
 /**
  * Changes a waystone's skin. The new skin's cost is charged first; only after the change is saved is what was paid
- * for the previous skin given back (to [execute]'s player). What was paid is stored on the waystone as `skinPaidCost`,
- * separate from the extra-waystone `paidCost`.
+ * for the previous skin given back. What was paid is stored on the waystone as `skinPaidCost` together with who paid,
+ * separate from the extra-waystone `paidCost`. The refund goes to that player (kept until they next join if they are
+ * offline), so a co-owner changing the skin doesn't receive what the owner paid.
  *
  * A waystone still on a SELF skin with nothing recorded (its first skin, or one set before costs existed) refunds one
- * of that skin's block, which is the original swap behaviour.
+ * of that skin's block to the player changing it, which is the original swap behaviour. A change made for free in
+ * creative mode records [PaidCosts.NOTHING], so a later swap refunds nothing.
  */
 class UpdateWarpSkin(
     private val warpRepository: WarpRepository,
     private val structureBuilderService: StructureBuilderService,
     private val skinCatalogSource: SkinCatalogSource,
     private val paymentService: PaymentService,
-    private val warpEventPublisher: WarpEventPublisher
+    private val warpEventPublisher: WarpEventPublisher,
+    private val pendingRefunds: PendingRefunds? = null
 ) {
     /**
      * @param viaSlab true when applied by clicking the lodestone slab, which only allows SELF and FREE skins.
@@ -51,8 +55,9 @@ class UpdateWarpSkin(
 
         val oldWarp = warp.copy()
         val oldPaid = if (free) null else previousPayment(oldWarp, catalog)
+        val oldPayer = PaidCosts.payerOf(oldWarp.skinPaidCost) ?: playerId
         warp.block = skin.key
-        warp.skinPaidCost = paid?.let { PaidCosts.encode(it) }
+        warp.skinPaidCost = if (free) PaidCosts.NOTHING else paid?.let { PaidCosts.encode(it, playerId) }
         try {
             warpRepository.update(warp)
         } catch (e: Exception) {
@@ -63,7 +68,7 @@ class UpdateWarpSkin(
         }
         structureBuilderService.updateStructure(warp)
         warpEventPublisher.warpModified(oldWarp, warp)
-        if (oldPaid != null) paymentService.refund(playerId, oldPaid)
+        if (oldPaid != null) refundTo(oldPayer, playerId, oldPaid)
         return UpdateWarpSkinResult.Success
     }
 
@@ -78,7 +83,17 @@ class UpdateWarpSkin(
         return price.copy(xpPoints = xpPoints)
     }
 
+    /** Pays [payer] now if they are online, otherwise keeps it for their next join (or gives it to [changer] if nothing can keep it). */
+    private fun refundTo(payer: UUID, changer: UUID, cost: PaymentCost) {
+        when {
+            paymentService.isOnline(payer) -> paymentService.refund(payer, cost)
+            pendingRefunds != null -> pendingRefunds.add(payer, cost)
+            else -> paymentService.refund(changer, cost)
+        }
+    }
+
     private fun previousPayment(old: Warp, catalog: SkinCatalog): PaymentCost? {
+        if (old.skinPaidCost == PaidCosts.NOTHING) return null
         PaidCosts.decode(old.skinPaidCost)?.let { return it }
         val oldSkin = catalog.get(old.block) ?: return null
         return if (oldSkin.cost.type == SkinCostType.SELF) SkinCosts.toPayment(oldSkin.cost) else null
