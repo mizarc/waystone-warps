@@ -73,7 +73,7 @@ class WarpCoOwnerPermissionsMenu(
         pane.addItem(GuiItem(createHead(coOwner).name(coOwnerName)), 4, 0)
 
         val removeItem = MenuIcons.item("config.coowners.add")
-            .name(text(LocalizationKeys.BEDROCK_COOWNER_BUTTON_REMOVE), PrimaryColourPalette.CANCELLED.color!!)
+            .name(text(LocalizationKeys.BEDROCK_COOWNER_BUTTON_REMOVE), PrimaryColourPalette.CANCELLED.color)
             .lore(text(LocalizationKeys.MENU_WARP_COOWNER_ITEM_PLAYER_LORE_REMOVE))
         pane.addItem(GuiItem(removeItem) {
             editor.remove(coOwnerId)
@@ -84,7 +84,7 @@ class WarpCoOwnerPermissionsMenu(
         val granted = editor.permissionsOf(coOwnerId)
         for ((index, permission) in CoOwnerPermission.entries.withIndex()) {
             val allowed = granted.has(permission)
-            val color = if (allowed) PrimaryColourPalette.SUCCESS.color!! else PrimaryColourPalette.CANCELLED.color!!
+            val color = if (allowed) PrimaryColourPalette.SUCCESS.color else PrimaryColourPalette.CANCELLED.color
             val stateKey = if (allowed) LocalizationKeys.MENU_WARP_COOWNER_PERMISSIONS_ALLOWED
                 else LocalizationKeys.MENU_WARP_COOWNER_PERMISSIONS_DENIED
             val item = iconFor(permission)

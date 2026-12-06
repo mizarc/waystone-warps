@@ -96,7 +96,7 @@ class AdminTrashMenu(
         if (totalPages > 1) {
             val pageItem = MenuIcons.item("generic.info")
                 .name(text(LocalizationKeys.MENU_COMMON_ITEM_PAGE_NAME, page.toString(), totalPages.toString()),
-                    PrimaryColourPalette.INFO.color!!)
+                    PrimaryColourPalette.INFO.color)
             controlsPane.addItem(GuiItem(pageItem), 7, 0)
 
             val prevItem = MenuIcons.item(if (page > 1) "generic.prev" else "generic.prev_disabled")
@@ -123,7 +123,7 @@ class AdminTrashMenu(
         val listPane = OutlinePane(7, 3)
         if (entries.isEmpty()) {
             val emptyItem = MenuIcons.item("generic.info")
-                .name(text(LocalizationKeys.MENU_ADMIN_TRASH_EMPTY), PrimaryColourPalette.INFO.color!!)
+                .name(text(LocalizationKeys.MENU_ADMIN_TRASH_EMPTY), PrimaryColourPalette.INFO.color)
             listPane.addItem(GuiItem(emptyItem) { it.isCancelled = true })
         }
         for (entry in entries.drop((page - 1) * PER_PAGE).take(PER_PAGE)) {

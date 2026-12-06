@@ -112,12 +112,12 @@ class AdminWaystoneMenu(
         pane.addItem(GuiItem(teleportItem) { teleport() }, 2, 1)
 
         val transferItem = MenuIcons.item("config.coowners.button")
-            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONE_TRANSFER_NAME), PrimaryColourPalette.INFO.color!!)
+            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONE_TRANSFER_NAME), PrimaryColourPalette.INFO.color)
             .lore(text(LocalizationKeys.MENU_ADMIN_WAYSTONE_TRANSFER_LORE))
         pane.addItem(GuiItem(transferItem) { startTransfer() }, 4, 1)
 
         val deleteItem = MenuIcons.item("generic.no")
-            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONE_DELETE_NAME), PrimaryColourPalette.CANCELLED.color!!)
+            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONE_DELETE_NAME), PrimaryColourPalette.CANCELLED.color)
             .lore(text(LocalizationKeys.MENU_ADMIN_WAYSTONE_DELETE_LORE))
         pane.addItem(GuiItem(deleteItem) { startDelete() }, 6, 1)
 

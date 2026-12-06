@@ -116,6 +116,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     useJUnitPlatform()
+    // Silences the JVM's restricted-method warning from jline, which the Paper test classpath loads.
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

@@ -135,14 +135,14 @@ class AdminInactiveMenu(
         controlsPane.addItem(GuiItem(daysItem) { changeDays() }, 3, 0)
 
         val actionItem = MenuIcons.item("generic.info")
-            .name(text(LocalizationKeys.MENU_ADMIN_INACTIVE_ACTION_NAME, config.getInactiveOwnerAction().name), PrimaryColourPalette.INFO.color!!)
+            .name(text(LocalizationKeys.MENU_ADMIN_INACTIVE_ACTION_NAME, config.getInactiveOwnerAction().name), PrimaryColourPalette.INFO.color)
             .lore(text(LocalizationKeys.MENU_ADMIN_INACTIVE_ACTION_LORE))
         controlsPane.addItem(GuiItem(actionItem) { it.isCancelled = true }, 4, 0)
 
         if (totalPages > 1) {
             val pageItem = MenuIcons.item("generic.info")
                 .name(text(LocalizationKeys.MENU_COMMON_ITEM_PAGE_NAME, page.toString(), totalPages.toString()),
-                    PrimaryColourPalette.INFO.color!!)
+                    PrimaryColourPalette.INFO.color)
             controlsPane.addItem(GuiItem(pageItem), 7, 0)
 
             val prevItem = MenuIcons.item(if (page > 1) "generic.prev" else "generic.prev_disabled")
@@ -169,7 +169,7 @@ class AdminInactiveMenu(
         val listPane = OutlinePane(7, 3)
         if (entries.isEmpty()) {
             val emptyItem = MenuIcons.item("generic.info")
-                .name(text(LocalizationKeys.COMMAND_WAYSTONES_INACTIVE_NONE), PrimaryColourPalette.INFO.color!!)
+                .name(text(LocalizationKeys.COMMAND_WAYSTONES_INACTIVE_NONE), PrimaryColourPalette.INFO.color)
             listPane.addItem(GuiItem(emptyItem) { it.isCancelled = true })
         }
         for (item in entries.drop((page - 1) * PER_PAGE).take(PER_PAGE)) {

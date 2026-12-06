@@ -117,7 +117,7 @@ class AdminWaystonesMenu(
             FindWarps.BrowseScope.NEAR -> "user.browse.sort_nearest"
         }
         val scopeItem = MenuIcons.item(scopeIcon)
-            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_SCOPE_NAME, scopeName(scope)), PrimaryColourPalette.INFO.color!!)
+            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_SCOPE_NAME, scopeName(scope)), PrimaryColourPalette.INFO.color)
             .lore(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_SCOPE_LORE))
         controlsPane.addItem(GuiItem(scopeItem) {
             scope = FindWarps.BrowseScope.entries[(scope.ordinal + 1) % FindWarps.BrowseScope.entries.size]
@@ -126,13 +126,13 @@ class AdminWaystonesMenu(
         }, 2, 0)
 
         val searchItem = MenuIcons.item("generic.search")
-            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_SEARCH_NAME), PrimaryColourPalette.INFO.color!!)
+            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_SEARCH_NAME), PrimaryColourPalette.INFO.color)
             .lore(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_SEARCH_LORE))
         controlsPane.addItem(GuiItem(searchItem) { menuNavigator.openMenu(PlayerSearchMenu(player, menuNavigator)) }, 3, 0)
 
         if (query.isNotEmpty()) {
             val clearItem = MenuIcons.item("generic.clear_search")
-                .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_SEARCH_CLEAR, query), PrimaryColourPalette.CANCELLED.color!!)
+                .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_SEARCH_CLEAR, query), PrimaryColourPalette.CANCELLED.color)
             controlsPane.addItem(GuiItem(clearItem) {
                 query = ""
                 page = 1
@@ -143,7 +143,7 @@ class AdminWaystonesMenu(
         if (totalPages > 1) {
             val pageItem = MenuIcons.item("generic.info")
                 .name(text(LocalizationKeys.MENU_COMMON_ITEM_PAGE_NAME, page.toString(), totalPages.toString()),
-                    PrimaryColourPalette.INFO.color!!)
+                    PrimaryColourPalette.INFO.color)
             controlsPane.addItem(GuiItem(pageItem), 7, 0)
 
             val prevItem = MenuIcons.item(if (page > 1) "generic.prev" else "generic.prev_disabled")
@@ -171,7 +171,7 @@ class AdminWaystonesMenu(
         val listPane = OutlinePane(7, 3)
         if (entries.isEmpty()) {
             val emptyItem = MenuIcons.item("generic.info")
-                .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_EMPTY), PrimaryColourPalette.INFO.color!!)
+                .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_EMPTY), PrimaryColourPalette.INFO.color)
             listPane.addItem(GuiItem(emptyItem) { it.isCancelled = true })
         }
         for (entry in entries.drop((page - 1) * PER_PAGE).take(PER_PAGE)) {
