@@ -159,6 +159,14 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
         return configFile.getInt("teleport_pets_max", 5).coerceIn(0, 20)
     }
 
+    override fun isTeleportLeashed(): Boolean {
+        return configFile.getBoolean("teleport_leashed", true)
+    }
+
+    override fun isTeleportMounts(): Boolean {
+        return configFile.getBoolean("teleport_mounts", true)
+    }
+
     override fun getDiscoveryProximityRadius(): Int {
         return configFile.getInt("discovery_proximity_radius", 0).coerceIn(0, 64)
     }

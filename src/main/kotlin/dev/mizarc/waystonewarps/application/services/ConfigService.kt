@@ -43,6 +43,12 @@ interface ConfigService {
     /** The most pets that follow one player in a single teleport. */
     fun getTeleportPetsMax(): Int = 5
 
+    /** Whether mobs on the player's lead come along (only when [isTeleportPets] is on). */
+    fun isTeleportLeashed(): Boolean = true
+
+    /** Whether the mob the player is riding comes along, rider still on it (only when [isTeleportPets] is on). */
+    fun isTeleportMounts(): Boolean = true
+
     /** Walking within this many blocks of an undiscovered waystone discovers it. 0 means only right-clicking does. */
     fun getDiscoveryProximityRadius(): Int = 0
 

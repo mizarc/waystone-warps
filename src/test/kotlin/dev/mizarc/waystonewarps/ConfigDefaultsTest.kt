@@ -93,4 +93,12 @@ class ConfigDefaultsTest {
         assertEquals(8, top("teleport_pets_radius").toInt())
         assertEquals(5, top("teleport_pets_max").toInt())
     }
+
+    @Test
+    fun leashedMobsAndMountsFollowOnceTeleportPetsIsOn() {
+        // Both only matter when teleport_pets (off by default) is on, so nothing moves on an untouched server
+        assertEquals("false", top("teleport_pets"))
+        assertEquals("true", top("teleport_leashed"))
+        assertEquals("true", top("teleport_mounts"))
+    }
 }

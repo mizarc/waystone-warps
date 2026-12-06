@@ -16,6 +16,7 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 - `discovery_proximity_radius` (default 0, off): walking within this many blocks of an undiscovered waystone discovers it, like right-clicking it. Private waystones are only found by players on their whitelist.
 - Skins can play their own sounds and particles when someone teleports to a waystone wearing them: `departure_sound`, `departure_particle`, `arrival_sound` and `arrival_particle` in the skin pack file. They are added to the normal teleport effects; a value that is not valid is warned about and ignored.
 - `teleport_pets` (default off, with `teleport_pets_radius` and `teleport_pets_max`): tame pets close by come along when their owner teleports. Sitting pets, mounts and pets carrying a passenger stay behind. Players need `waystonewarps.teleport.pets` (given by default).
+- With `teleport_pets` on, mobs on the player's lead (`teleport_leashed`) and the mob the player is riding (`teleport_mounts`, rider still in the saddle) now come along too, and the lead stays attached. A mount with a second rider or too big for the landing spot stays behind. Every mob that arrives is protected from all damage for 10 seconds, and the landing spot makes room for a tall mount.
 
 ### Fixed
 - Riding a boat, minecart or horse away, or being teleported by an ender pearl, another plugin or a command, now cancels a pending teleport at once instead of when the countdown ends.

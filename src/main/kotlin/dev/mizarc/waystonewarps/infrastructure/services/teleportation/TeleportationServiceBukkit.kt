@@ -1,5 +1,8 @@
 package dev.mizarc.waystonewarps.infrastructure.services.teleportation
 
+import dev.mizarc.waystonewarps.application.actions.teleport.ArrivalProtection
+import dev.mizarc.waystonewarps.application.actions.teleport.LeashedSelection
+import dev.mizarc.waystonewarps.application.actions.teleport.MountTransport
 import dev.mizarc.waystonewarps.application.actions.teleport.PetSelection
 import dev.mizarc.waystonewarps.application.actions.teleport.TeleportChecks
 import dev.mizarc.waystonewarps.application.results.TeleportResult
@@ -31,14 +34,17 @@ import org.bukkit.block.Block
 import org.bukkit.block.Container
 import org.bukkit.block.data.type.Snow
 import org.bukkit.entity.Entity
+import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Player
 import org.bukkit.entity.Tameable
 import org.bukkit.entity.AbstractHorse
 import org.bukkit.entity.Sittable
+import org.bukkit.inventory.ItemStack
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import java.util.EnumSet
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 
 class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttributeService,
@@ -67,25 +73,29 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
         val yaw = player.yaw
         val pitch = player.pitch
 
-        // Taken before the move, while the pets are still standing next to the player
+        // Taken before the move, while the companions (pets, leashed mobs, the mount) are still next to the player
         val origin = player.location
-        val pets = collectPets(player)
+        val companions = collectCompanions(player)
 
         if (platform.isFolia) {
             skinEffects.departure(origin, warp.block)
-            teleportOnFolia(player, warp, warpLocation, yaw, pitch, pets)
+            teleportOnFolia(player, warp, warpLocation, yaw, pitch, companions)
             return TeleportResult.SUCCESS
         }
 
         // The player is only charged, put on cooldown and told it worked if the move really happened. Another plugin
         // can cancel a teleport, and the player must not pay for that.
-        val destination = prepareLanding(warpLocation, yaw, pitch)
-        if (!player.teleport(destination)) return TeleportResult.FAILED
+        val destination = prepareLanding(warpLocation, yaw, pitch, companions.extraHeight)
+        releaseLeads(companions)
+        if (!player.teleport(destination)) {
+            restoreLeads(player, companions)
+            return TeleportResult.FAILED
+        }
         player.addPotionEffect(PotionEffect(PotionEffectType.RESISTANCE, 200, 4, false, false))
         deductCost(player, warp)
         skinEffects.departure(origin, warp.block)
         skinEffects.arrival(destination, warp.block)
-        sendPets(pets, destination)
+        sendCompanions(player, companions, destination)
         getPlayerState(playerId).lastTeleportTime = System.currentTimeMillis()
         return TeleportResult.SUCCESS
     }
@@ -98,21 +108,24 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
      * given back if the move fails.
      */
     private fun teleportOnFolia(player: Player, warp: Warp, warpLocation: Location, yaw: Float, pitch: Float,
-                                pets: List<Entity>) {
+                                companions: Companions) {
         val state = getPlayerState(player.uniqueId)
         val previousTeleportTime = state.lastTeleportTime
         state.lastTeleportTime = System.currentTimeMillis()
         player.addPotionEffect(PotionEffect(PotionEffectType.RESISTANCE, 200, 4, false, false))
+        // Leads come off now, before the player leaves, or the leash would snap on its own and drop the lead item
+        releaseLeads(companions)
         platform.runAtLocationLoaded(warpLocation) {
-            val destination = prepareLanding(warpLocation, yaw, pitch)
+            val destination = prepareLanding(warpLocation, yaw, pitch, companions.extraHeight)
             player.teleportAsync(destination).whenComplete { moved, error ->
                 if (error == null && moved == true) {
                     platform.runForEntity(player) {
                         deductCost(player, warp)
                         skinEffects.arrival(player.location, warp.block)
                     }
-                    sendPets(pets, destination)
+                    sendCompanions(player, companions, destination)
                 } else {
+                    restoreLeads(player, companions)
                     state.lastTeleportTime = previousTeleportTime
                     Bukkit.getLogger().warning("WaystoneWarps: teleport of ${player.name} did not complete" +
                             (error?.let { ": ${it.message}" } ?: " (cancelled by another plugin)"))
@@ -121,12 +134,59 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
         }
     }
 
+    /** Everything that travels with the player besides the player. [leashed] and [mount] are never also in [pets]. */
+    private class Companions(val pets: List<Entity>, val leashed: List<LivingEntity>, val mount: LivingEntity?,
+                             val mountLeashed: Boolean) {
+        /** Extra clear blocks above the usual two that a big mount and its rider need at the landing spot. */
+        val extraHeight: Int = mount?.let { MountTransport.headroom(it.height) - 2 } ?: 0
+    }
+
+    private val noCompanions = Companions(emptyList(), emptyList(), null, false)
+
     /**
-     * The tame pets that follow [player] (see [PetSelection]), or none when `teleport_pets` is off or the player lacks
-     * `waystonewarps.teleport.pets`. Must be called on the player's own thread.
+     * Who follows [player]: tame pets (see [PetSelection]), mobs on the player's own lead and the mob the player rides.
+     * Nothing when `teleport_pets` is off or the player lacks `waystonewarps.teleport.pets`. Must be called on the
+     * player's own thread, before the move.
+     */
+    private fun collectCompanions(player: Player): Companions {
+        if (!configService.isTeleportPets() || !player.hasPermission("waystonewarps.teleport.pets")) return noCompanions
+        val mount = if (configService.isTeleportMounts()) rideableMount(player) else null
+        val leashed = if (configService.isTeleportLeashed()) collectLeashed(player, mount) else emptyList()
+        val taken = leashed.map { it.uniqueId }.toSet() + listOfNotNull(mount?.uniqueId)
+        val pets = collectPets(player).filter { it.uniqueId !in taken }
+        val mountLeashed = mount != null && configService.isTeleportLeashed() && isHeldBy(mount, player)
+        return Companions(pets, leashed, mount, mountLeashed)
+    }
+
+    private fun isHeldBy(mob: LivingEntity, player: Player): Boolean = mob.isLeashed && mob.leashHolder.uniqueId == player.uniqueId
+
+    /** The mob the player sits on, when it may come along (see [MountTransport.mayCarry]). */
+    private fun rideableMount(player: Player): LivingEntity? {
+        val mount = player.vehicle as? LivingEntity ?: return null
+        if (mount.isInsideVehicle) return null
+        val others = mount.passengers.count { it.uniqueId != player.uniqueId }
+        return mount.takeIf { MountTransport.mayCarry(others, it.width, it.height, it.isValid && !it.isDead) }
+    }
+
+    /** Mobs on this player's lead (see [LeashedSelection]), apart from the mount. */
+    private fun collectLeashed(player: Player, mount: LivingEntity?): List<LivingEntity> {
+        val mobs = player.getNearbyEntities(LEASH_SEARCH, LEASH_SEARCH, LEASH_SEARCH)
+            .filterIsInstance<LivingEntity>().filter { it.isLeashed && it.uniqueId != mount?.uniqueId }
+        val chosen = LeashedSelection.select(mobs.map { mob ->
+            LeashedSelection.Candidate(
+                id = mob.uniqueId,
+                distance = mob.location.distance(player.location),
+                heldByPlayer = isHeldBy(mob, player),
+                isBusy = mob.passengers.isNotEmpty() || mob.isInsideVehicle
+            )
+        }).toSet()
+        return mobs.filter { it.uniqueId in chosen }
+    }
+
+    /**
+     * The tame pets that follow [player] (see [PetSelection]). Must be called on the player's own thread.
      */
     private fun collectPets(player: Player): List<Entity> {
-        if (!configService.isTeleportPets() || !player.hasPermission("waystonewarps.teleport.pets")) return emptyList()
         val radius = configService.getTeleportPetsRadius()
         val animals = player.getNearbyEntities(radius, radius, radius).filterIsInstance<Tameable>()
         val candidates = animals.map { pet ->
@@ -144,13 +204,86 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
         return animals.filter { it.uniqueId in chosen }
     }
 
-    /** Moves the pets next to the player, each on the thread that owns it. */
-    private fun sendPets(pets: List<Entity>, destination: Location) {
-        for (pet in pets) {
-            platform.runForEntity(pet) {
-                if (!pet.isValid) return@runForEntity
-                if (platform.isFolia) pet.teleportAsync(destination) else pet.teleport(destination)
+    /**
+     * Takes the lead off every leashed companion without dropping the lead item. A lead snaps (and drops an item) the
+     * moment its holder is far away or in another world, so it is taken off first and put back after the move.
+     */
+    private fun releaseLeads(companions: Companions) {
+        val leashedMount = if (companions.mountLeashed) companions.mount else null
+        for (mob in companions.leashed + listOfNotNull(leashedMount)) {
+            platform.runForEntity(mob) { if (mob.isValid && mob.isLeashed) mob.setLeashHolder(null) }
+        }
+    }
+
+    /** The teleport did not happen: the leads go back on where the mobs still stand. */
+    private fun restoreLeads(player: Player, companions: Companions) {
+        val leashedMount = if (companions.mountLeashed) companions.mount else null
+        for (mob in companions.leashed + listOfNotNull(leashedMount)) {
+            platform.runForEntity(mob, onRetired = { giveLeadBack(player) }) { relead(player, mob) }
+        }
+    }
+
+    /** Moves everyone to the player's landing spot, each on the thread that owns it. The mount goes first. */
+    private fun sendCompanions(player: Player, companions: Companions, destination: Location) {
+        companions.mount?.let { moveCompanion(player, it, destination, companions.mountLeashed, ride = true) }
+        for (mob in companions.leashed) moveCompanion(player, mob, destination, leashed = true, ride = false)
+        for (pet in companions.pets) moveCompanion(player, pet, destination, leashed = false, ride = false)
+    }
+
+    private fun moveCompanion(player: Player, mob: Entity, destination: Location, leashed: Boolean, ride: Boolean) {
+        platform.runForEntity(mob, onRetired = { if (leashed) giveLeadBack(player) }) {
+            if (!mob.isValid) {
+                if (leashed) giveLeadBack(player)
+                return@runForEntity
             }
+            // The player has already left the mount, so nobody is aboard and it can be moved
+            if (ride) mob.eject()
+            val moved: CompletableFuture<Boolean> =
+                if (platform.isFolia) mob.teleportAsync(destination) else CompletableFuture.completedFuture(mob.teleport(destination))
+            moved.whenComplete { ok, error ->
+                platform.runForEntity(mob, onRetired = { if (leashed) giveLeadBack(player) }) {
+                    arrive(player, mob, ok == true && error == null, leashed, ride)
+                }
+            }
+        }
+    }
+
+    /** Runs on the mob's thread once its move has finished (or failed): protection, lead and saddle. */
+    private fun arrive(player: Player, mob: Entity, moved: Boolean, leashed: Boolean, ride: Boolean) {
+        if (!mob.isValid) {
+            if (leashed) giveLeadBack(player)
+            return
+        }
+        if (!moved) {
+            // It never left, and the player is gone, so a lead can't be put back
+            if (leashed) giveLeadBack(player)
+            return
+        }
+        // Nothing may hurt it right after arriving (lava next to the landing spot, fire, a fall, drowning)
+        (mob as? LivingEntity)?.addPotionEffect(
+            PotionEffect(PotionEffectType.RESISTANCE, ArrivalProtection.TICKS, ArrivalProtection.AMPLIFIER, false, false))
+        if (leashed) relead(player, mob)
+        if (ride && player.isOnline) runCatching { mob.addPassenger(player) }
+    }
+
+    /** Puts the lead back into the player's hand; when that is not possible the lead item is given instead. */
+    private fun relead(player: Player, mob: Entity) {
+        val living = mob as? LivingEntity
+        if (living == null || !living.isValid || !player.isOnline) {
+            giveLeadBack(player)
+            return
+        }
+        if (isHeldBy(living, player)) return
+        val held = runCatching { living.setLeashHolder(player) }.getOrDefault(false)
+        if (!held) giveLeadBack(player)
+    }
+
+    /** A lead that could not be reattached is never lost: it goes into the inventory, or drops at the player's feet. */
+    private fun giveLeadBack(player: Player) {
+        if (!player.isOnline) return
+        platform.runForEntity(player) {
+            val rest = player.inventory.addItem(ItemStack(Material.LEAD))
+            rest.values.forEach { player.world.dropItemNaturally(player.location, it) }
         }
     }
 
@@ -371,7 +504,7 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
      * are only broken when there is no clear column, and containers and unbreakable blocks are never touched.
      * Runs on the thread that owns the waystone.
      */
-    private fun prepareLanding(warpLocation: Location, yaw: Float, pitch: Float): Location {
+    private fun prepareLanding(warpLocation: Location, yaw: Float, pitch: Float, extraHeight: Int = 0): Location {
         val world = warpLocation.world
         val x = warpLocation.blockX
         val y = warpLocation.blockY
@@ -382,13 +515,14 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
             val floor = world.getBlockAt(x + offsetX, y - 2, z + offsetZ)
             LandingSpot.Candidate(
                 feet = cellOf(world.getBlockAt(x + offsetX, y - 1, z + offsetZ)),
-                head = cellOf(world.getBlockAt(x + offsetX, y, z + offsetZ)),
+                // A big mount needs more than head height: the whole column above the feet counts as "head"
+                head = LandingSpot.worst((0..extraHeight).map { cellOf(world.getBlockAt(x + offsetX, y + it, z + offsetZ)) }),
                 floorOk = floor.type.isSolid || floor.type in replaceable
             )
         } ?: LandingSpot.preferred(yaw)
 
-        // Clear only the two blocks the player will occupy (feet and head). Anything that must not be broken stays.
-        for (dy in -1..0) {
+        // Clear only the blocks the player (and a mount, if any) will occupy. Anything that must not be broken stays.
+        for (dy in -1..extraHeight) {
             val block = world.getBlockAt(x + dx, y + dy, z + dz)
             if (cellOf(block) == LandingSpot.Cell.CLEARABLE) block.breakNaturally()
         }
@@ -453,6 +587,9 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
     private var platformCache: PlatformBlocks? = null
 
     private companion object {
+        /** How far from the player (in blocks) a leashed mob is looked for. A lead snaps at about 10. */
+        const val LEASH_SEARCH = 16.0
+
         /** Passable blocks that still hurt or hinder someone standing in them, so they are cleared. */
         val HAZARDS: Set<Material> = setOf(
             Material.FIRE, Material.SOUL_FIRE, Material.SWEET_BERRY_BUSH, Material.COBWEB,

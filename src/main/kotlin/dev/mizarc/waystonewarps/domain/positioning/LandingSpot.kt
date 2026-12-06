@@ -25,6 +25,9 @@ object LandingSpot {
     /** The feet block, the head block, and whether there is (or will be) something solid to stand on. */
     data class Candidate(val feet: Cell, val head: Cell, val floorOk: Boolean)
 
+    /** The worst of several cells: BLOCKED beats CLEARABLE beats FREE. Used when a tall mount needs a taller column. */
+    fun worst(cells: List<Cell>): Cell = cells.maxByOrNull { it.ordinal } ?: Cell.FREE
+
     /** The eight neighbours as (dx, dz), clockwise, in the order facing south, south-east, east and so on. */
     private val ring = listOf(
         Pair(0, 1), Pair(-1, 1), Pair(-1, 0), Pair(-1, -1), Pair(0, -1), Pair(1, -1), Pair(1, 0), Pair(1, 1)

@@ -140,7 +140,7 @@ permissions:
     default: true
 
   waystonewarps.teleport.pets:
-    description: Allows tame pets to follow when teleporting (when teleport_pets is on)
+    description: Allows tame pets, leashed mobs and the mount being ridden to follow when teleporting (when teleport_pets is on)
     default: true
 
   waystonewarps.teleport.interworld:

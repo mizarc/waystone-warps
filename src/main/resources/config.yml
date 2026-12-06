@@ -6,7 +6,7 @@
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 9
+config_version: 10
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -97,7 +97,8 @@ teleport_timer: 5
 teleport_cancel_on_damage: false
 
 # If the player's tame pets (wolves, cats, parrots and the like) that are close by come along when they teleport.
-# Pets that are sitting, carrying a passenger or are mounts (horses, donkeys, llamas) stay behind. Players without the
+# Pets that are sitting, carrying a passenger or are mounts (horses, donkeys, llamas) stay behind (see below for
+# leashed mobs and the mob you ride). Every mob that comes along is protected from all damage for 10 seconds. Players without the
 # waystonewarps.teleport.pets permission leave their pets behind too. true or false.
 teleport_pets: false
 
@@ -106,6 +107,13 @@ teleport_pets_radius: 8
 
 # The most pets that come along on one teleport. The nearest ones are taken first. Between 0 and 20.
 teleport_pets_max: 5
+
+# With teleport_pets on: if mobs on the player's lead come along (they stay leashed). Wild animals count too. true or false.
+teleport_leashed: true
+
+# With teleport_pets on: if the mob the player is riding (horse, pig, camel...) comes along with the player still in
+# the saddle. It stays behind when it carries a second rider or is too big for the landing spot. true or false.
+teleport_mounts: true
 
 # The cooldown in seconds after a successful teleport before the player can use a waystone again. 0 for none.
 teleport_cooldown: 30

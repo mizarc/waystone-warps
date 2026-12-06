@@ -78,4 +78,12 @@ class LandingSpotTest {
     fun nothingIsChosenWhenEveryColumnIsBlocked() {
         assertNull(LandingSpot.choose(0f) { _, _ -> Candidate(Cell.BLOCKED, Cell.BLOCKED, true) })
     }
+
+    @Test
+    fun aTallColumnIsAsBadAsItsWorstBlock() {
+        assertEquals(Cell.FREE, LandingSpot.worst(listOf(Cell.FREE, Cell.FREE)))
+        assertEquals(Cell.CLEARABLE, LandingSpot.worst(listOf(Cell.FREE, Cell.CLEARABLE, Cell.FREE)))
+        assertEquals(Cell.BLOCKED, LandingSpot.worst(listOf(Cell.CLEARABLE, Cell.FREE, Cell.BLOCKED)))
+        assertEquals(Cell.FREE, LandingSpot.worst(emptyList()))
+    }
 }
