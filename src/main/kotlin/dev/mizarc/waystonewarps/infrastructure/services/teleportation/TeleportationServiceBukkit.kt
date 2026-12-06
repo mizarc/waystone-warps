@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.infrastructure.services.teleportation
 
+import dev.mizarc.waystonewarps.application.actions.teleport.TeleportChecks
 import dev.mizarc.waystonewarps.application.results.TeleportResult
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.MovementMonitorService
@@ -11,6 +12,7 @@ import dev.mizarc.waystonewarps.application.services.scheduling.SchedulerService
 import dev.mizarc.waystonewarps.application.services.scheduling.Task
 import dev.mizarc.waystonewarps.domain.playerstate.PlayerState
 import dev.mizarc.waystonewarps.domain.playerstate.PlayerStateRepository
+import dev.mizarc.waystonewarps.domain.positioning.LandingSpot
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
 import dev.mizarc.waystonewarps.domain.whitelist.WhitelistRepository
@@ -24,10 +26,12 @@ import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.block.Block
+import org.bukkit.block.Container
 import org.bukkit.block.data.type.Snow
 import org.bukkit.entity.Player
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
+import java.util.EnumSet
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -44,77 +48,29 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
     private val activeTeleportations = ConcurrentHashMap<UUID, PendingTeleport>()
 
     override fun teleportPlayer(playerId: UUID, warp: Warp): TeleportResult {
-        // Player data
         val player = Bukkit.getPlayer(playerId) ?: return TeleportResult.FAILED
 
-        // Check base teleport permission
-        if (!player.hasPermission("waystonewarps.teleport")) {
-            return TeleportResult.PERMISSION_DENIED
-        }
-
-        // Check cooldown
-        val cooldownSeconds = playerAttributeService.getTeleportCooldown(playerId)
-        val cooldownMs = cooldownSeconds * 1000L
-        val lastTeleport = getPlayerState(playerId).lastTeleportTime
-        if (cooldownSeconds > 0 && lastTeleport > 0L && System.currentTimeMillis() - lastTeleport < cooldownMs) {
-            return TeleportResult.ON_COOLDOWN
-        }
-
-        // Check inter-world/inter-world-group teleport permission if changing worlds
-        val currentWorld = player.world.uid
-        var hasCrossWorld = false
-
-        if (warp.worldId == currentWorld) {
-            hasCrossWorld = true
-        } else if (
-            worldGroupService != null &&
-            worldGroupService.inSameGroup(
-                warp.worldId,
-                currentWorld
-            ) &&
-            player.hasPermission("waystonewarps.teleport.interworldgroup")
-        ) {
-            hasCrossWorld = true
-        } else if (warp.worldId != currentWorld && player.hasPermission("waystonewarps.teleport.interworld")) {
-            hasCrossWorld = true
-        }
-        if (!hasCrossWorld) {
-            return TeleportResult.INTERWORLD_PERMISSION_DENIED
-        }
-
-        // Check for cost
-        val result = hasCost(player, warp)
-        if (!result) return TeleportResult.INSUFFICIENT_FUNDS
-
-        // Check for lock
-        if (warp.accessLevel == WarpAccess.PRIVATE && warp.playerId != playerId && !whitelistRepository.isWhitelisted(warp.id, playerId)
-                && !player.hasPermission("waystonewarps.bypass.private_access"))
-            return TeleportResult.LOCKED
+        // Every rule (permission, cooldown, world, cost, lock) in one place
+        val check = checkTeleport(player, warp)
+        if (check != TeleportResult.SUCCESS) return check
 
         // Location data
         val world = Bukkit.getWorld(warp.worldId) ?: return TeleportResult.WORLD_NOT_FOUND
         val warpLocation = warp.position.toLocation(world)
-        warpLocation.x += 0.5
-        warpLocation.y += 1
-        warpLocation.z += 0.5
+        val yaw = player.yaw
+        val pitch = player.pitch
 
-        // Generate offset location based on player pitch and yaw
-        val offsetLocation = getOffsetLocation(warpLocation, player.yaw)
-        offsetLocation.pitch = player.pitch
-        offsetLocation.yaw = player.yaw
-        offsetLocation.add(0.0, -2.0, 0.0)
-
-        // Teleports the player instantaneously
-        deductCost(player, warp)
         if (platform.isFolia) {
-            teleportOnFolia(player, warp.position.toLocation(world), offsetLocation)
-            getPlayerState(playerId).lastTeleportTime = System.currentTimeMillis()
+            teleportOnFolia(player, warp, warpLocation, yaw, pitch)
             return TeleportResult.SUCCESS
         }
-        clearArea(warp.position.toLocation(world), player.yaw)
-        buildPlatform(warp.position.toLocation(world))
+
+        // The player is only charged, put on cooldown and told it worked if the move really happened. Another plugin
+        // can cancel a teleport, and the player must not pay for that.
+        val destination = prepareLanding(warpLocation, yaw, pitch)
+        if (!player.teleport(destination)) return TeleportResult.FAILED
         player.addPotionEffect(PotionEffect(PotionEffectType.RESISTANCE, 200, 4, false, false))
-        player.teleport(offsetLocation)
+        deductCost(player, warp)
         getPlayerState(playerId).lastTeleportTime = System.currentTimeMillis()
         return TeleportResult.SUCCESS
     }
@@ -122,22 +78,55 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
     /**
      * Folia can't move a player and edit blocks around the destination in one step, because the player and the
      * destination are usually owned by different regions. So the landing spot is prepared on the region that owns it
-     * (loading the chunk first if needed) and the player is then moved with an asynchronous teleport.
-     * Runs on the player's own thread up to the point of handing over.
+     * (loading the chunk first if needed) and the player is then moved with an asynchronous teleport. The cost is
+     * taken once the move has completed; the cooldown starts straight away so a second request can't slip in, and is
+     * given back if the move fails.
      */
-    private fun teleportOnFolia(player: Player, warpLocation: Location, destination: Location) {
-        val yaw = player.yaw
+    private fun teleportOnFolia(player: Player, warp: Warp, warpLocation: Location, yaw: Float, pitch: Float) {
+        val state = getPlayerState(player.uniqueId)
+        val previousTeleportTime = state.lastTeleportTime
+        state.lastTeleportTime = System.currentTimeMillis()
         player.addPotionEffect(PotionEffect(PotionEffectType.RESISTANCE, 200, 4, false, false))
         platform.runAtLocationLoaded(warpLocation) {
-            clearArea(warpLocation, yaw)
-            buildPlatform(warpLocation)
+            val destination = prepareLanding(warpLocation, yaw, pitch)
             player.teleportAsync(destination).whenComplete { moved, error ->
-                if (error != null || moved != true) {
+                if (error == null && moved == true) {
+                    platform.runForEntity(player) { deductCost(player, warp) }
+                } else {
+                    state.lastTeleportTime = previousTeleportTime
                     Bukkit.getLogger().warning("WaystoneWarps: teleport of ${player.name} did not complete" +
                             (error?.let { ": ${it.message}" } ?: " (cancelled by another plugin)"))
                 }
             }
         }
+    }
+
+    /** Gathers the facts about this player and waystone and applies [TeleportChecks]. */
+    private fun checkTeleport(player: Player, warp: Warp): TeleportResult {
+        val playerId = player.uniqueId
+        val currentWorld = player.world.uid
+        val sameWorld = warp.worldId == currentWorld
+        return TeleportChecks.check(TeleportChecks.Input(
+            hasTeleportPermission = player.hasPermission("waystonewarps.teleport"),
+            cooldownSeconds = playerAttributeService.getTeleportCooldown(playerId).toLong(),
+            lastTeleportMillis = getPlayerState(playerId).lastTeleportTime,
+            nowMillis = System.currentTimeMillis(),
+            sameWorld = sameWorld,
+            sameWorldGroup = !sameWorld && worldGroupService != null && worldGroupService.inSameGroup(warp.worldId, currentWorld),
+            hasInterworldGroupPermission = player.hasPermission("waystonewarps.teleport.interworldgroup"),
+            hasInterworldPermission = player.hasPermission("waystonewarps.teleport.interworld"),
+            canAffordCost = hasCost(player, warp),
+            warpIsPrivate = warp.accessLevel == WarpAccess.PRIVATE,
+            isOwner = warp.playerId == playerId,
+            isWhitelisted = whitelistRepository.isWhitelisted(warp.id, playerId),
+            hasPrivateBypass = player.hasPermission("waystonewarps.bypass.private_access")
+        ))
+    }
+
+    private fun cooldownRemainingSeconds(playerId: UUID): Int {
+        return TeleportChecks.cooldownRemainingSeconds(
+            playerAttributeService.getTeleportCooldown(playerId).toLong(),
+            getPlayerState(playerId).lastTeleportTime, System.currentTimeMillis())
     }
 
     override fun scheduleDelayedTeleport(playerId: UUID, warp: Warp, delaySeconds: Int, onSuccess: () -> Unit,
@@ -153,6 +142,20 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
             it.onCanceled()
         }
 
+        // Tells the caller what happened using whichever callback fits
+        fun report(result: TeleportResult) {
+            when (result) {
+                TeleportResult.SUCCESS -> onSuccess()
+                TeleportResult.INSUFFICIENT_FUNDS -> onInsufficientFunds()
+                TeleportResult.WORLD_NOT_FOUND -> onWorldNotFound()
+                TeleportResult.LOCKED -> onLocked()
+                TeleportResult.FAILED -> onFailure()
+                TeleportResult.PERMISSION_DENIED -> onPermissionDenied()
+                TeleportResult.INTERWORLD_PERMISSION_DENIED -> onInterworldPermissionDenied()
+                TeleportResult.ON_COOLDOWN -> onCooldown(cooldownRemainingSeconds(playerId).coerceAtLeast(1))
+            }
+        }
+
         // Get player object
         val player = Bukkit.getPlayer(playerId)
         if (player == null) {
@@ -160,49 +163,24 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
             return
         }
 
-        // Cancel if on cooldown
-        val cooldownSeconds = playerAttributeService.getTeleportCooldown(playerId)
-        val cooldownMs = cooldownSeconds * 1000L
-        val lastTeleport = getPlayerState(playerId).lastTeleportTime
-        if (cooldownSeconds > 0 && lastTeleport > 0L && System.currentTimeMillis() - lastTeleport < cooldownMs) {
-            val secondsRemaining = ((cooldownMs - (System.currentTimeMillis() - lastTeleport)) / 1000 + 1).toInt()
-            onCooldown(secondsRemaining)
+        // Stop straight away if the player may not teleport (permission, cooldown, world, funds, lock), instead of
+        // making them wait out the timer first
+        val check = checkTeleport(player, warp)
+        if (check != TeleportResult.SUCCESS) {
+            report(check)
             return
         }
 
-        // Cancel if player doesn't have the funds to teleport
-        val result = hasCost(player, warp)
-        if (!result) {
-            onInsufficientFunds()
-            return
-        }
-
-        // Cancel if locked
-        if (warp.accessLevel == WarpAccess.PRIVATE && warp.playerId != playerId && !whitelistRepository.isWhitelisted(warp.id, playerId)
-                && !player.hasPermission("waystonewarps.bypass.private_access")) {
-            onLocked()
-            return
-        }
-
-        // Check for instant teleport if no timer
+        // Instant teleport if there is no timer
         if (playerAttributeService.getTeleportTimer(playerId) <= 0) {
-            val teleportResult = teleportPlayer(playerId, warp)
-            if (teleportResult == TeleportResult.SUCCESS) {
-                onSuccess()
-            } else {
-                // Handle other teleport results if needed
-                when (teleportResult) {
-                    TeleportResult.INSUFFICIENT_FUNDS -> onInsufficientFunds()
-                    TeleportResult.WORLD_NOT_FOUND -> onWorldNotFound()
-                    TeleportResult.LOCKED -> onLocked()
-                    TeleportResult.FAILED -> onFailure()
-                    TeleportResult.PERMISSION_DENIED -> onPermissionDenied()
-                    TeleportResult.INTERWORLD_PERMISSION_DENIED -> onInterworldPermissionDenied()
-                    TeleportResult.ON_COOLDOWN -> onFailure()
-                }
-            }
+            report(teleportPlayer(playerId, warp))
             return
         }
+
+        // Where the player stood when the timer started. Movement events are not sent for everything (a rider in a
+        // boat or on a horse, for one), so the position is also compared when the timer ends.
+        val startWorld = player.world.uid
+        val startBlock = Triple(player.location.blockX, player.location.blockY, player.location.blockZ)
 
         // Schedule the new teleportation task
         getPlayerState(playerId).isTeleporting = true
@@ -216,16 +194,13 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
             movementMonitorService.stopMonitoringPlayer(playerId)
             activeTeleportations.remove(playerId)
             getPlayerState(playerId).isTeleporting = false
-            val teleportResult = teleportPlayer(playerId, warp)
-            when (teleportResult) {
-                TeleportResult.SUCCESS -> onSuccess()
-                TeleportResult.INSUFFICIENT_FUNDS -> onInsufficientFunds()
-                TeleportResult.WORLD_NOT_FOUND -> onWorldNotFound()
-                TeleportResult.LOCKED -> onLocked()
-                TeleportResult.FAILED -> onFailure()
-                TeleportResult.PERMISSION_DENIED -> onPermissionDenied()
-                TeleportResult.INTERWORLD_PERMISSION_DENIED -> onInterworldPermissionDenied()
-                TeleportResult.ON_COOLDOWN -> onFailure()
+            val current = Bukkit.getPlayer(playerId)
+            val moved = current != null && (current.world.uid != startWorld ||
+                    Triple(current.location.blockX, current.location.blockY, current.location.blockZ) != startBlock)
+            if (moved) {
+                onCanceled()
+            } else {
+                report(teleportPlayer(playerId, warp))
             }
         }
 
@@ -323,23 +298,6 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
         paymentService.charge(player.uniqueId, teleportCost(warp, player))
     }
 
-    private fun getLandingOffset(playerYaw: Float): Pair<Int, Int> {
-        return if (playerYaw >= -22.5 && playerYaw < 22.5) Pair(0, 1)       // SOUTH
-        else if (playerYaw >= 22.5 && playerYaw < 67.5) Pair(-1, 1)         // SOUTH_EAST
-        else if (playerYaw >= 67.5 && playerYaw < 112.5) Pair(-1, 0)        // EAST
-        else if (playerYaw >= 112.5 && playerYaw < 157.5) Pair(-1, -1)      // NORTH_EAST
-        else if (playerYaw >= 157.5 || playerYaw < -157.5) Pair(0, -1)      // NORTH
-        else if (playerYaw >= -157.5 && playerYaw < -112.5) Pair(1, -1)     // NORTH_WEST
-        else if (playerYaw >= -112.5 && playerYaw < -67.5) Pair(1, 0)       // WEST
-        else Pair(1, 1)                                                       // SOUTH_WEST
-    }
-
-    private fun getOffsetLocation(location: Location, playerYaw: Float): Location {
-        val (dx, dz) = getLandingOffset(playerYaw)
-        return location.add(dx.toDouble(), 0.0, dz.toDouble())
-    }
-
-
     private data class PendingTeleport(
         val taskHandle: Task,
         val onCanceled: () -> Unit
@@ -354,15 +312,46 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
         return state
     }
 
-    private fun clearArea(location: Location, playerYaw: Float) {
-        val (dx, dz) = getLandingOffset(playerYaw)
-        // Clear only the two blocks the player will occupy at the landing spot (feet and head)
+    /**
+     * Gets the landing spot ready and returns where to put the player. The column in the direction the player faces
+     * is used unless something is in the way; then the best of the other seven is picked (see [LandingSpot]). Blocks
+     * are only broken when there is no clear column, and containers and unbreakable blocks are never touched.
+     * Runs on the thread that owns the waystone.
+     */
+    private fun prepareLanding(warpLocation: Location, yaw: Float, pitch: Float): Location {
+        val world = warpLocation.world
+        val x = warpLocation.blockX
+        val y = warpLocation.blockY
+        val z = warpLocation.blockZ
+        val replaceable = platformBlocks()
+
+        val (dx, dz) = LandingSpot.choose(yaw) { offsetX, offsetZ ->
+            val floor = world.getBlockAt(x + offsetX, y - 2, z + offsetZ)
+            LandingSpot.Candidate(
+                feet = cellOf(world.getBlockAt(x + offsetX, y - 1, z + offsetZ)),
+                head = cellOf(world.getBlockAt(x + offsetX, y, z + offsetZ)),
+                floorOk = floor.type.isSolid || floor.type in replaceable
+            )
+        } ?: LandingSpot.preferred(yaw)
+
+        // Clear only the two blocks the player will occupy (feet and head). Anything that must not be broken stays.
         for (dy in -1..0) {
-            val block = location.world.getBlockAt(location.blockX + dx, location.blockY + dy, location.blockZ + dz)
-            if (!block.type.isAir && !isHarmlessToStandIn(block)) {
-                block.breakNaturally()
-            }
+            val block = world.getBlockAt(x + dx, y + dy, z + dz)
+            if (cellOf(block) == LandingSpot.Cell.CLEARABLE) block.breakNaturally()
         }
+        buildPlatform(warpLocation, replaceable)
+        return Location(world, x + dx + 0.5, y - 1.0, z + dz + 0.5, yaw, pitch)
+    }
+
+    /** What a block means to a player landing in it: nothing in the way, safe to break, or off limits. */
+    private fun cellOf(block: Block): LandingSpot.Cell {
+        val type = block.type
+        if (type.isAir || isHarmlessToStandIn(block)) return LandingSpot.Cell.FREE
+        if (type == Material.LAVA) return LandingSpot.Cell.BLOCKED
+        if (type in HAZARDS) return LandingSpot.Cell.CLEARABLE
+        if (block.isLiquid || block.isPassable) return LandingSpot.Cell.FREE
+        if (type.hardness < 0f || block.getState(false) is Container) return LandingSpot.Cell.BLOCKED
+        return LandingSpot.Cell.CLEARABLE
     }
 
     /**
@@ -380,17 +369,41 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
         }
     }
 
-    private fun buildPlatform(location: Location) {
+    private fun buildPlatform(location: Location, replaceable: Set<Material>) {
         for (x in -1..1) {
             for (z in -1..1) {
                 val block = location.world.getBlockAt(location.blockX + x, location.blockY - 2, location.blockZ + z)
-
-                if (block.type in configService.getPlatformReplaceBlocks().mapNotNull { it ->
-                        runCatching { Material.valueOf(it) }.getOrNull() }) {
+                if (block.type in replaceable) {
+                    // A container that is on the replace list is left as it is rather than emptied onto the ground
+                    if (block.getState(false) is Container) continue
                     block.breakNaturally()
                     block.type = Material.COBBLESTONE
                 }
             }
         }
+    }
+
+    /** The platform_replace_blocks list as materials. Worked out again only when the config's list changes. */
+    private fun platformBlocks(): Set<Material> {
+        val raw = configService.getPlatformReplaceBlocks()
+        val cached = platformCache
+        if (cached != null && cached.raw == raw) return cached.materials
+        val materials = EnumSet.noneOf(Material::class.java)
+        raw.forEach { name -> runCatching { Material.valueOf(name) }.getOrNull()?.let { materials.add(it) } }
+        platformCache = PlatformBlocks(raw, materials)
+        return materials
+    }
+
+    private class PlatformBlocks(val raw: Set<String>, val materials: Set<Material>)
+
+    @Volatile
+    private var platformCache: PlatformBlocks? = null
+
+    private companion object {
+        /** Passable blocks that still hurt or hinder someone standing in them, so they are cleared. */
+        val HAZARDS: Set<Material> = setOf(
+            Material.FIRE, Material.SOUL_FIRE, Material.SWEET_BERRY_BUSH, Material.COBWEB,
+            Material.WITHER_ROSE, Material.POWDER_SNOW, Material.CAMPFIRE, Material.SOUL_CAMPFIRE
+        )
     }
 }

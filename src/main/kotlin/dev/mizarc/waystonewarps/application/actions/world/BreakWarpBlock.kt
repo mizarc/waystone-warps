@@ -22,18 +22,18 @@ class BreakWarpBlock(
     private val hologramService: HologramService,
     private val warpEventPublisher: WarpEventPublisher,
     private val coOwnerRepository: CoOwnerRepository,
-    private val discoveryNotificationRepository: DiscoveryNotificationRepository
+    private val discoveryNotificationRepository: DiscoveryNotificationRepository,
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
     fun execute(position: Position3D, worldId: UUID): BreakWarpResult  {
         val warp = warpRepository.getByPosition(position, worldId) ?: return BreakWarpResult.WarpNotFound
 
-        // Trigger break timer and decrement by 1
-        warp.resetBreakCount()
-        warp.breakCount -= 1
+        // Count the hit. The count starts over if the first hit was more than ten seconds ago
+        val hitsLeft = warp.registerBreakHit(clock())
 
         // Warp still needs more breaks to fully break
-        if (warp.breakCount > 0) {
-            return BreakWarpResult.Breaking(warp.breakCount)
+        if (hitsLeft > 0) {
+            return BreakWarpResult.Breaking(hitsLeft)
         }
 
         // Warp has been broken

@@ -25,7 +25,7 @@ class WarpCopyTest {
     )
     private val everyWarpField = setOf(
         "id", "playerId", "creationTime", "name", "worldId", "position", "icon", "iconMeta", "block", "accessLevel",
-        "groupId", "paidCost", "skinPaidCost", "breakCount", "defaultBreakCount", "breakPeriod"
+        "groupId", "paidCost", "skinPaidCost", "breakCount", "defaultBreakCount", "breakWindowStart"
     )
 
     private fun fullIconMeta() = IconMeta(
@@ -52,13 +52,13 @@ class WarpCopyTest {
         val original = Warp(
             UUID.randomUUID(), UUID.randomUUID(), Instant.parse("2026-02-03T04:05:06Z"), "Name", UUID.randomUUID(),
             Position3D(1, 2, 3), "POTION", fullIconMeta(), "STONE", WarpAccess.PRIVATE, UUID.randomUUID(), "paid", "skinPaid"
-        ).also { it.breakCount = 1 }
+        ).also { it.breakCount = 1; it.breakWindowStart = 123456L }
 
         val copy = original.copy()
 
         assertNotSame(original, copy)
-        // Not compared: defaultBreakCount (a constant) and breakPeriod (the live state of a reset timer).
-        for (name in everyWarpField - setOf("defaultBreakCount", "breakPeriod")) {
+        // Not compared: defaultBreakCount (a constant).
+        for (name in everyWarpField - setOf("defaultBreakCount")) {
             val field = Warp::class.java.getDeclaredField(name).also { it.isAccessible = true }
             assertEquals(field.get(original), field.get(copy), "Warp.copy() lost '$name'")
         }

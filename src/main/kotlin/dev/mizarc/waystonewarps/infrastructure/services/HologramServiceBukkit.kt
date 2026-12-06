@@ -3,6 +3,7 @@ package dev.mizarc.waystonewarps.infrastructure.services
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.domain.warps.Warp
+import dev.mizarc.waystonewarps.domain.warps.WarpAccess
 import dev.mizarc.waystonewarps.infrastructure.mappers.toLocation
 import dev.mizarc.waystonewarps.infrastructure.services.scheduling.PlatformScheduler
 import net.kyori.adventure.text.Component
@@ -28,13 +29,15 @@ class HologramServiceBukkit(private val scheduler: PlatformScheduler, private va
         val world = Bukkit.getWorld(warp.worldId) ?: return
         val location = warp.position.toLocation(world)
 
-        // Create the display component consisting of a name and coordinates
+        // Create the display component consisting of a name and, unless the waystone is private, its coordinates.
+        // A hologram is seen by everyone nearby, so a private waystone must not give away where it is.
         val nameComponent = Component.text(warp.name)
             .color(NamedTextColor.GOLD)
             .decorate(TextDecoration.BOLD)
         val coordinatesComponent = Component.text("X: ${warp.position.x}  Y: ${warp.position.y}  Z: ${warp.position.z}")
             .color(NamedTextColor.GRAY)
-        val componentsToJoin = listOf(nameComponent, coordinatesComponent)
+        val componentsToJoin = if (warp.accessLevel == WarpAccess.PRIVATE) listOf(nameComponent)
+                               else listOf(nameComponent, coordinatesComponent)
         val combinedText = Component.join(
             JoinConfiguration.separator(Component.newline()), componentsToJoin)
 

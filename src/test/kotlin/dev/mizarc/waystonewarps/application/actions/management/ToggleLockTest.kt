@@ -30,6 +30,13 @@ class ToggleLockTest {
     }
 
     @Test
+    fun changingTheAccessLevelRefreshesTheHologramSoPrivateOnesDropTheirCoordinates() {
+        val withHologram = ToggleLock(repo, effects, coOwners, effects)
+        withHologram.execute(owner, warp.id)
+        assertTrue("updateHologram" in effects.calls, "the hologram has to be rebuilt when the waystone turns private")
+    }
+
+    @Test
     fun adminsCycleThroughAllThree() {
         val seen = (1..3).map { action.execute(owner, warp.id, canSetServer = true); warp.accessLevel }
         assertEquals(listOf(WarpAccess.PRIVATE, WarpAccess.GLOBAL, WarpAccess.PUBLIC), seen)

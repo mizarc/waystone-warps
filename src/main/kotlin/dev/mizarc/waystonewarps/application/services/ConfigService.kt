@@ -31,6 +31,9 @@ interface ConfigService {
     fun getDefaultSkin(): String
     fun allowWarpsMenuViaCompass(): Boolean
     fun allowWarpsMenuViaWaystone(): Boolean
+    /** Whether taking damage cancels a teleport that is still counting down. */
+    fun isTeleportCancelOnDamage(): Boolean = false
+
     fun hologramsEnabled(): Boolean
     fun worldNameEnabled(): Boolean
     fun bossBarEnabled(): Boolean

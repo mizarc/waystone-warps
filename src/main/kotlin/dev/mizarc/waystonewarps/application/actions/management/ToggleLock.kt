@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.application.actions.management
 
+import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
@@ -8,7 +9,8 @@ import java.util.UUID
 
 class ToggleLock(private val warpRepository: WarpRepository,
                  private val warpEventPublisher: WarpEventPublisher,
-                 private val coOwnerRepository: CoOwnerRepository) {
+                 private val coOwnerRepository: CoOwnerRepository,
+                 private val hologramService: HologramService? = null) {
     fun execute(playerId: UUID, warpId: UUID, bypassOwnership: Boolean = false, canSetServer: Boolean = false): Result<Unit> {
         val warp = warpRepository.getById(warpId) ?: return Result.failure(Exception("Warp not found"))
 
@@ -29,6 +31,8 @@ class ToggleLock(private val warpRepository: WarpRepository,
             WarpAccess.GLOBAL -> WarpAccess.PUBLIC
         }
         warpRepository.update(warp)
+        // The hologram shows the coordinates only while the waystone is not private
+        hologramService?.updateHologram(warp)
         warpEventPublisher.warpModified(oldWarp, warp)
         return Result.success(Unit)
     }

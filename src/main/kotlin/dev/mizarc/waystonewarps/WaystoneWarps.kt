@@ -45,6 +45,7 @@ import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpSkin
 import dev.mizarc.waystonewarps.application.actions.whitelist.ToggleWhitelist
 import dev.mizarc.waystonewarps.application.actions.whitelist.GetWhitelistedPlayers
 import dev.mizarc.waystonewarps.application.actions.world.AddAllDisplays
+import dev.mizarc.waystonewarps.application.actions.teleport.ReleasePlayerState
 import dev.mizarc.waystonewarps.application.actions.world.IsPositionInTeleportZone
 import dev.mizarc.waystonewarps.application.actions.world.IsValidWarpBase
 import dev.mizarc.waystonewarps.application.actions.world.MoveWarp
@@ -456,9 +457,10 @@ class WaystoneWarps: JavaPlugin() {
             single { TeleportPlayer(teleportationService, playerAttributeService, playerParticleService, playerCountdownService,
                 discoveryRepository, warpEventPublisher, get(), playerStateRepository)}
             single { LogPlayerMovement(movementMonitorService) }
+            single { ReleasePlayerState(playerStateRepository, playerAttributeService) }
             single { DiscoverWarp(discoveryRepository, warpEventPublisher) }
             single { MoveWarp(warpRepository, structureBuilderService, structureParticleService, hologramService, warpEventPublisher, configService, coOwnerRepository) }
-            single { ToggleLock(warpRepository, warpEventPublisher, coOwnerRepository) }
+            single { ToggleLock(warpRepository, warpEventPublisher, coOwnerRepository, hologramService) }
             single { GetWhitelistedPlayers(whitelistRepository) }
             single { ToggleWhitelist(whitelistRepository, warpRepository, coOwnerRepository) }
             single { AddCoOwner(coOwnerRepository, warpRepository, discoveryRepository) }
@@ -551,6 +553,10 @@ class WaystoneWarps: JavaPlugin() {
         server.pluginManager.registerEvents(WaystoneInteractListener(configService), this)
         server.pluginManager.registerEvents(WaystoneDestructionListener(), this)
         server.pluginManager.registerEvents(PlayerMovementListener(), this)
+        server.pluginManager.registerEvents(PlayerDamageListener(configService), this)
+        server.pluginManager.registerEvents(PlayerQuitListener(platformScheduler), this)
+        server.pluginManager.registerEvents(
+            WorldLoadListener(AddAllDisplays(warpRepository, structureBuilderService, hologramService)), this)
         server.pluginManager.registerEvents(MoveToolListener(), this)
         server.pluginManager.registerEvents(ToolRemovalListener(), this)
         server.pluginManager.registerEvents(TeleportZoneProtectionListener(), this)

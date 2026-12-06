@@ -12,12 +12,22 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 ### Changed
 - Changing a skin now refunds the old skin's cost to the player who paid for it, not to whoever changed it. If that player is offline the refund is kept and paid when they next join. Before, a co-owner changing the skin received what the owner had paid.
 - Co-owners can relocate a waystone with the move tool, and still hit the move radius limit. (The 1.2.0-pre1 notes said they could not.) They still cannot delete a waystone or manage co-owners.
+- Landing beside a waystone no longer breaks chests, barrels or other containers (their contents used to drop), nor unbreakable blocks. If the side you face is blocked, the nearest clear side is used instead; blocks are only broken when no side is clear.
+- Holograms of private waystones no longer show their coordinates. The hologram updates when a waystone is locked or unlocked.
+- Waystone particles are only shown within 32 blocks and the check is much cheaper on servers with many waystones.
 - Skins that cost money now say "this server has no economy set up" when there is no Vault economy, instead of the generic "can't afford" message.
 
 ### Fixed
 - A waystone skin applied for free in creative mode and swapped for another skin later in survival could hand out a free block. Skins applied in creative now record that nothing was paid, so nothing is refunded for them.
 - Removing waystones of deleted worlds (`/waystonewarps invalids remove` and `removeall`) now also removes their co-owners and discovery notification settings.
 - Teleport arrival particles now play after an instant teleport to a waystone the player has not discovered, such as a global one.
+- You are only charged for a teleport, and the cooldown only starts, when the teleport really happens. If another plugin cancels it you pay nothing.
+- A timed teleport is cancelled if you have moved when the countdown ends, which also catches riding a boat or horse away. New option `teleport_cancel_on_damage` (off by default) also cancels it when you take damage.
+- Permission, cooldown, world, cost and lock checks are now done as soon as you click, instead of after the countdown, and the "seconds remaining" message shows for instant teleports too.
+- Breaking a waystone (three hits within ten seconds) no longer starts a background thread for every waystone hit.
+- Players' temporary teleport data is cleared when they leave (a running cooldown is kept until it ends, so relogging does not skip it).
+- Waystones in worlds that load after the server has started (for example with Multiverse) now get their structure and hologram when the world loads. `Vault` and `Multiverse-Inventories` are now soft dependencies so they load first.
+- The platform block list is no longer re-read for every block of every teleport.
 - When old `waystone_skins` are moved to a skin pack, the explanation comment for `skin_packs` is now written to `config.yml` as well.
 
 ## [1.6.0] - 2026-12-03 - Skin Packs & Bedrock Icons

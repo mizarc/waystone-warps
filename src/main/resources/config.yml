@@ -6,7 +6,7 @@
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 6
+config_version: 7
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -82,6 +82,9 @@ warp_move_radius: 500.0
 
 # The time in seconds a player has to wait before the teleport happens. 0 teleports instantly. Moving cancels it.
 teleport_timer: 5
+
+# If taking damage cancels a teleport that is still counting down. Moving always cancels it. true or false.
+teleport_cancel_on_damage: false
 
 # The cooldown in seconds after a successful teleport before the player can use a waystone again. 0 for none.
 teleport_cooldown: 30

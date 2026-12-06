@@ -143,6 +143,10 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
         return configFile.getBoolean("warps_menu_via_waystone")
     }
 
+    override fun isTeleportCancelOnDamage(): Boolean {
+        return configFile.getBoolean("teleport_cancel_on_damage", false)
+    }
+
     override fun hologramsEnabled(): Boolean {
         return configFile.getBoolean("holograms_enabled")
     }

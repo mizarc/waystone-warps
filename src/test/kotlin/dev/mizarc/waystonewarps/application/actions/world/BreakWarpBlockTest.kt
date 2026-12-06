@@ -75,4 +75,16 @@ class BreakWarpBlockTest {
         assertEquals(listOf(friend), whitelists.getByWarp(otherWarp.id))
         assertEquals(listOf(friend), coOwners.coOwnersOf(otherWarp.id))
     }
+
+    @Test
+    fun hitsMoreThanTenSecondsApartDoNotAddUp() {
+        var now = 1_000L
+        val timed = BreakWarpBlock(repo, effects, discoveries, whitelists, effects, effects, effects, coOwners, notifications) { now }
+        assertEquals(BreakWarpResult.Breaking(2), timed.execute(spot, world))
+        now += 11_000
+        assertEquals(BreakWarpResult.Breaking(2), timed.execute(spot, world), "the earlier hit has expired")
+        now += 1_000
+        assertEquals(BreakWarpResult.Breaking(1), timed.execute(spot, world))
+        assertEquals(warp, repo.getById(warp.id))
+    }
 }

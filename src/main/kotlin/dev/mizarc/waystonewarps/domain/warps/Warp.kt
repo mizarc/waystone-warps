@@ -4,7 +4,6 @@ import IconMeta
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import java.time.Instant
 import java.util.*
-import kotlin.concurrent.thread
 
 /**
  * Stores Warp information.
@@ -25,7 +24,9 @@ class Warp(val id: UUID, val playerId: UUID, val creationTime: Instant, var name
     var breakCount = 3
 
     private val defaultBreakCount = 3
-    private var breakPeriod = false
+
+    /** When the current run of hits began (epoch milliseconds), or -1 if there has not been one. */
+    var breakWindowStart = -1L
 
     /**
      * Compiles a new warp based on the minimum details required.
@@ -40,17 +41,17 @@ class Warp(val id: UUID, val playerId: UUID, val creationTime: Instant, var name
         UUID.randomUUID(), playerId, Instant.now(), name, worldId, position, "LODESTONE", IconMeta(), block, WarpAccess.PUBLIC)
 
     /**
-     * Resets the break count after a set period of time.
+     * Counts one hit on the waystone and returns how many hits are still needed to break it. Hits only add up within
+     * [breakWindowMillis] of the first one; after that the count starts again from the beginning. Nothing runs in the
+     * background: the window is worked out from the time of the hit.
      */
-    fun resetBreakCount() {
-        if (!breakPeriod) {
-            thread(start = true) {
-                breakPeriod = true
-                Thread.sleep(10000)
-                breakCount = defaultBreakCount
-                breakPeriod = false
-            }
+    fun registerBreakHit(nowMillis: Long = System.currentTimeMillis()): Int {
+        if (breakWindowStart < 0L || nowMillis - breakWindowStart >= breakWindowMillis) {
+            breakCount = defaultBreakCount
+            breakWindowStart = nowMillis
         }
+        breakCount -= 1
+        return breakCount
     }
 
     /**
@@ -89,6 +90,12 @@ class Warp(val id: UUID, val playerId: UUID, val creationTime: Instant, var name
             skinPaidCost = skinPaidCost
         ).also {
             it.breakCount = this.breakCount
+            it.breakWindowStart = this.breakWindowStart
         }
+    }
+
+    private companion object {
+        /** How long after the first hit the hits still count towards breaking the waystone. */
+        const val breakWindowMillis = 10_000L
     }
 }
