@@ -14,7 +14,7 @@ internal class MySqlMigration10_CreateAuditLog : MySqlMigration {
             "CREATE TABLE IF NOT EXISTS $table (" +
                 "id CHAR(36) NOT NULL, eventTime VARCHAR(16) NOT NULL, action VARCHAR(32) NOT NULL, " +
                 "warpId CHAR(36) NOT NULL, warpName TEXT NULL, location TEXT NULL, ownerId CHAR(36) NULL, " +
-                "actorId CHAR(36) NULL, details TEXT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+                "actorId CHAR(36) NULL, details TEXT NULL, PRIMARY KEY (id))${db.dialect.tableOptions}"
         )
         db.createIndexIfMissing(table, "idx_${table}_time", "eventTime")
     }

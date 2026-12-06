@@ -3,10 +3,12 @@ package dev.mizarc.waystonewarps.infrastructure.persistence.storage
 /** The SQL flavours the plugin speaks. Only what the repositories cannot write the same way in both is listed. */
 enum class SqlDialect(
     /** Inserts a row, or does nothing if the primary key already exists. Used as `$insertIgnore INTO table ...`. */
-    val insertIgnore: String
+    val insertIgnore: String,
+    /** Appended after the closing bracket of a `CREATE TABLE`. SQLite has no storage engine or charset clause. */
+    val tableOptions: String
 ) {
-    SQLITE("INSERT OR IGNORE"),
-    MYSQL("INSERT IGNORE")
+    SQLITE("INSERT OR IGNORE", ""),
+    MYSQL("INSERT IGNORE", " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")
 }
 
 /**

@@ -15,7 +15,7 @@ internal class MySqlMigration11_CreateDeletedWarps : MySqlMigration {
                 "groupId CHAR(36) NULL, paidCost TEXT NULL, skinPaidCost TEXT NULL, " +
                 "deletedAt VARCHAR(16) NOT NULL, deletedBy CHAR(36) NULL, reason VARCHAR(32) NULL, " +
                 "coOwners MEDIUMTEXT NULL, whitelist MEDIUMTEXT NULL, discoveries MEDIUMTEXT NULL, " +
-                "PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+                "PRIMARY KEY (id))${db.dialect.tableOptions}"
         )
         db.createIndexIfMissing(table, "idx_${table}_time", "deletedAt")
     }

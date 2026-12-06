@@ -56,7 +56,8 @@ class InactiveWarpCleanup(
             if (discovery.lastVisitedTime.isAfter(latest)) latest = discovery.lastVisitedTime
             if (discovery.discoveredTime.isAfter(latest)) latest = discovery.discoveredTime
         }
-        InactiveWarps.Entry(warp, people, latest)
+        // A copy, so a later change to the live waystone (new owner) can be told apart in apply()
+        InactiveWarps.Entry(warp.copy(), people, latest)
     }
 
     /** The inactive waystones among [entries] ([InactiveWarps.find] with this action's clock). */
