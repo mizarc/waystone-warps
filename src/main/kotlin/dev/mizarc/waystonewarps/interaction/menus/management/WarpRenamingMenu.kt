@@ -5,7 +5,7 @@ import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.AnvilGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
-import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
+import dev.mizarc.waystonewarps.application.actions.coowner.GetCoOwnerPermissions
 import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpIcon
 import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpName
 import dev.mizarc.waystonewarps.application.results.UpdateWarpNameResult
@@ -37,7 +37,7 @@ class WarpRenamingMenu(
     private val localizationProvider: LocalizationProvider
 ): Menu, KoinComponent {
     private val updateWarpName: UpdateWarpName by inject()
-    private val listCoOwners: ListCoOwners by inject()
+    private val getCoOwnerPermissions: GetCoOwnerPermissions by inject()
     private val updateWarpIcon: UpdateWarpIcon by inject()
     private val configService: ConfigService by inject()
 
@@ -46,9 +46,9 @@ class WarpRenamingMenu(
 
     override fun open() {
         // Check if the player has permission to rename this warp
-        val coOwnerIds = listCoOwners.execute(warp.id)
-        val canRename = PermissionHelper.canRename(player, warp.playerId, coOwnerIds)
-        val canChangeIcon = PermissionHelper.canChangeIcon(player, warp.playerId, coOwnerIds)
+        val granted = getCoOwnerPermissions.execute(warp.id, player.uniqueId)
+        val canRename = PermissionHelper.canRename(player, warp.playerId, granted)
+        val canChangeIcon = PermissionHelper.canChangeIcon(player, warp.playerId, granted)
         if (!canRename) {
             player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)}")
             menuNavigator.goBack()

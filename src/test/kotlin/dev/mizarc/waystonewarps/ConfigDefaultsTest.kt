@@ -101,4 +101,22 @@ class ConfigDefaultsTest {
         assertEquals("true", top("teleport_leashed"))
         assertEquals("true", top("teleport_mounts"))
     }
+
+    @Test
+    fun theAuditLogIsOnWithNinetyDaysAndFiveThousandEntries() {
+        assertEquals("true", top("audit_log_enabled"))
+        assertEquals("90", top("audit_log_retention_days"))
+        assertEquals("5000", top("audit_log_max_entries"))
+    }
+
+    @Test
+    fun deletedWaystonesAreNotKeptByDefault() {
+        assertEquals("0", top("soft_delete_days"))
+    }
+
+    @Test
+    fun theInactiveOwnerCleanupIsOffAndOnlyFlagsByDefault() {
+        assertEquals("0", top("inactive_owner_days"))
+        assertEquals("FLAG", top("inactive_owner_action"))
+    }
 }

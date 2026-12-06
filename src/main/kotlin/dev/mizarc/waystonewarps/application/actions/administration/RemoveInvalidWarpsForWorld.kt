@@ -1,5 +1,7 @@
 package dev.mizarc.waystonewarps.application.actions.administration
 
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
@@ -26,7 +28,8 @@ class RemoveInvalidWarpsForWorld(
     private val whitelistRepository: WhitelistRepository,
     private val coOwnerRepository: CoOwnerRepository,
     private val discoveryNotificationRepository: DiscoveryNotificationRepository,
-    private val warpEventPublisher: WarpEventPublisher
+    private val warpEventPublisher: WarpEventPublisher,
+    private val audit: AuditLog? = null
 ) {
     /**
      * Removes warps in invalid worlds for a specific world.
@@ -54,6 +57,7 @@ class RemoveInvalidWarpsForWorld(
             // Remove the warp itself
             warpRepository.remove(warp.id)
             warpEventPublisher.warpDeleted(warp)
+            audit?.record(AuditAction.INVALID_WORLD, warp)
         }
 
         return Pair(invalidWarps.size, allWarps.size)

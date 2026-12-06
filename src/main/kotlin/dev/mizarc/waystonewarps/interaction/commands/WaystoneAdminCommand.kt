@@ -6,27 +6,35 @@ import co.aikar.commands.annotation.CommandCompletion
 import co.aikar.commands.annotation.CommandPermission
 import co.aikar.commands.annotation.Default
 import co.aikar.commands.annotation.Description
+import co.aikar.commands.annotation.Optional
 import co.aikar.commands.annotation.Subcommand
 import co.aikar.commands.annotation.Syntax
-import dev.mizarc.waystonewarps.application.actions.administration.DeleteWarp
+import dev.mizarc.waystonewarps.application.actions.administration.FindDeletedWarps
 import dev.mizarc.waystonewarps.application.actions.administration.FindWarps
-import dev.mizarc.waystonewarps.application.actions.administration.TransferWarp
-import dev.mizarc.waystonewarps.application.actions.cost.RefundExtraWarpCost
-import dev.mizarc.waystonewarps.application.results.TransferWarpResult
-import dev.mizarc.waystonewarps.application.services.PaymentService
+import dev.mizarc.waystonewarps.application.actions.administration.RestoreWarp
+import dev.mizarc.waystonewarps.application.results.RestoreWarpResult
+import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.scheduling.SchedulerService
+import dev.mizarc.waystonewarps.domain.inactive.InactiveWarps
+import dev.mizarc.waystonewarps.infrastructure.services.InactiveCleanupRunner
+import java.time.Instant
+import dev.mizarc.waystonewarps.domain.trash.DeleteReason
+import dev.mizarc.waystonewarps.domain.trash.DeletedWarp
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.domain.audit.AuditEntry
 import dev.mizarc.waystonewarps.domain.positioning.WorldPoint
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
-import dev.mizarc.waystonewarps.interaction.utils.CostText
+import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
+import dev.mizarc.waystonewarps.interaction.menus.admin.AdminWaystoneOps
+import dev.mizarc.waystonewarps.interaction.menus.admin.AdminWaystonesMenu
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
 import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
-import org.bukkit.Location
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.koin.core.component.KoinComponent
@@ -35,17 +43,221 @@ import org.koin.core.component.inject
 /**
  * Admin tools for waystones: find them, go to one, delete one and give one to another player. Players have no
  * commands for any of this. A waystone is named by the start of its id (at least 4 characters), which the list
- * commands show and copy to the clipboard when clicked.
+ * commands show and copy to the clipboard when clicked. `/ww waystones menu` opens the same tools as a menu. What
+ * teleporting, deleting and transferring do is in [AdminWaystoneOps], shared with that menu.
  */
 @CommandAlias("waystonewarps|ww")
 class WaystoneAdminCommand : BaseCommand(), KoinComponent {
     private val findWarps: FindWarps by inject()
-    private val deleteWarp: DeleteWarp by inject()
-    private val transferWarp: TransferWarp by inject()
-    private val refundExtraWarpCost: RefundExtraWarpCost by inject()
-    private val paymentService: PaymentService by inject()
-    private val scheduler: SchedulerService by inject()
+    private val auditLog: AuditLog by inject()
+    private val findDeletedWarps: FindDeletedWarps by inject()
+    private val restoreWarp: RestoreWarp by inject()
+    private val configService: ConfigService by inject()
+    private val inactiveRunner: InactiveCleanupRunner by inject()
+    private val schedulerService: SchedulerService by inject()
     private val localizationProvider: LocalizationProvider by inject()
+    private val ops = AdminWaystoneOps()
+
+    @Subcommand("waystones menu")
+    @CommandPermission("waystonewarps.admin.waystones.list")
+    @Description("Browse every waystone in a menu: teleport, transfer or delete from there")
+    fun onMenu(player: Player) {
+        val menuNavigator = MenuNavigator(player)
+        menuNavigator.openMenu(AdminWaystonesMenu(player, menuNavigator, localizationProvider))
+    }
+
+    @Subcommand("waystones log")
+    @CommandPermission("waystonewarps.admin.waystones.log")
+    @CommandCompletion("@players")
+    @Syntax("[player|id] [count]")
+    @Description("Read the audit log: everything, what a player did or owned, or the history of one waystone")
+    fun onLog(sender: CommandSender, @Optional target: String?, @Default("20") count: Int) {
+        var typed = target?.trim().orEmpty()
+        var limit = count
+        // "/ww waystones log 50" means the newest 50 entries
+        if (typed.isNotEmpty() && typed.length <= 3 && typed.all { it.isDigit() }) {
+            limit = typed.toInt()
+            typed = ""
+        }
+        limit = limit.coerceIn(1, 200)
+
+        val entries: List<AuditEntry>
+        val label: String
+        if (typed.isEmpty()) {
+            entries = auditLog.recent(limit)
+            label = "*"
+        } else {
+            val looksLikeId = typed.length >= 4 && typed.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' || it == '-' }
+            val byId = if (looksLikeId) auditLog.byWarpPrefix(typed, limit) else emptyList()
+            if (byId.isNotEmpty()) {
+                entries = byId
+                label = typed
+            } else {
+                val player = Bukkit.getOfflinePlayerIfCached(typed)
+                if (player == null) {
+                    send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_PLAYER_UNKNOWN, typed)
+                    return
+                }
+                entries = auditLog.byPlayer(player.uniqueId, limit)
+                label = player.name ?: typed
+            }
+        }
+        if (entries.isEmpty()) {
+            send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_LOG_NONE)
+            return
+        }
+        send(sender, NamedTextColor.GOLD, LocalizationKeys.COMMAND_WAYSTONES_LOG_HEADER, label, entries.size.toString())
+        val server = ops.text(sender, LocalizationKeys.COMMAND_WAYSTONES_LOG_SERVER)
+        entries.forEach { entry ->
+            val actor = entry.actorId?.let { ops.ownerName(it) } ?: server
+            val line = ops.text(sender, LocalizationKeys.COMMAND_WAYSTONES_LOG_ENTRY,
+                logTime.format(entry.time), entry.action.name, entry.warpId.toString().take(8), entry.warpName,
+                entry.location, actor, entry.details)
+            sender.sendMessage(Component.text(line, NamedTextColor.GRAY))
+        }
+    }
+
+    private val logTime: java.time.format.DateTimeFormatter =
+        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(java.time.ZoneId.systemDefault())
+
+    @Subcommand("waystones trash")
+    @CommandPermission("waystonewarps.admin.waystones.restore")
+    @CommandCompletion("@players")
+    @Syntax("[player]")
+    @Description("List the deleted waystones that can still be restored, all of them or those of one player")
+    fun onTrash(sender: CommandSender, @Optional playerName: String?) {
+        val typed = playerName?.trim().orEmpty()
+        val entries: List<DeletedWarp>
+        val label: String
+        if (typed.isEmpty()) {
+            entries = findDeletedWarps.all()
+            label = "*"
+        } else {
+            val owner = Bukkit.getOfflinePlayerIfCached(typed)
+            if (owner == null) {
+                send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_PLAYER_UNKNOWN, typed)
+                return
+            }
+            entries = findDeletedWarps.byOwner(owner.uniqueId)
+            label = owner.name ?: typed
+        }
+        if (configService.getSoftDeleteDays() <= 0) {
+            send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_TRASH_DISABLED)
+        }
+        if (entries.isEmpty()) {
+            send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_TRASH_NONE)
+            return
+        }
+        send(sender, NamedTextColor.GOLD, LocalizationKeys.COMMAND_WAYSTONES_TRASH_HEADER, label, entries.size.toString())
+        val server = ops.text(sender, LocalizationKeys.COMMAND_WAYSTONES_TRASH_SERVER)
+        entries.take(TRASH_PAGE).forEach { entry ->
+            val warp = entry.warp
+            val line = ops.text(sender, LocalizationKeys.COMMAND_WAYSTONES_TRASH_ENTRY,
+                warp.id.toString().take(8), WarpNames.plain(warp.name), ops.worldName(warp),
+                warp.position.x.toString(), warp.position.y.toString(), warp.position.z.toString(),
+                ops.ownerName(warp.playerId), logTime.format(entry.deletedAt),
+                entry.deletedBy?.let { ops.ownerName(it) } ?: server, ops.text(sender, reasonKey(entry.reason)))
+            var message: Component = Component.text(line, NamedTextColor.GRAY)
+            if (sender is Player) {
+                message = message
+                    .clickEvent(ClickEvent.copyToClipboard(warp.id.toString()))
+                    .hoverEvent(HoverEvent.showText(
+                        Component.text(ops.text(sender, LocalizationKeys.COMMAND_WAYSTONES_ENTRY_HOVER), NamedTextColor.GREEN)))
+            }
+            sender.sendMessage(message)
+        }
+        if (entries.size > TRASH_PAGE) {
+            send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_TRASH_MORE, (entries.size - TRASH_PAGE).toString())
+        }
+    }
+
+    @Subcommand("waystones restore")
+    @CommandPermission("waystonewarps.admin.waystones.restore")
+    @Syntax("<id>")
+    @Description("Put a deleted waystone back, with its co-owners, whitelist and discoveries")
+    fun onRestore(sender: CommandSender, idText: String) {
+        val entry = when (val match = findDeletedWarps.byIdPrefix(idText)) {
+            is FindDeletedWarps.IdMatch.Found -> match.entry
+            FindDeletedWarps.IdMatch.None -> {
+                send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_NOT_FOUND, idText)
+                return
+            }
+            is FindDeletedWarps.IdMatch.Ambiguous -> {
+                send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_AMBIGUOUS, idText)
+                return
+            }
+        }
+        when (val result = restoreWarp.execute(entry.id, (sender as? Player)?.uniqueId)) {
+            is RestoreWarpResult.Success -> {
+                send(sender, NamedTextColor.GREEN, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_SUCCESS,
+                    WarpNames.plain(result.warp.name), ops.ownerName(result.warp.playerId))
+                if (result.renamed) {
+                    send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_RENAMED,
+                        WarpNames.plain(result.warp.name))
+                }
+            }
+            RestoreWarpResult.NotFound -> send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_NOT_FOUND, idText)
+            RestoreWarpResult.WorldMissing -> send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_WORLD_MISSING)
+            is RestoreWarpResult.PositionTaken -> send(sender, NamedTextColor.RED,
+                LocalizationKeys.COMMAND_WAYSTONES_RESTORE_POSITION_TAKEN, WarpNames.plain(result.existing.name))
+            RestoreWarpResult.Failed -> send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_FAILED)
+        }
+    }
+
+    @Subcommand("waystones inactive")
+    @CommandPermission("waystonewarps.admin.waystones.list")
+    @Syntax("[days]")
+    @Description("List the waystones whose owner and co-owners have not been on for that many days")
+    fun onInactive(sender: CommandSender, @Default("0") days: Int) {
+        val limit = if (days > 0) days.coerceAtMost(36500) else configService.getInactiveOwnerDays()
+        if (limit <= 0) {
+            send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_INACTIVE_NEEDS_DAYS)
+            return
+        }
+        // The player data is read off the main thread, so the answer comes back later, on the global thread
+        inactiveRunner.scan(limit) { found ->
+            if (sender is Player) {
+                schedulerService.scheduleForPlayer(sender.uniqueId, 1) { reportInactive(sender, limit, found) }
+            } else {
+                reportInactive(sender, limit, found)
+            }
+        }
+    }
+
+    private fun reportInactive(sender: CommandSender, days: Int, found: List<InactiveWarps.Inactive>) {
+        if (found.isEmpty()) {
+            send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_INACTIVE_NONE)
+            return
+        }
+        send(sender, NamedTextColor.GOLD, LocalizationKeys.COMMAND_WAYSTONES_INACTIVE_HEADER, days.toString(), found.size.toString())
+        val now = Instant.now()
+        found.take(TRASH_PAGE).forEach { item ->
+            val warp = item.warp
+            val line = ops.text(sender, LocalizationKeys.COMMAND_WAYSTONES_INACTIVE_ENTRY,
+                warp.id.toString().take(8), WarpNames.plain(warp.name), ops.worldName(warp),
+                warp.position.x.toString(), warp.position.y.toString(), warp.position.z.toString(),
+                ops.ownerName(warp.playerId), InactiveWarps.daysAgo(item.lastActivity, now).toString())
+            var message: Component = Component.text(line, NamedTextColor.GRAY)
+            if (sender is Player) {
+                message = message
+                    .clickEvent(ClickEvent.copyToClipboard(warp.id.toString()))
+                    .hoverEvent(HoverEvent.showText(
+                        Component.text(ops.text(sender, LocalizationKeys.COMMAND_WAYSTONES_ENTRY_HOVER), NamedTextColor.GREEN)))
+            }
+            sender.sendMessage(message)
+        }
+        if (found.size > TRASH_PAGE) {
+            send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_INACTIVE_MORE, (found.size - TRASH_PAGE).toString())
+        }
+        send(sender, NamedTextColor.GRAY, LocalizationKeys.COMMAND_WAYSTONES_INACTIVE_ACTION,
+            configService.getInactiveOwnerAction().name)
+    }
+
+    private fun reasonKey(reason: DeleteReason): String = when (reason) {
+        DeleteReason.PLAYER_BREAK -> LocalizationKeys.COMMAND_WAYSTONES_TRASH_REASON_PLAYER_BREAK
+        DeleteReason.ADMIN_DELETE -> LocalizationKeys.COMMAND_WAYSTONES_TRASH_REASON_ADMIN_DELETE
+        DeleteReason.INACTIVE -> LocalizationKeys.COMMAND_WAYSTONES_TRASH_REASON_INACTIVE
+    }
 
     @Subcommand("waystones list")
     @CommandPermission("waystonewarps.admin.waystones.list")
@@ -91,15 +303,7 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
     @Description("Teleport yourself to a waystone, ignoring its lock, cost and cooldown")
     fun onTeleport(player: Player, idText: String) {
         val warp = resolve(player, idText) ?: return
-        val world = Bukkit.getWorld(warp.worldId)
-        if (world == null) {
-            send(player, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_TP_WORLD_MISSING)
-            return
-        }
-        val here = player.location
-        // The waystone is a lodestone with its base block below it, so standing on top is one block above the lodestone
-        player.teleportAsync(Location(world, warp.position.x + 0.5, warp.position.y + 1.0, warp.position.z + 0.5, here.yaw, here.pitch))
-        send(player, NamedTextColor.GREEN, LocalizationKeys.COMMAND_WAYSTONES_TP_SUCCESS, WarpNames.plain(warp.name))
+        ops.teleport(player, warp)
     }
 
     @Subcommand("waystones delete")
@@ -108,10 +312,7 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
     @Description("Delete a waystone. The owner is refunded what it cost, if refunds are on")
     fun onDelete(sender: CommandSender, idText: String) {
         val warp = resolve(sender, idText) ?: return
-        val removed = deleteWarp.execute(warp.id) ?: return
-        refundOwner(removed)
-        send(sender, NamedTextColor.GREEN, LocalizationKeys.COMMAND_WAYSTONES_DELETE_SUCCESS,
-            WarpNames.plain(removed.name), nameOf(removed.playerId))
+        ops.delete(sender, warp)
     }
 
     @Subcommand("waystones transfer")
@@ -126,24 +327,7 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
             send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_PLAYER_UNKNOWN, playerName)
             return
         }
-        val newOwnerName = newOwner.name ?: playerName
-        when (val result = transferWarp.execute(warp.id, newOwner.uniqueId)) {
-            is TransferWarpResult.Success -> {
-                val plainName = WarpNames.plain(result.warp.name)
-                send(sender, NamedTextColor.GREEN, LocalizationKeys.COMMAND_WAYSTONES_TRANSFER_SUCCESS,
-                    plainName, nameOf(result.previousOwnerId), newOwnerName)
-                Bukkit.getPlayer(newOwner.uniqueId)?.let { target ->
-                    send(target, NamedTextColor.GREEN, LocalizationKeys.FEEDBACK_WAYSTONE_TRANSFERRED_TO_YOU, plainName)
-                }
-            }
-            TransferWarpResult.WarpNotFound ->
-                send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_NOT_FOUND, idText)
-            TransferWarpResult.SameOwner ->
-                send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_TRANSFER_SAME_OWNER)
-            TransferWarpResult.NameTaken ->
-                send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_TRANSFER_NAME_TAKEN,
-                    newOwnerName, WarpNames.plain(warp.name))
-        }
+        ops.transfer(sender, warp, newOwner, playerName, idText)
     }
 
     /** The waystone the typed start of an id points to. Says what is wrong and returns null when it is not exactly one. */
@@ -161,52 +345,25 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
         }
     }
 
-    /**
-     * Pays the owner back what the waystone cost, the same way breaking it does: an owner who is offline gets it
-     * when they next join, an online one on their own thread.
-     */
-    private fun refundOwner(warp: Warp) {
-        val ownerId = warp.playerId
-        if (Bukkit.getPlayer(ownerId) == null) {
-            refundExtraWarpCost.execute(ownerId, warp)
-            return
-        }
-        scheduler.scheduleForPlayer(ownerId, 1, onRetired = { refundExtraWarpCost.execute(ownerId, warp) }) {
-            refundExtraWarpCost.execute(ownerId, warp)?.let { cost ->
-                Bukkit.getPlayer(ownerId)?.sendMessage(Component.text(localizationProvider.get(
-                    ownerId,
-                    LocalizationKeys.FEEDBACK_WAYSTONE_REFUNDED_REMOVED,
-                    CostText.describe(cost, ownerId, localizationProvider, paymentService)
-                ), NamedTextColor.GREEN))
-            }
-        }
-    }
-
     private fun sendEntry(sender: CommandSender, warp: Warp) {
-        val worldName = Bukkit.getWorld(warp.worldId)?.name ?: warp.worldId.toString().take(8)
-        val line = text(
+        val line = ops.text(
             sender, LocalizationKeys.COMMAND_WAYSTONES_ENTRY,
-            warp.id.toString().take(8), WarpNames.plain(warp.name), worldName,
+            warp.id.toString().take(8), WarpNames.plain(warp.name), ops.worldName(warp),
             warp.position.x.toString(), warp.position.y.toString(), warp.position.z.toString(),
-            nameOf(warp.playerId)
+            ops.ownerName(warp.playerId)
         )
         var message: Component = Component.text(line, NamedTextColor.GRAY)
         if (sender is Player) {
             message = message
                 .clickEvent(ClickEvent.copyToClipboard(warp.id.toString()))
                 .hoverEvent(HoverEvent.showText(
-                    Component.text(text(sender, LocalizationKeys.COMMAND_WAYSTONES_ENTRY_HOVER), NamedTextColor.GREEN)))
+                    Component.text(ops.text(sender, LocalizationKeys.COMMAND_WAYSTONES_ENTRY_HOVER), NamedTextColor.GREEN)))
         }
         sender.sendMessage(message)
     }
 
-    private fun nameOf(playerId: java.util.UUID): String = Bukkit.getOfflinePlayer(playerId).name ?: "?"
-
-    private fun text(sender: CommandSender, key: String, vararg args: Any?): String =
-        if (sender is Player) localizationProvider.get(sender.uniqueId, key, *args)
-        else localizationProvider.getConsole(key, *args)
-
-    private fun send(sender: CommandSender, color: NamedTextColor, key: String, vararg args: Any?) {
-        sender.sendMessage(Component.text(text(sender, key, *args), color))
-    }
+    private fun send(sender: CommandSender, color: NamedTextColor, key: String, vararg args: Any?) = ops.send(sender, color, key, *args)
 }
+
+/** The most entries the trash and inactive lists print. */
+private const val TRASH_PAGE = 30

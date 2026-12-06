@@ -6,7 +6,7 @@
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 10
+config_version: 13
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -85,6 +85,50 @@ menu_action_cooldown: 0
 # ones are skipped, and a private waystone is only found by players on its whitelist. 0 means only right-clicking
 # discovers. Whole number, at most 64.
 discovery_proximity_radius: 0
+
+# ----------------------------------------------------------------------------------------------------------------
+# Audit log
+# ----------------------------------------------------------------------------------------------------------------
+# A record of who created, broke, moved, renamed, locked, re-skinned, transferred or removed a waystone, and who was
+# made or removed as co-owner. Admins read it with /ww waystones log [player|id] [count]. Whitelist changes, icons,
+# groups, teleports and discoveries are not logged. It is kept in the database next to the waystones.
+# true or false.
+audit_log_enabled: true
+
+# Entries older than this many days are deleted when the server starts. 0 keeps them for ever. Whole number.
+audit_log_retention_days: 90
+
+# At most this many entries are kept: when the server starts, the oldest ones beyond this are deleted. The same number
+# is also how many are held in memory for the log command. 0 means no limit on the database, 5000 in memory.
+audit_log_max_entries: 5000
+
+# ----------------------------------------------------------------------------------------------------------------
+# Deleted waystones (trash)
+# ----------------------------------------------------------------------------------------------------------------
+# How many days a waystone that was broken, deleted by an admin or removed as inactive is kept in the trash, so an
+# admin can put it back with /ww waystones restore <id> (list them with /ww waystones trash [player]). Its co-owners
+# (with their permissions), whitelist and discoveries are kept with it. Refunds are paid when it is deleted, as
+# always, and a restored waystone is not refunded a second time. Waystones removed because their world is gone are
+# not kept. 0 turns it off: nothing is kept and a deleted waystone is gone for good. Whole number, at most 3650.
+soft_delete_days: 0
+
+# ----------------------------------------------------------------------------------------------------------------
+# Inactive owners
+# ----------------------------------------------------------------------------------------------------------------
+# A waystone is inactive when its owner AND all of its co-owners were last on the server more than this many days
+# ago, and nobody has created, discovered or teleported to it in that time either. The server's own play data is used,
+# so nothing is stored. A player the server has no play data for is never taken as gone: such a waystone is left
+# alone. The check runs a minute after startup and then every 6 hours. 0 turns it off (the default). Whole number.
+# /ww waystones inactive [days] lists the inactive waystones whatever the setting is.
+inactive_owner_days: 0
+
+# What the check does with an inactive waystone:
+#   FLAG    only notes it (one audit log entry per waystone and a console message); nothing changes. The default.
+#   GLOBAL  makes it global, so everyone sees it. It stays global (only an admin can change it back).
+#   REMOVE  deletes it like /ww waystones delete: it goes to the trash when soft_delete_days is above 0 and the owner's
+#           refund is kept for their next join. Without the trash this cannot be undone, so turn that on first.
+# Anything else counts as FLAG. A waystone whose owner or co-owner is online is never touched.
+inactive_owner_action: FLAG
 
 # ----------------------------------------------------------------------------------------------------------------
 # Teleporting

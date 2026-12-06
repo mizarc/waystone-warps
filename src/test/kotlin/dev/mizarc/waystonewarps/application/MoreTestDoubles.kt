@@ -4,6 +4,7 @@ import dev.mizarc.waystonewarps.application.results.TeleportResult
 import dev.mizarc.waystonewarps.application.services.PlayerCountdownService
 import dev.mizarc.waystonewarps.application.services.PlayerParticleService
 import dev.mizarc.waystonewarps.application.services.TeleportationService
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.notifications.DiscoveryNotificationRepository
 import dev.mizarc.waystonewarps.domain.notifications.NotificationMode
@@ -21,8 +22,16 @@ class TestCoOwners : CoOwnerRepository {
     override fun coOwnersOf(warpId: UUID) = granted.filter { it.first == warpId }.map { it.second }
     override fun warpsCoOwnedBy(playerId: UUID) = granted.filter { it.second == playerId }.map { it.first }
     override fun grant(warpId: UUID, playerId: UUID) { granted += warpId to playerId }
-    override fun revoke(warpId: UUID, playerId: UUID) { granted -= warpId to playerId }
-    override fun revokeAll(warpId: UUID) { granted.removeAll { it.first == warpId } }
+    override fun revoke(warpId: UUID, playerId: UUID) { granted -= warpId to playerId; permissions -= warpId to playerId }
+    override fun revokeAll(warpId: UUID) { granted.removeAll { it.first == warpId }; permissions.keys.removeAll { it.first == warpId } }
+
+    /** What each co-owner was restricted to; a co-owner with no entry here has everything. */
+    val permissions = HashMap<Pair<UUID, UUID>, CoOwnerPermissions>()
+    override fun permissionsOf(warpId: UUID, playerId: UUID) =
+        if (isCoOwner(warpId, playerId)) permissions[warpId to playerId] ?: CoOwnerPermissions.ALL else CoOwnerPermissions.NONE
+    override fun setPermissions(warpId: UUID, playerId: UUID, permissions: CoOwnerPermissions) {
+        if (isCoOwner(warpId, playerId)) this.permissions[warpId to playerId] = permissions
+    }
 }
 
 class TestWhitelists : WhitelistRepository {

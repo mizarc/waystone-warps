@@ -1,5 +1,9 @@
 package dev.mizarc.waystonewarps.application.actions.administration
 
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.application.services.WarpArchive
+import dev.mizarc.waystonewarps.domain.trash.DeleteReason
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.application.services.StructureBuilderService
 import dev.mizarc.waystonewarps.application.services.StructureParticleService
@@ -25,11 +29,19 @@ class DeleteWarp(
     private val hologramService: HologramService,
     private val warpEventPublisher: WarpEventPublisher,
     private val coOwnerRepository: CoOwnerRepository,
-    private val discoveryNotificationRepository: DiscoveryNotificationRepository
+    private val discoveryNotificationRepository: DiscoveryNotificationRepository,
+    private val audit: AuditLog? = null,
+    private val archive: WarpArchive? = null
 ) {
-    /** Returns the removed waystone, or null if there was none with this id. */
-    fun execute(warpId: UUID): Warp? {
+    /**
+     * Returns the removed waystone, or null if there was none with this id. [actorId] is the admin, for the audit log
+     * and the trash. With soft-delete on, the waystone is kept in the trash first (before its co-owners, whitelist and
+     * discoveries are cleared); [reason] says why (`INACTIVE` is the inactive-owner cleanup).
+     */
+    fun execute(warpId: UUID, actorId: UUID? = null, reason: DeleteReason = DeleteReason.ADMIN_DELETE): Warp? {
         val warp = warpRepository.getById(warpId) ?: return null
+
+        archive?.archive(warp, actorId, reason)
 
         warpRepository.remove(warp.id)
         discoveryRepository.getByWarp(warp.id).forEach { discoveryRepository.remove(it.warpId, it.playerId) }
@@ -41,6 +53,9 @@ class DeleteWarp(
         structureParticleService.removeParticles(warp)
         hologramService.removeHologram(warp)
         warpEventPublisher.warpDeleted(warp)
+        audit?.record(
+            if (reason == DeleteReason.INACTIVE) AuditAction.INACTIVE_REMOVE else AuditAction.ADMIN_DELETE, warp, actorId
+        )
         return warp
     }
 }

@@ -1,5 +1,7 @@
 package dev.mizarc.waystonewarps.application.actions.administration
 
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.application.results.TransferWarpResult
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
@@ -26,9 +28,11 @@ class TransferWarp(
     private val warpRepository: WarpRepository,
     private val coOwnerRepository: CoOwnerRepository,
     private val discoveryRepository: DiscoveryRepository,
-    private val warpEventPublisher: WarpEventPublisher
+    private val warpEventPublisher: WarpEventPublisher,
+    private val audit: AuditLog? = null
 ) {
-    fun execute(warpId: UUID, newOwnerId: UUID): TransferWarpResult {
+    /** [actorId] is the admin who did it, for the audit log. */
+    fun execute(warpId: UUID, newOwnerId: UUID, actorId: UUID? = null): TransferWarpResult {
         val warp = warpRepository.getById(warpId) ?: return TransferWarpResult.WarpNotFound
         if (warp.playerId == newOwnerId) return TransferWarpResult.SameOwner
         if (warpRepository.getByName(newOwnerId, warp.name) != null) return TransferWarpResult.NameTaken
@@ -43,6 +47,7 @@ class TransferWarp(
         }
         warpRepository.update(warp)
         warpEventPublisher.warpModified(oldWarp, warp)
+        audit?.record(AuditAction.TRANSFER, warp, actorId, "previous owner $previousOwnerId")
         return TransferWarpResult.Success(warp, previousOwnerId)
     }
 }

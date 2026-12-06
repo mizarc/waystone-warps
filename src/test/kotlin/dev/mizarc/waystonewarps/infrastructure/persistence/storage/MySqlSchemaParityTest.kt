@@ -1,5 +1,15 @@
 package dev.mizarc.waystonewarps.infrastructure.persistence.storage
 
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
+import dev.mizarc.waystonewarps.domain.audit.AuditEntry
+import dev.mizarc.waystonewarps.domain.trash.ArchivedCoOwner
+import dev.mizarc.waystonewarps.domain.trash.ArchivedDiscovery
+import dev.mizarc.waystonewarps.domain.trash.DeleteReason
+import dev.mizarc.waystonewarps.domain.trash.DeletedWarp
+import dev.mizarc.waystonewarps.infrastructure.persistence.simpleWarp
+import dev.mizarc.waystonewarps.infrastructure.persistence.trash.DeletedWarpRepositorySQLite
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions
 import dev.mizarc.waystonewarps.domain.discoveries.Discovery
 import dev.mizarc.waystonewarps.domain.notifications.NotificationMode
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
@@ -7,6 +17,7 @@ import dev.mizarc.waystonewarps.domain.warps.WarpGroup
 import dev.mizarc.waystonewarps.domain.whitelist.Whitelist
 import dev.mizarc.waystonewarps.infrastructure.persistence.JdbcTestStorage
 import dev.mizarc.waystonewarps.infrastructure.persistence.SqliteTestDb
+import dev.mizarc.waystonewarps.infrastructure.persistence.audit.AuditLogRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.coowner.CoOwnerRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.discoveries.DiscoveryRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.groups.WarpGroupRepositorySQLite
@@ -33,66 +44,70 @@ class MySqlSchemaParityTest {
     private val dbs = mutableListOf<SqliteTestDb>()
     private val targets = mutableListOf<JdbcTestStorage>()
     private fun newDb() = SqliteTestDb().also { dbs += it }
-    private fun newTarget() = JdbcTestStorage("ww_").also { targets += it }
+    private fun newTarget(prefix: String = "ww_") = JdbcTestStorage(prefix).also { targets += it }
     @AfterTest fun cleanUp() { dbs.forEach { it.close() }; targets.forEach { it.close() } }
 
-    private class Ddl(val table: String, val notNull: Map<String, Boolean>, val primaryKey: Set<String>)
+    private class Layout(val notNull: Map<String, Boolean>, val primaryKey: Set<String>)
 
-    private fun parse(sql: String): Ddl {
-        val table = Regex("CREATE TABLE IF NOT EXISTS (\\w+) \\(").find(sql)!!.groupValues[1]
-        val start = sql.indexOf('(')
-        var depth = 0
-        var end = -1
-        for (i in start until sql.length) {
-            if (sql[i] == '(') depth++
-            if (sql[i] == ')') { depth--; if (depth == 0) { end = i; break } }
+    private fun layoutOf(db: SqlDatabase, table: String): Layout {
+        val info = db.getResults("PRAGMA table_info($table)")
+        return Layout(
+            notNull = info.associate { it.getString("name")!!.lowercase() to (it.getInt("notnull") == 1) },
+            primaryKey = info.filter { (it.getInt("pk") ?: 0) > 0 }.map { it.getString("name")!!.lowercase() }.toSet()
+        )
+    }
+
+    /**
+     * Compares the SQLite tables (every SQLite migration run) with the MySQL tables as the test storage builds them: the
+     * frozen baseline plus every MySQL migration, which is how a real MySQL database gets its tables too.
+     */
+    @Test
+    fun mysqlTablesMatchTheMigratedSqliteTables() {
+        val sqlite = newDb().open().connection
+        val mysql = newTarget("").also {
+            // schema_version is created by the migrator rather than the baseline
+            it.connection.executeUpdate(JdbcTestStorage.toSqlite(MySqlSchema.schemaVersionStatement(it.connection.tables)))
+        }.connection
+        val tables = listOf(
+            "schema_version", "warps", "discoveries", "whitelist", "warp_groups", "warp_coowners",
+            "discovery_notification_warps", "discovery_notification_modes", "warp_audit_log", "deleted_warps"
+        )
+        for (table in tables) {
+            val mine = layoutOf(mysql, table)
+            val theirs = layoutOf(sqlite, table)
+            assertTrue(theirs.notNull.isNotEmpty(), "$table does not exist in the SQLite schema")
+            assertTrue(mine.notNull.isNotEmpty(), "$table does not exist in the MySQL schema")
+
+            assertEquals(emptySet(), mine.notNull.keys - theirs.notNull.keys, "$table: MySQL columns SQLite lacks")
+            // islocked is the pre-access-level column, kept in SQLite only
+            assertEquals(emptySet(), theirs.notNull.keys - mine.notNull.keys - setOf("islocked"), "$table: SQLite columns MySQL lacks")
+            // The SQLite warps table never had a primary key (MySQL gives it one on id); everywhere else the keys must agree
+            if (theirs.primaryKey.isNotEmpty()) assertEquals(theirs.primaryKey, mine.primaryKey, "$table: primary key")
+            else assertTrue(mine.primaryKey.isEmpty() || table == "warps", "$table: MySQL has a primary key that SQLite lacks")
+            // Data copied from SQLite must never hit a NOT NULL that SQLite allowed (primary key columns excepted)
+            val stricter = mine.notNull.filter { (column, notNull) -> notNull && theirs.notNull[column] != true && column !in mine.primaryKey }.keys
+            assertEquals(emptySet(), stricter, "$table: NOT NULL in MySQL but nullable in SQLite")
         }
-        val parts = mutableListOf<String>()
-        val current = StringBuilder()
-        depth = 0
-        for (c in sql.substring(start + 1, end)) {
-            when {
-                c == '(' -> { depth++; current.append(c) }
-                c == ')' -> { depth--; current.append(c) }
-                c == ',' && depth == 0 -> { parts += current.toString().trim(); current.clear() }
-                else -> current.append(c)
-            }
-        }
-        parts += current.toString().trim()
-        val columns = linkedMapOf<String, Boolean>()
-        var primaryKey = emptySet<String>()
-        for (part in parts) {
-            if (part.startsWith("PRIMARY KEY")) {
-                primaryKey = Regex("\\((.*)\\)").find(part)!!.groupValues[1].split(",").map { it.trim().lowercase() }.toSet()
-            } else {
-                columns[part.substringBefore(' ').lowercase()] = part.contains("NOT NULL", ignoreCase = true)
-            }
-        }
-        return Ddl(table, columns, primaryKey)
     }
 
     @Test
-    fun mysqlTablesMatchTheMigratedSqliteTables() {
-        val storage = newDb().open()
-        val t = Tables("")
-        val statements = MySqlSchema.baselineStatements(t) + MySqlSchema.schemaVersionStatement(t)
-        assertTrue(statements.size >= 8, "expected the 7 data tables and schema_version")
-        for (ddl in statements.map { parse(it) }) {
-            val info = storage.connection.getResults("PRAGMA table_info(${ddl.table})")
-            assertTrue(info.isNotEmpty(), "${ddl.table} does not exist in the SQLite schema")
-            val sqliteNotNull = info.associate { it.getString("name")!!.lowercase() to (it.getInt("notnull") == 1) }
-            val sqlitePk = info.filter { (it.getInt("pk") ?: 0) > 0 }.map { it.getString("name")!!.lowercase() }.toSet()
-
-            assertEquals(emptySet(), ddl.notNull.keys - sqliteNotNull.keys, "${ddl.table}: MySQL columns SQLite lacks")
-            // islocked is the pre-access-level column, kept in SQLite only
-            assertEquals(emptySet(), sqliteNotNull.keys - ddl.notNull.keys - setOf("islocked"), "${ddl.table}: SQLite columns MySQL lacks")
-            // The SQLite warps table never had a primary key (MySQL gives it one on id); everywhere else the keys must agree
-            if (sqlitePk.isNotEmpty()) assertEquals(sqlitePk, ddl.primaryKey, "${ddl.table}: primary key")
-            else assertTrue(ddl.primaryKey.isEmpty() || ddl.table == "warps", "${ddl.table}: MySQL has a primary key that SQLite lacks")
-            // Data copied from SQLite must never hit a NOT NULL that SQLite allowed (primary key columns excepted)
-            val stricter = ddl.notNull.filter { (column, notNull) -> notNull && sqliteNotNull[column] != true && column !in ddl.primaryKey }.keys
-            assertEquals(emptySet(), stricter, "${ddl.table}: NOT NULL in MySQL but nullable in SQLite")
+    fun theCoOwnerPermissionsColumnHasTheSameDefaultInBoth() {
+        val sqlite = newDb().open().connection
+        val mysql = newTarget("").connection
+        for (db in listOf(sqlite, mysql)) {
+            val column = db.getResults("PRAGMA table_info(warp_coowners)").single { it.getString("name") == "permissions" }
+            assertEquals(1, column.getInt("notnull"))
+            assertEquals("127", column.getString("dflt_value"))
         }
+    }
+
+    @Test
+    fun theMySqlMigrationsCanRunAgainWithoutHarm() {
+        val target = newTarget()
+        target.connection.executeUpdate("INSERT INTO ww_warp_coowners (warpId, playerId) VALUES (?, ?)", "w", "p")
+        for (migration in MySqlMigrations.all()) migration.migrate(target.connection) // the column exists already
+        assertEquals(127, target.connection.getFirstRow("SELECT permissions FROM ww_warp_coowners")?.getInt("permissions"))
+        assertEquals(1, target.connection.getResults("PRAGMA table_info(ww_warp_coowners)").count { it.getString("name") == "permissions" })
     }
 
     @Test
@@ -116,8 +131,19 @@ class MySqlSchemaParityTest {
         DiscoveryRepositorySQLite(source).add(discovery)
         WhitelistRepositorySQLite(source).add(Whitelist(warp.id, player))
         CoOwnerRepositorySQLite(source).grant(warp.id, player)
+        val restricted = CoOwnerPermissions.of(CoOwnerPermission.RENAME, CoOwnerPermission.MOVE)
+        CoOwnerRepositorySQLite(source).setPermissions(warp.id, player, restricted)
         DiscoveryNotificationRepositorySQLite(source).setEnabled(warp.id, player, true)
         DiscoveryNotificationRepositorySQLite(source).setMode(player, NotificationMode.CHAT)
+        val logged = AuditEntry(UUID.randomUUID(), Instant.parse("2026-03-04T05:06:07.089Z"), AuditAction.TRANSFER, warp.id,
+            "Hub \"1\"", "world: 1, 2, 3", player, null, "previous owner x")
+        AuditLogRepositorySQLite(source).add(logged)
+        val trashed = DeletedWarp(
+            simpleWarp("In the trash"), Instant.parse("2026-05-06T07:08:09.123Z"), player, DeleteReason.INACTIVE,
+            listOf(ArchivedCoOwner(player, restricted)), listOf(player),
+            listOf(ArchivedDiscovery(player, Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-02-01T00:00:00Z"), true))
+        )
+        DeletedWarpRepositorySQLite(source).add(trashed)
 
         val target = newTarget()
         SqliteImporter(db.file, quietLogger).importAll(target.connection)
@@ -130,8 +156,14 @@ class MySqlSchemaParityTest {
             listOf(discoveryBack.discoveredTime, discoveryBack.lastVisitedTime, discoveryBack.isFavourite))
         assertTrue(WhitelistRepositorySQLite(target).isWhitelisted(warp.id, player))
         assertTrue(CoOwnerRepositorySQLite(target).isCoOwner(warp.id, player))
+        assertEquals(restricted, CoOwnerRepositorySQLite(target).permissionsOf(warp.id, player), "what a co-owner may do is copied too")
         assertTrue(DiscoveryNotificationRepositorySQLite(target).isEnabledFor(warp.id, player))
         assertEquals(NotificationMode.CHAT, DiscoveryNotificationRepositorySQLite(target).getMode(player))
+        assertEquals(listOf(logged), AuditLogRepositorySQLite(target).recent(10), "the audit log is copied too")
+        val trashBack = assertNotNull(DeletedWarpRepositorySQLite(target).getById(trashed.id), "the trash is copied too")
+        assertEquals(trashed.warp.snapshot(), trashBack.warp.snapshot())
+        assertEquals(listOf(trashed.deletedAt, trashed.deletedBy, trashed.reason, trashed.coOwners, trashed.whitelist, trashed.discoveries),
+            listOf(trashBack.deletedAt, trashBack.deletedBy, trashBack.reason, trashBack.coOwners, trashBack.whitelist, trashBack.discoveries))
     }
 
     @Test
@@ -158,5 +190,22 @@ class MySqlSchemaParityTest {
         assertEquals(1, target.connection.getFirstRow("SELECT COUNT(*) AS n FROM ww_whitelist")?.getInt("n"))
         // tables the old file never had were skipped, and the file itself still holds all three rows
         assertEquals(3, source.connection.getFirstRow("SELECT COUNT(*) AS n FROM warps")?.getInt("n"))
+    }
+
+    @Test
+    fun importOfAFileFromBeforeCoOwnerPermissionsGivesEveryCoOwnerEverything() {
+        val db = newDb()
+        // Migrations 0..4 end with the co-owner table but without its permissions column
+        val source = db.open(SQLiteMigrations.all().take(5))
+        val warpId = UUID.randomUUID(); val coOwner = UUID.randomUUID()
+        source.connection.executeUpdate("INSERT INTO warp_coowners (warpId, playerId) VALUES (?, ?)", warpId.toString(), coOwner.toString())
+
+        val target = newTarget()
+        SqliteImporter(db.file, quietLogger).importAll(target.connection)
+
+        val coOwners = CoOwnerRepositorySQLite(target)
+        assertTrue(coOwners.isCoOwner(warpId, coOwner))
+        assertEquals(CoOwnerPermissions.ALL, coOwners.permissionsOf(warpId, coOwner))
+        assertEquals(127, target.connection.getFirstRow("SELECT permissions FROM ww_warp_coowners")?.getInt("permissions"))
     }
 }

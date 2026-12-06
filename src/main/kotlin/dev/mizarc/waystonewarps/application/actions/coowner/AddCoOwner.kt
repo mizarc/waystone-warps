@@ -1,5 +1,7 @@
 package dev.mizarc.waystonewarps.application.actions.coowner
 
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.application.results.CoOwnerResult
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
@@ -13,7 +15,8 @@ import java.util.UUID
 class AddCoOwner(
     private val coOwnerRepository: CoOwnerRepository,
     private val warpRepository: WarpRepository,
-    private val discoveryRepository: DiscoveryRepository
+    private val discoveryRepository: DiscoveryRepository,
+    private val audit: AuditLog? = null
 ) {
     fun execute(
         editorPlayerId: UUID,
@@ -30,6 +33,7 @@ class AddCoOwner(
             discoveryRepository.getByWarpAndPlayer(warpId, targetPlayerId) == null -> CoOwnerResult.NOT_DISCOVERED
             else -> {
                 coOwnerRepository.grant(warpId, targetPlayerId)
+                audit?.record(AuditAction.COOWNER_ADD, warp, editorPlayerId, "co-owner $targetPlayerId")
                 CoOwnerResult.SUCCESS
             }
         }

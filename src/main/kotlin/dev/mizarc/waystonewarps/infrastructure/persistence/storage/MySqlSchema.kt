@@ -6,7 +6,8 @@ import java.util.logging.Logger
  * The MySQL/MariaDB schema.
  *
  * SQLite got its schema one migration at a time (see the `migrations` package). A new MySQL database has no history,
- * so it is created in one step at [BASELINE_VERSION], which is the schema SQLite migrations 0..8 end up with. The
+ * so it is created in one step at [BASELINE_VERSION], which is the schema SQLite migrations 0..8 end up with (and a new
+ * database is then brought up to date by the later [MySqlMigration]s before anything is imported). The
  * baseline is frozen: never edit it. Every later schema change is a [MySqlMigration] (added to [MySqlMigrations])
  * next to its SQLite `MigrationN`, and `MySqlSchemaTest` fails if the two lists disagree on the latest version.
  */
@@ -55,9 +56,13 @@ interface MySqlMigration {
     fun migrate(db: SqlDatabase)
 }
 
-/** MySQL migrations after the baseline. Empty until the SQLite schema moves past version 8. */
+/** MySQL migrations after the baseline (schema version 8), in order. Each has a SQLite twin with the same number. */
 object MySqlMigrations {
-    fun all(): List<MySqlMigration> = emptyList()
+    fun all(): List<MySqlMigration> = listOf(
+        MySqlMigration9_AddCoOwnerPermissions(),
+        MySqlMigration10_CreateAuditLog(),
+        MySqlMigration11_CreateDeletedWarps(),
+    )
 }
 
 /**
@@ -86,11 +91,14 @@ internal class MySqlSchemaMigrator(
         val t = db.tables
         logger.info("The MySQL database is new. Creating the tables.")
         for (sql in MySqlSchema.baselineStatements(t)) db.executeUpdate(sql)
+        // The tables are still empty, so bring them to the newest layout first and the import writes straight into
+        // the final columns. The migrations are safe to run again, so an import that fails (and is retried on the
+        // next start, since the version row below is only written together with it) does no harm
+        for (migration in chain(MySqlSchema.BASELINE_VERSION)) migration.migrate(db)
         db.inTransaction { tx ->
             importer?.invoke(tx)
-            tx.executeUpdate("INSERT INTO ${t.schemaVersion} (version) VALUES (?)", MySqlSchema.BASELINE_VERSION)
+            tx.executeUpdate("INSERT INTO ${t.schemaVersion} (version) VALUES (?)", latestVersion(migrations))
         }
-        upgrade(MySqlSchema.BASELINE_VERSION)
     }
 
     private fun upgrade(current: Int) {
@@ -105,23 +113,33 @@ internal class MySqlSchemaMigrator(
                     "(${MySqlSchema.BASELINE_VERSION}). Was ${t.schemaVersion} edited by hand?"
             )
         }
+        for (migration in chain(current)) {
+            migration.migrate(db)
+            db.executeUpdate("UPDATE ${t.schemaVersion} SET version=?", migration.toVersion)
+            logger.info("Migrated the MySQL database to schema version ${migration.toVersion}.")
+        }
+    }
+
+    /** The migrations that lead from [from] to the newest version, in order. Refuses a list with gaps or duplicates before anything runs. */
+    private fun chain(from: Int): List<MySqlMigration> {
+        val latest = latestVersion(migrations)
         val duplicates = migrations.groupBy { it.toVersion }.filterValues { it.size > 1 }
         if (duplicates.isNotEmpty()) {
             throw IllegalStateException("Duplicate MySQL migration toVersion values: ${duplicates.keys.sorted()}")
         }
         val byFromVersion = migrations.associateBy { it.fromVersion }
-        var version = current
+        val steps = mutableListOf<MySqlMigration>()
+        var version = from
         while (version < latest) {
             val migration = byFromVersion[version]
                 ?: throw IllegalStateException("Missing MySQL migration fromVersion=$version")
             if (migration.toVersion != version + 1) {
                 throw IllegalStateException("Invalid MySQL migration chain: ${migration.fromVersion} -> ${migration.toVersion}")
             }
-            migration.migrate(db)
-            db.executeUpdate("UPDATE ${t.schemaVersion} SET version=?", migration.toVersion)
+            steps += migration
             version = migration.toVersion
-            logger.info("Migrated the MySQL database to schema version $version.")
         }
+        return steps
     }
 
     companion object {

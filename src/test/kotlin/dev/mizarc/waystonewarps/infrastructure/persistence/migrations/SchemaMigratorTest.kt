@@ -1,6 +1,7 @@
 package dev.mizarc.waystonewarps.infrastructure.persistence.migrations
 
 import co.aikar.idb.Database
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions
 import dev.mizarc.waystonewarps.domain.discoveries.Discovery
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import IconMeta
@@ -9,6 +10,7 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.SqliteTestDb
 import dev.mizarc.waystonewarps.infrastructure.persistence.richWarp
 import dev.mizarc.waystonewarps.infrastructure.persistence.simpleWarp
 import dev.mizarc.waystonewarps.infrastructure.persistence.snapshot
+import dev.mizarc.waystonewarps.infrastructure.persistence.coowner.CoOwnerRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.discoveries.DiscoveryRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
 import dev.mizarc.waystonewarps.infrastructure.persistence.warps.WarpRepositorySQLite
@@ -88,6 +90,84 @@ class SchemaMigratorTest {
         val discovery: Discovery = assertNotNull(DiscoveryRepositorySQLite(storage).getByWarpAndPlayer(locked, owner))
         assertTrue(discovery.isFavourite)
         assertEquals(Instant.parse("2024-01-04T00:00:00Z"), discovery.lastVisitedTime)
+    }
+
+    @Test
+    fun versionEightDatabaseGainsCoOwnerPermissionsAndEveryCoOwnerKeepsEverything() {
+        val db = newDb()
+        val storage = db.open(SQLiteMigrations.all().take(9))
+        assertEquals(8, version(storage))
+        val warpId = UUID.randomUUID(); val a = UUID.randomUUID(); val b = UUID.randomUUID()
+        for (player in listOf(a, b)) {
+            storage.connection.executeUpdate("INSERT INTO warp_coowners (warpId, playerId) VALUES (?, ?)", warpId.toString(), player.toString())
+        }
+
+        db.migrate(storage)
+
+        assertEquals(latest, version(storage))
+        val repo = CoOwnerRepositorySQLite(storage)
+        assertEquals(setOf(a, b), repo.coOwnersOf(warpId).toSet(), "nobody lost their role")
+        assertEquals(CoOwnerPermissions.ALL, repo.permissionsOf(warpId, a))
+        assertEquals(CoOwnerPermissions.ALL, repo.permissionsOf(warpId, b))
+        assertEquals(127, storage.connection.getFirstRow("SELECT permissions FROM warp_coowners WHERE playerId = ?", a.toString())?.getInt("permissions"))
+    }
+
+    @Test
+    fun versionNineDatabaseGainsTheAuditLogAndKeepsItsWaystones() {
+        val db = newDb()
+        val storage = db.open(SQLiteMigrations.all().take(10))
+        assertEquals(9, version(storage))
+        storage.connection.executeUpdate("INSERT INTO warp_coowners (warpId, playerId) VALUES (?, ?)", "w", "p")
+
+        db.migrate(storage)
+
+        assertEquals(latest, version(storage))
+        assertEquals(0, storage.connection.getFirstRow("SELECT COUNT(*) AS n FROM warp_audit_log")?.getInt("n"))
+        assertEquals(1, storage.connection.getFirstRow("SELECT COUNT(*) AS n FROM warp_coowners")?.getInt("n"))
+    }
+
+    @Test
+    fun versionTenDatabaseGainsTheTrashAndKeepsItsAuditLog() {
+        val db = newDb()
+        val storage = db.open(SQLiteMigrations.all().take(11))
+        assertEquals(10, version(storage))
+        storage.connection.executeUpdate(
+            "INSERT INTO warp_audit_log (id, eventTime, action, warpId) VALUES (?, ?, ?, ?)", "a", "0000000000001", "CREATE", "w")
+
+        db.migrate(storage)
+
+        assertEquals(latest, version(storage))
+        assertEquals(0, storage.connection.getFirstRow("SELECT COUNT(*) AS n FROM deleted_warps")?.getInt("n"))
+        assertEquals(1, storage.connection.getFirstRow("SELECT COUNT(*) AS n FROM warp_audit_log")?.getInt("n"))
+    }
+
+    @Test
+    fun trashMigrationCanRunTwice() {
+        val db = newDb()
+        val storage = db.open()
+        storage.connection.executeUpdate("UPDATE schema_version SET version = 10")
+        db.migrate(storage) // the table and its index exist already
+        assertEquals(latest, version(storage))
+    }
+
+    @Test
+    fun auditLogMigrationCanRunTwice() {
+        val db = newDb()
+        val storage = db.open()
+        storage.connection.executeUpdate("UPDATE schema_version SET version = 9")
+        db.migrate(storage) // the table and its index exist already
+        assertEquals(latest, version(storage))
+    }
+
+    @Test
+    fun coOwnerPermissionsMigrationCanRunTwice() {
+        val db = newDb()
+        val storage = db.open()
+        // A start that stopped half way: the column exists, the version row still says 8
+        storage.connection.executeUpdate("UPDATE schema_version SET version = 8")
+        db.migrate(storage)
+        assertEquals(latest, version(storage))
+        assertEquals(1, storage.connection.getResults("PRAGMA table_info(warp_coowners)").count { it.getString("name") == "permissions" })
     }
 
     @Test

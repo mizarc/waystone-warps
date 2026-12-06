@@ -10,6 +10,7 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.migrations.SchemaMigr
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.ConnectionDatabase
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.DatabaseWriter
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Jdbc
+import dev.mizarc.waystonewarps.infrastructure.persistence.storage.MySqlMigrations
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.MySqlSchema
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.OrphanCleaner
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.SQLiteStorage
@@ -59,7 +60,7 @@ internal class SqliteTestDb : AutoCloseable {
 /**
  * The repositories on plain JDBC with prefixed table names, which is the code path MySQL uses. The engine underneath is
  * an in-memory SQLite database (no MySQL server is available in tests), and the tables come from the real MySQL
- * baseline DDL with the MySQL-only words swapped for SQLite ones. So this checks the repositories' SQL against the
+ * baseline DDL plus the MySQL migrations, with the MySQL-only words swapped for SQLite ones. So this checks the repositories' SQL against the
  * MySQL column names and prefix, and the JDBC parameter and row handling; it cannot check MySQL-only syntax.
  */
 internal class JdbcTestStorage(prefix: String = "ww_") : Storage, AutoCloseable {
@@ -71,6 +72,8 @@ internal class JdbcTestStorage(prefix: String = "ww_") : Storage, AutoCloseable 
         for (sql in MySqlSchema.baselineStatements(connection.tables)) {
             jdbc.createStatement().use { it.execute(toSqlite(sql)) }
         }
+        // The later MySQL migrations are plain `ALTER TABLE ... ADD COLUMN`, which SQLite runs as they are
+        for (migration in MySqlMigrations.all()) migration.migrate(connection)
     }
 
     override fun sanitizeOrphans() = OrphanCleaner.run(connection, quietLogger)

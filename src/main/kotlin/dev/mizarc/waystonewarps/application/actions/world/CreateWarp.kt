@@ -1,5 +1,7 @@
 package dev.mizarc.waystonewarps.application.actions.world
 
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import IconMeta
 import dev.mizarc.waystonewarps.application.actions.cost.CalculateExtraWarpCost
 import dev.mizarc.waystonewarps.application.actions.cost.ExtraWarpCostResult
@@ -36,7 +38,8 @@ class CreateWarp(private val warpRepository: WarpRepository,
                  private val calculateExtraWarpCost: CalculateExtraWarpCost,
                  private val paymentService: PaymentService,
                  private val defaultIcon: () -> String,
-                 private val defaultGroupId: () -> UUID? = { null }
+                 private val defaultGroupId: () -> UUID? = { null },
+                 private val audit: AuditLog? = null
 ) {
     /** How the items of an extra waystone's cost are handled when the cost is paid in items. */
     enum class ItemPayment {
@@ -128,6 +131,7 @@ class CreateWarp(private val warpRepository: WarpRepository,
             throw e
         }
         warpEventPublisher.warpCreated(newWarp)
+        audit?.record(AuditAction.CREATE, newWarp, playerId)
         return CreateWarpResult.Success(newWarp)
     }
 

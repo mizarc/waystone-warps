@@ -1,18 +1,28 @@
 package dev.mizarc.waystonewarps.infrastructure.persistence
 
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
+import dev.mizarc.waystonewarps.domain.audit.AuditEntry
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions
 import dev.mizarc.waystonewarps.domain.discoveries.Discovery
 import dev.mizarc.waystonewarps.domain.notifications.NotificationMode
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
+import dev.mizarc.waystonewarps.domain.trash.ArchivedCoOwner
+import dev.mizarc.waystonewarps.domain.trash.ArchivedDiscovery
+import dev.mizarc.waystonewarps.domain.trash.DeleteReason
+import dev.mizarc.waystonewarps.domain.trash.DeletedWarp
 import IconMeta
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
 import dev.mizarc.waystonewarps.domain.warps.WarpGroup
 import dev.mizarc.waystonewarps.domain.whitelist.Whitelist
+import dev.mizarc.waystonewarps.infrastructure.persistence.audit.AuditLogRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.coowner.CoOwnerRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.discoveries.DiscoveryRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.groups.WarpGroupRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.notifications.DiscoveryNotificationRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
+import dev.mizarc.waystonewarps.infrastructure.persistence.trash.DeletedWarpRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.warps.WarpRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.whitelist.WhitelistRepositorySQLite
 import java.time.Instant
@@ -364,6 +374,66 @@ abstract class RepositoryContractTest {
     }
 
     @Test
+    fun coOwnerPermissionsDefaultToEverythingAndSurviveAReload() {
+        val warp = UUID.randomUUID(); val a = UUID.randomUUID(); val b = UUID.randomUUID()
+        val repo = CoOwnerRepositorySQLite(storage)
+        repo.grant(warp, a); repo.grant(warp, b)
+        assertEquals(CoOwnerPermissions.ALL, repo.permissionsOf(warp, a), "a new co-owner starts with everything")
+        assertEquals(127, storage.connection.getFirstRow("SELECT permissions FROM ${t.warpCoOwners} WHERE playerId = ?", a)?.getInt("permissions"))
+
+        val some = CoOwnerPermissions.of(CoOwnerPermission.RENAME, CoOwnerPermission.SKIN)
+        repo.setPermissions(warp, a, some)
+        assertEquals(some, repo.permissionsOf(warp, a))
+        assertTrue(repo.hasPermission(warp, a, CoOwnerPermission.SKIN))
+        assertFalse(repo.hasPermission(warp, a, CoOwnerPermission.MOVE))
+        assertEquals(CoOwnerPermissions.ALL, repo.permissionsOf(warp, b), "only that co-owner changed")
+
+        val reloaded = CoOwnerRepositorySQLite(storage)
+        assertEquals(some, reloaded.permissionsOf(warp, a), "the choice reached the database")
+        assertEquals(CoOwnerPermissions.ALL, reloaded.permissionsOf(warp, b))
+
+        repo.setPermissions(warp, a, CoOwnerPermissions.NONE)
+        assertEquals(CoOwnerPermissions.NONE, CoOwnerRepositorySQLite(storage).permissionsOf(warp, a), "nothing allowed is stored as 0, not as a missing value")
+        assertTrue(CoOwnerRepositorySQLite(storage).isCoOwner(warp, a), "a co-owner with no permissions is still a co-owner")
+    }
+
+    @Test
+    fun revokingAndAppointingAgainGivesEverythingAgain() {
+        val warp = UUID.randomUUID(); val a = UUID.randomUUID()
+        val repo = CoOwnerRepositorySQLite(storage)
+        repo.grant(warp, a)
+        repo.setPermissions(warp, a, CoOwnerPermissions.NONE)
+        repo.revoke(warp, a)
+        assertEquals(CoOwnerPermissions.NONE, repo.permissionsOf(warp, a), "no longer a co-owner")
+        repo.grant(warp, a)
+        assertEquals(CoOwnerPermissions.ALL, repo.permissionsOf(warp, a))
+        assertEquals(CoOwnerPermissions.ALL, CoOwnerRepositorySQLite(storage).permissionsOf(warp, a))
+    }
+
+    @Test
+    fun settingPermissionsOfSomeoneWhoIsNotACoOwnerDoesNothing() {
+        val warp = UUID.randomUUID(); val stranger = UUID.randomUUID()
+        val repo = CoOwnerRepositorySQLite(storage)
+        repo.setPermissions(warp, stranger, CoOwnerPermissions.ALL)
+        assertFalse(repo.isCoOwner(warp, stranger))
+        assertEquals(CoOwnerPermissions.NONE, repo.permissionsOf(warp, stranger))
+        assertFalse(repo.hasPermission(warp, stranger, CoOwnerPermission.ACCESS))
+        assertEquals(0, rows(t.warpCoOwners))
+    }
+
+    @Test
+    fun revokeAllAlsoForgetsThePermissions() {
+        val warp = UUID.randomUUID(); val a = UUID.randomUUID()
+        val repo = CoOwnerRepositorySQLite(storage)
+        repo.grant(warp, a)
+        repo.setPermissions(warp, a, CoOwnerPermissions.of(CoOwnerPermission.MOVE))
+        repo.revokeAll(warp)
+        assertEquals(0, rows(t.warpCoOwners))
+        repo.grant(warp, a)
+        assertEquals(CoOwnerPermissions.ALL, repo.permissionsOf(warp, a))
+    }
+
+    @Test
     fun notificationSettingsRoundTrip() {
         val warp = UUID.randomUUID(); val player = UUID.randomUUID()
         val repo = DiscoveryNotificationRepositorySQLite(storage)
@@ -445,5 +515,159 @@ abstract class RepositoryContractTest {
         DiscoveryRepositorySQLite(storage).add(Discovery(UUID.randomUUID(), UUID.randomUUID(), Instant.now()))
         storage.sanitizeOrphans()
         assertEquals(1, rows(t.discoveries))
+    }
+
+    // --- Audit log -------------------------------------------------------------------------------------------
+
+    private fun auditEntry(second: Int, action: AuditAction = AuditAction.RENAME, warp: UUID = UUID.randomUUID(),
+                           owner: UUID? = UUID.randomUUID(), actor: UUID? = null) =
+        AuditEntry(UUID.randomUUID(), Instant.parse("2026-01-01T00:00:00Z").plusSeconds(second.toLong()), action, warp,
+            "Name \"$second\"", "world: 1, -2, 3", owner, actor, "Old -> New, \u00e9")
+
+    @Test
+    fun auditEntriesSurviveAReloadAndComeBackNewestFirst() {
+        val warp = UUID.randomUUID(); val owner = UUID.randomUUID(); val actor = UUID.randomUUID()
+        val first = auditEntry(1, AuditAction.CREATE, warp, owner, owner)
+        val second = auditEntry(2, AuditAction.MOVE, warp, owner, actor)
+        val unrelated = auditEntry(3, AuditAction.BREAK, actor = null)
+        AuditLogRepositorySQLite(storage).apply { add(first); add(second); add(unrelated) }
+
+        val reloaded = AuditLogRepositorySQLite(storage)
+        assertEquals(listOf(unrelated, second, first), reloaded.recent(10))
+        assertEquals(listOf(second, first), reloaded.byWarp(warp, 10))
+        assertEquals(listOf(second, first), reloaded.byPlayer(owner, 10), "the owner of the waystone")
+        assertEquals(listOf(second), reloaded.byPlayer(actor, 10), "the one who acted")
+        assertEquals(listOf(unrelated), reloaded.recent(1), "the count limits the result")
+        assertNull(reloaded.recent(10).last { it.id == unrelated.id }.actorId)
+    }
+
+    @Test
+    fun auditEntriesPastTheAgeOrTheCountAreDeletedByPrune() {
+        val repo = AuditLogRepositorySQLite(storage)
+        (1..6).forEach { repo.add(auditEntry(it)) }
+
+        repo.prune(Instant.parse("2026-01-01T00:00:03Z"), 0) // older than second 3: seconds 1 and 2 go
+        assertEquals(4, repo.recent(10).size)
+        assertEquals(4, rows(t.auditLog))
+
+        repo.prune(null, 2) // only the newest two stay
+        assertEquals(listOf("Name \"6\"", "Name \"5\""), repo.recent(10).map { it.warpName })
+        assertEquals(2, rows(t.auditLog))
+        assertEquals(2, AuditLogRepositorySQLite(storage).recent(10).size)
+    }
+
+    @Test
+    fun theMemoryHoldsOnlyTheNewestEntriesButTheDatabaseKeepsThemAll() {
+        val repo = AuditLogRepositorySQLite(storage, 3)
+        (1..5).forEach { repo.add(auditEntry(it)) }
+        assertEquals(listOf("Name \"5\"", "Name \"4\"", "Name \"3\""), repo.recent(10).map { it.warpName })
+        assertEquals(5, rows(t.auditLog))
+        assertEquals(3, AuditLogRepositorySQLite(storage, 3).recent(10).size, "a restart loads only the newest")
+    }
+
+    @Test
+    fun anEntryOfANewerVersionWithAnUnknownActionIsSkippedNotFatal() {
+        AuditLogRepositorySQLite(storage).add(auditEntry(1))
+        storage.connection.executeUpdate(
+            "INSERT INTO ${t.auditLog} (id, eventTime, action, warpId) VALUES (?, ?, ?, ?)",
+            UUID.randomUUID().toString(), "0001767225700", "SOMETHING_NEW", UUID.randomUUID().toString())
+        assertEquals(1, AuditLogRepositorySQLite(storage).recent(10).size)
+    }
+
+    // --- Deleted waystones (the trash) -------------------------------------------------------------------------
+
+    private fun deleted(warp: Warp = richWarp(), second: Int = 1, by: UUID? = UUID.randomUUID(),
+                        reason: DeleteReason = DeleteReason.PLAYER_BREAK) =
+        DeletedWarp(
+            warp, Instant.parse("2026-01-01T00:00:00Z").plusSeconds(second.toLong()), by, reason,
+            listOf(ArchivedCoOwner(UUID.randomUUID(), CoOwnerPermissions.of(CoOwnerPermission.ICON, CoOwnerPermission.MOVE)),
+                ArchivedCoOwner(UUID.randomUUID(), CoOwnerPermissions.NONE)),
+            listOf(UUID.randomUUID(), UUID.randomUUID()),
+            listOf(ArchivedDiscovery(UUID.randomUUID(), Instant.parse("2026-02-03T04:05:06.789Z"), Instant.parse("2026-02-04T00:00:00Z"), true),
+                ArchivedDiscovery(UUID.randomUUID(), Instant.parse("2026-02-05T00:00:00Z"), Instant.parse("2026-02-05T00:00:00Z"), false))
+        )
+
+    @Test
+    fun aDeletedWaystoneAndEverythingThatHungOnItSurvivesAReload() {
+        val entry = deleted()
+        DeletedWarpRepositorySQLite(storage).add(entry)
+
+        val loaded = assertNotNull(DeletedWarpRepositorySQLite(storage).getById(entry.id))
+        assertEquals(entry.warp.snapshot(), loaded.warp.snapshot())
+        assertEquals(entry.deletedAt, loaded.deletedAt)
+        assertEquals(entry.deletedBy, loaded.deletedBy)
+        assertEquals(entry.reason, loaded.reason)
+        assertEquals(entry.coOwners, loaded.coOwners)
+        assertEquals(entry.whitelist, loaded.whitelist)
+        assertEquals(entry.discoveries, loaded.discoveries)
+    }
+
+    @Test
+    fun aDeletionByThePluginItselfHasNoDeleter() {
+        val entry = deleted(simpleWarp("Quiet"), by = null, reason = DeleteReason.INACTIVE)
+        DeletedWarpRepositorySQLite(storage).add(entry)
+        val loaded = assertNotNull(DeletedWarpRepositorySQLite(storage).getById(entry.id))
+        assertNull(loaded.deletedBy)
+        assertEquals(DeleteReason.INACTIVE, loaded.reason)
+    }
+
+    @Test
+    fun theTrashIsListedNewestFirstAndPerOwner() {
+        val mine = UUID.randomUUID()
+        val older = deleted(simpleWarp("Old").also { it.playerId = mine }, second = 1)
+        val newer = deleted(simpleWarp("New", x = 5).also { it.playerId = mine }, second = 9)
+        val someoneElses = deleted(simpleWarp("Other", x = 9), second = 5)
+        DeletedWarpRepositorySQLite(storage).apply { add(older); add(someoneElses); add(newer) }
+
+        val reloaded = DeletedWarpRepositorySQLite(storage)
+        assertEquals(listOf(newer.id, someoneElses.id, older.id), reloaded.getAll().map { it.id })
+        assertEquals(listOf(newer.id, older.id), reloaded.getByOwner(mine).map { it.id })
+    }
+
+    @Test
+    fun deletingTheSameWaystoneAgainReplacesItsOldEntry() {
+        val warp = simpleWarp("Twice")
+        val repo = DeletedWarpRepositorySQLite(storage)
+        repo.add(deleted(warp, second = 1))
+        repo.add(deleted(warp, second = 2, reason = DeleteReason.ADMIN_DELETE))
+
+        assertEquals(1, rows(t.deletedWarps))
+        val loaded = assertNotNull(DeletedWarpRepositorySQLite(storage).getById(warp.id))
+        assertEquals(DeleteReason.ADMIN_DELETE, loaded.reason)
+    }
+
+    @Test
+    fun removingAnEntryReachesTheDatabase() {
+        val entry = deleted()
+        val repo = DeletedWarpRepositorySQLite(storage)
+        repo.add(entry)
+        repo.remove(entry.id)
+        assertNull(repo.getById(entry.id))
+        assertEquals(0, rows(t.deletedWarps))
+    }
+
+    @Test
+    fun purgeDeletesOnlyEntriesBeforeTheCutoff() {
+        val repo = DeletedWarpRepositorySQLite(storage)
+        val old = deleted(simpleWarp("Old"), second = 10)
+        val edge = deleted(simpleWarp("Edge", x = 1), second = 100)
+        val fresh = deleted(simpleWarp("Fresh", x = 2), second = 1000)
+        repo.apply { add(old); add(edge); add(fresh) }
+
+        assertEquals(1, repo.purgeOlderThan(Instant.parse("2026-01-01T00:00:00Z").plusSeconds(100)))
+
+        assertEquals(setOf(edge.id, fresh.id), DeletedWarpRepositorySQLite(storage).getAll().map { it.id }.toSet())
+        assertEquals(2, rows(t.deletedWarps))
+        assertEquals(0, repo.purgeOlderThan(Instant.EPOCH))
+    }
+
+    @Test
+    fun aRowWithNoTimeOrBrokenIdsIsSkippedNotFatal() {
+        DeletedWarpRepositorySQLite(storage).add(deleted(simpleWarp("Good")))
+        storage.connection.executeUpdate(
+            "INSERT INTO ${t.deletedWarps} (id, playerId, creationTime, worldId, positionX, positionY, positionZ, deletedAt) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            UUID.randomUUID().toString(), UUID.randomUUID().toString(), "2026-01-01T00:00:00Z", UUID.randomUUID().toString(), 1, 2, 3, "not a number")
+        assertEquals(1, DeletedWarpRepositorySQLite(storage).getAll().size)
     }
 }

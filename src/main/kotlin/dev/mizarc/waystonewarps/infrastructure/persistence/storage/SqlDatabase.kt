@@ -26,6 +26,8 @@ class Tables(val prefix: String = "") {
     val warpCoOwners = "${prefix}warp_coowners"
     val notificationWarps = "${prefix}discovery_notification_warps"
     val notificationModes = "${prefix}discovery_notification_modes"
+    val auditLog = "${prefix}warp_audit_log"
+    val deletedWarps = "${prefix}deleted_warps"
 
     companion object {
         private val PREFIX = Regex("[A-Za-z0-9_]{0,32}")
@@ -62,4 +64,31 @@ interface TransactionalSqlDatabase : SqlDatabase {
 
     /** Runs [block] while holding the named lock, so two servers cannot change the schema at once. */
     fun <T> withLock(name: String, timeoutSeconds: Int, block: () -> T): T
+}
+
+/**
+ * True when [table] already has [column]. Lets a migration add a column only once, so it can safely run again after a
+ * start that stopped half way. MySQL asks `information_schema` for the database in use; SQLite (used by the tests that
+ * run the MySQL code path) reads `PRAGMA table_info`.
+ */
+fun SqlDatabase.columnExists(table: String, column: String): Boolean = when (dialect) {
+    SqlDialect.SQLITE -> getResults("PRAGMA table_info($table)").any { it.getString("name").equals(column, ignoreCase = true) }
+    SqlDialect.MYSQL -> (getFirstRow(
+        "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+        table, column
+    )?.getInt("n") ?: 0) > 0
+}
+
+/** Creates the index unless [table] already has one called [name]. MySQL has no `CREATE INDEX IF NOT EXISTS`. */
+fun SqlDatabase.createIndexIfMissing(table: String, name: String, column: String) {
+    when (dialect) {
+        SqlDialect.SQLITE -> executeUpdate("CREATE INDEX IF NOT EXISTS $name ON $table ($column)")
+        SqlDialect.MYSQL -> {
+            val exists = (getFirstRow(
+                "SELECT COUNT(*) AS n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?",
+                table, name
+            )?.getInt("n") ?: 0) > 0
+            if (!exists) executeUpdate("CREATE INDEX $name ON $table ($column)")
+        }
+    }
 }

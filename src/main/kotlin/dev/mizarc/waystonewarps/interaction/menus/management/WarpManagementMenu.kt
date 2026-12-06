@@ -7,6 +7,7 @@ import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
+import dev.mizarc.waystonewarps.application.actions.coowner.GetCoOwnerPermissions
 import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.discovery.GetWarpPlayerAccess
 import dev.mizarc.waystonewarps.application.actions.groups.GetAllWarpGroups
@@ -50,6 +51,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
     private val configService: ConfigService by inject()
     private val skinCatalogSource: SkinCatalogSource by inject()
     private val listCoOwners: ListCoOwners by inject()
+    private val getCoOwnerPermissions: GetCoOwnerPermissions by inject()
     private val isDiscoveryNotificationEnabled: IsDiscoveryNotificationEnabled by inject()
     private val toggleDiscoveryNotification: ToggleDiscoveryNotification by inject()
 
@@ -69,6 +71,8 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         }
 
         val coOwnerIds = listCoOwners.execute(warp.id)
+        // What this player may do as a co-owner (nothing, if they are not one)
+        val granted = getCoOwnerPermissions.execute(warp.id, player.uniqueId)
         val title = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_TITLE, warp.name)
         val gui = ChestGui(1, title)
         gui.setOnTopClick { guiEvent -> guiEvent.isCancelled = true }
@@ -79,7 +83,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         gui.addPane(Slot.fromXY(0, 0), pane)
 
         // Add privacy modes
-        val canChangeAccess = PermissionHelper.canChangeAccessControl(player, warp.playerId, coOwnerIds)
+        val canChangeAccess = PermissionHelper.canChangeAccessControl(player, warp.playerId, granted)
         val canSetServer = player.hasPermission("waystonewarps.admin.global_warp")
         // GLOBAL warps can only be toggled by someone who has the permission
         val canToggleAccess = canChangeAccess && (warp.accessLevel != WarpAccess.GLOBAL || canSetServer)
@@ -162,7 +166,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         pane.addItem(guiPrivacyItem, 0, 0)
 
         // Add player count icon
-        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId, coOwnerIds)
+        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId, granted)
         val playerCount = getWarpPlayerAccess.execute(warp.id).count() - 1
         val playerCountItem = MenuIcons.item("config.players.button")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_PLAYERS))
@@ -182,7 +186,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         pane.addItem(guiPlayerCountItem, 1, 0)
 
         // Add renaming icon
-        val canRename = PermissionHelper.canRename(player, warp.playerId, coOwnerIds)
+        val canRename = PermissionHelper.canRename(player, warp.playerId, granted)
         val renamingItem = MenuIcons.item("config.rename")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_RENAME))
         if (canRename) {
@@ -201,7 +205,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         pane.addItem(guiRenamingItem, 3, 0)
 
         // Add icon editor button
-        val canChangeIcon = PermissionHelper.canChangeIcon(player, warp.playerId, coOwnerIds)
+        val canChangeIcon = PermissionHelper.canChangeIcon(player, warp.playerId, granted)
         val iconEditorItem = ItemStack(warp.iconMaterial()).applyIconMeta(warp.iconMeta)
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_ICON))
         if (canChangeIcon) {
@@ -220,11 +224,21 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         pane.addItem(guiIconEditorItem, 4, 0)
 
         // Add skins menu
+        val canChangeSkin = PermissionHelper.canChangeSkin(player, warp.playerId, granted)
         val skinViewItem = ItemStack(SkinIcons.material(skinCatalogSource.catalog, warp.block))
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_SKINS))
-            .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_SKINS_LORE))
+        if (canChangeSkin) {
+            skinViewItem.lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_SKINS_LORE))
+        } else {
+            skinViewItem.lore(
+                localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_SKINS_LORE),
+                localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)
+            )
+        }
         val guiSkinViewItem = GuiItem(skinViewItem) {
-            menuNavigator.openMenu(WarpSkinsMenu(player, menuNavigator, localizationProvider, warp))
+            if (canChangeSkin) {
+                menuNavigator.openMenu(WarpSkinsMenu(player, menuNavigator, localizationProvider, warp))
+            }
         }
         pane.addItem(guiSkinViewItem, 5, 0)
 
@@ -233,7 +247,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
             val currentGroup = warp.groupId?.let { getAllWarpGroups.execute().firstOrNull { g -> g.id == it } }
             val groupLabel = currentGroup?.name
                 ?: localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP_NONE)
-            val canAssignGroup = PermissionHelper.canRename(player, warp.playerId, coOwnerIds)
+            val canAssignGroup = PermissionHelper.canAssignGroup(player, warp.playerId, granted)
             // Shows the group's own icon, and the generic button only while the waystone has no group
             val groupItem = (currentGroup?.iconItem() ?: MenuIcons.item("config.group"))
                 .name("${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_GROUP)}: $groupLabel")
@@ -254,7 +268,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
         }
 
         // Add move icon
-        val canRelocate = PermissionHelper.canRelocate(player, warp.playerId, coOwnerIds)
+        val canRelocate = PermissionHelper.canRelocate(player, warp.playerId, granted)
         val moveItem = MenuIcons.item("config.move")
             .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_MOVE))
         if (canRelocate) {

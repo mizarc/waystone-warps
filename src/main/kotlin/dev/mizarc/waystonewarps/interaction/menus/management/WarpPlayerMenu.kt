@@ -9,7 +9,7 @@ import com.github.stefvanschie.inventoryframework.pane.PaginatedPane
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Mask
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
-import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
+import dev.mizarc.waystonewarps.application.actions.coowner.GetCoOwnerPermissions
 import dev.mizarc.waystonewarps.application.actions.discovery.GetWarpPlayerAccess
 import dev.mizarc.waystonewarps.application.actions.discovery.RevokeDiscovery
 import dev.mizarc.waystonewarps.application.actions.whitelist.GetWhitelistedPlayers
@@ -42,7 +42,7 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
     private val getPlayerWhitelistForWarp: GetWhitelistedPlayers by inject()
     private val toggleWhitelist: ToggleWhitelist by inject()
     private val revokeDiscovery: RevokeDiscovery by inject()
-    private val listCoOwners: ListCoOwners by inject()
+    private val getCoOwnerPermissions: GetCoOwnerPermissions by inject()
 
     private var viewMode = 0  // 0 = Discovered, 1 = Whitelisted, 2 = All
     private var page = 1
@@ -63,7 +63,7 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
             return
         }
 
-        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId, listCoOwners.execute(warp.id))
+        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId, getCoOwnerPermissions.execute(warp.id, player.uniqueId))
         if (!canManageWhitelist) {
             player.sendMessage("§c${localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_ITEM_PLAYER_LORE_NO_PERMISSION)}")
             menuNavigator.goBack()
@@ -253,7 +253,7 @@ class WarpPlayerMenu(private val player: Player, private val menuNavigator: Menu
 
         val whitelisted = getPlayerWhitelistForWarp.execute(warp.id)
         val discovered = getWarpPlayerAccess.execute(warp.id)
-        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId, listCoOwners.execute(warp.id))
+        val canManageWhitelist = PermissionHelper.canManageWhitelist(player, warp.playerId, getCoOwnerPermissions.execute(warp.id, player.uniqueId))
         val stockLore = if (canManageWhitelist) {
             listOf(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_PLAYER_ITEM_PLAYER_LORE_TOGGLE_WHITELIST))
         } else {

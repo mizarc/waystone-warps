@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.infrastructure.services
 
+import dev.mizarc.waystonewarps.domain.inactive.InactiveAction
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.ExtraCostScaleMode
 import dev.mizarc.waystonewarps.application.services.TeleportCostSettings
@@ -173,6 +174,30 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
 
     override fun getMenuActionCooldown(): Int {
         return configFile.getInt("menu_action_cooldown", 0).coerceAtLeast(0)
+    }
+
+    override fun isAuditLogEnabled(): Boolean {
+        return configFile.getBoolean("audit_log_enabled", true)
+    }
+
+    override fun getAuditLogRetentionDays(): Int {
+        return configFile.getInt("audit_log_retention_days", 90).coerceAtLeast(0)
+    }
+
+    override fun getAuditLogMaxEntries(): Int {
+        return configFile.getInt("audit_log_max_entries", 5000).coerceAtLeast(0)
+    }
+
+    override fun getSoftDeleteDays(): Int {
+        return configFile.getInt("soft_delete_days", 0).coerceIn(0, 3650)
+    }
+
+    override fun getInactiveOwnerDays(): Int {
+        return configFile.getInt("inactive_owner_days", 0).coerceIn(0, 36500)
+    }
+
+    override fun getInactiveOwnerAction(): InactiveAction {
+        return InactiveAction.parse(configFile.getString("inactive_owner_action", "FLAG"))
     }
 
     override fun hologramsEnabled(): Boolean {

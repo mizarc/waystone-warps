@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.application.actions.whitelist
 
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import dev.mizarc.waystonewarps.domain.whitelist.Whitelist
@@ -21,7 +22,7 @@ class ToggleWhitelist(
         val warp = warpRepository.getById(warpId) ?: return Result.failure(Exception("Warp not found"))
 
         // Check if the editor owns or co-owns the warp
-        if (warp.playerId != editorPlayerId && !bypassOwnership && !coOwnerRepository.isCoOwner(warpId, editorPlayerId)) {
+        if (warp.playerId != editorPlayerId && !bypassOwnership && !coOwnerRepository.hasPermission(warpId, editorPlayerId, CoOwnerPermission.PLAYERS)) {
             return Result.failure(Exception("Not authorized"))
         }
 

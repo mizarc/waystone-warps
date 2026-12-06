@@ -1,11 +1,14 @@
 package dev.mizarc.waystonewarps.application.actions.world
 
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.application.results.MoveWarpResult
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.application.services.StructureBuilderService
 import dev.mizarc.waystonewarps.application.services.StructureParticleService
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
@@ -18,7 +21,8 @@ class MoveWarp(private val warpRepository: WarpRepository,
                private val hologramService: HologramService,
                private val warpEventPublisher: WarpEventPublisher,
                private val configService: ConfigService,
-               private val coOwnerRepository: CoOwnerRepository
+               private val coOwnerRepository: CoOwnerRepository,
+    private val audit: AuditLog? = null
 ) {
     // Nether distances travel at 8x their overworld equivalent (matches vanilla portal linking).
     private val netherToOverworldScale = 8.0
@@ -35,7 +39,7 @@ class MoveWarp(private val warpRepository: WarpRepository,
         val warp = warpRepository.getById(warpId) ?: return MoveWarpResult.WARP_NOT_FOUND
 
         // Co-owners may relocate the warp, but only the bypass permission lifts the move radius below
-        if (warp.playerId != playerId && !bypassOwnership && !coOwnerRepository.isCoOwner(warpId, playerId)) {
+        if (warp.playerId != playerId && !bypassOwnership && !coOwnerRepository.hasPermission(warpId, playerId, CoOwnerPermission.MOVE)) {
             return MoveWarpResult.NOT_OWNER
         }
 
@@ -64,6 +68,8 @@ class MoveWarp(private val warpRepository: WarpRepository,
         structureParticleService.removeParticles(warp)
         structureParticleService.spawnParticles(warp)
         warpEventPublisher.warpModified(oldWarp, warp)
+        audit?.record(AuditAction.MOVE, warp, playerId,
+            "from ${oldWarp.worldId.toString().take(8)}: ${oldWarp.position.x}, ${oldWarp.position.y}, ${oldWarp.position.z}")
         return MoveWarpResult.SUCCESS
     }
 

@@ -1,7 +1,8 @@
 package dev.mizarc.waystonewarps.interaction.listeners
 
-import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
+import dev.mizarc.waystonewarps.application.actions.coowner.GetCoOwnerPermissions
 import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpSkin
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
 import dev.mizarc.waystonewarps.application.actions.world.GetWarpAtPosition
 import dev.mizarc.waystonewarps.application.results.UpdateWarpSkinResult
 import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
@@ -32,7 +33,7 @@ class WaystoneBaseInteractListener: Listener, KoinComponent {
     private val getWarpAtPosition: GetWarpAtPosition by inject()
     private val updateWarpSkin: UpdateWarpSkin by inject()
     private val skinCatalogSource: SkinCatalogSource by inject()
-    private val listCoOwners: ListCoOwners by inject()
+    private val getCoOwnerPermissions: GetCoOwnerPermissions by inject()
     private val localizationProvider: LocalizationProvider by inject()
 
     @EventHandler
@@ -56,8 +57,8 @@ class WaystoneBaseInteractListener: Listener, KoinComponent {
         // Check for existing warp
         val warp = getWarpAtPosition.execute(blockAbove.location.toPosition3D(), blockAbove.world.uid) ?: return
 
-        // Check if player owns or co-owns the warp
-        if (warp.playerId != player.uniqueId && !listCoOwners.execute(warp.id).contains(player.uniqueId)) return
+        // The owner, or a co-owner who was allowed to change skins
+        if (warp.playerId != player.uniqueId && !getCoOwnerPermissions.execute(warp.id, player.uniqueId).has(CoOwnerPermission.SKIN)) return
 
         // Swap the skin if the held block is the cost of a skin that can be applied this way. The cost (one of the
         // block, taken from the player's inventory) and the refund of the old skin are handled by the action.

@@ -1,5 +1,7 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
+import dev.mizarc.waystonewarps.application.actions.coowner.GetCoOwnerPermissions
+import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
 import com.github.stefvanschie.inventoryframework.gui.GuiItem
 import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
@@ -58,6 +60,7 @@ class WarpSkinsMenu(
     private val packId: String? = null
 ): Menu, KoinComponent {
     private val getAllWarpSkins: GetAllWarpSkins by inject()
+    private val getCoOwnerPermissions: GetCoOwnerPermissions by inject()
     private val updateWarpSkin: UpdateWarpSkin by inject()
     private val paymentService: PaymentService by inject()
     private val configService: ConfigService by inject()
@@ -179,6 +182,13 @@ class WarpSkinsMenu(
     private fun material(name: String, fallback: Material): Material = Material.matchMaterial(name) ?: fallback
 
     private fun apply(skin: Skin, reopen: Boolean = true) {
+        // A co-owner may have been allowed to change skins when this menu opened and not any more
+        if (!PermissionHelper.canChangeSkin(player, warp.playerId, getCoOwnerPermissions.execute(warp.id, player.uniqueId))) {
+            player.sendActionBar(Component.text(text(LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION))
+                .color(NamedTextColor.RED))
+            if (reopen) reopenIfBedrock()
+            return
+        }
         if (!MenuThrottle.allow(player, "skin", configService.getMenuActionCooldown(), localizationProvider)) {
             if (reopen) reopenIfBedrock()
             return

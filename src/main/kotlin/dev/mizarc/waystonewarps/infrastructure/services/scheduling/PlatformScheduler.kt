@@ -30,6 +30,11 @@ class PlatformScheduler(private val plugin: Plugin) {
         guard { Bukkit.getGlobalRegionScheduler().execute(plugin, Runnable { task() }) }
     }
 
+    /** Runs [task] on an async thread, off the server threads. For slow work (files, network) that touches nothing in the world. */
+    fun runAsync(task: () -> Unit) {
+        guard { Bukkit.getAsyncScheduler().runNow(plugin, Consumer { task() }) }
+    }
+
     fun runGlobalLater(delayTicks: Long, task: () -> Unit): Task {
         return TaskBukkit(guard {
             Bukkit.getGlobalRegionScheduler().runDelayed(plugin, Consumer { task() }, delayTicks.coerceAtLeast(1L))

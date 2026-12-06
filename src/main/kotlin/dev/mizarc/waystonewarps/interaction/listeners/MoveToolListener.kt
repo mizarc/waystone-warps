@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.listeners
 
+import dev.mizarc.waystonewarps.application.actions.coowner.GetCoOwnerPermissions
 import dev.mizarc.waystonewarps.application.actions.world.MoveWarp
 import dev.mizarc.waystonewarps.application.results.MoveWarpResult
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
@@ -24,6 +25,7 @@ import java.util.UUID
 
 class MoveToolListener: Listener, KoinComponent {
     private val moveWarp: MoveWarp by inject()
+    private val getCoOwnerPermissions: GetCoOwnerPermissions by inject()
     private val warpRepository: WarpRepository by inject()
     private val localizationProvider: LocalizationProvider by inject()
 
@@ -49,7 +51,9 @@ class MoveToolListener: Listener, KoinComponent {
         }
 
         // Check if player has permission to relocate this warp
-        if (!PermissionHelper.canRelocate(event.player, warp.playerId)) {
+        // (a co-owner who was allowed to move it may too, and MoveWarp checks that again)
+        val granted = getCoOwnerPermissions.execute(warp.id, event.player.uniqueId)
+        if (!PermissionHelper.canRelocate(event.player, warp.playerId, granted)) {
             val message = localizationProvider.get(
                 event.player.uniqueId, 
                 LocalizationKeys.FEEDBACK_MOVE_TOOL_NO_PERMISSION

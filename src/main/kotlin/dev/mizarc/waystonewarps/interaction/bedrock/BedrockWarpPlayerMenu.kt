@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.bedrock
 
+import dev.mizarc.waystonewarps.application.actions.coowner.GetCoOwnerPermissions
 import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.discovery.GetWarpPlayerAccess
 import dev.mizarc.waystonewarps.application.actions.discovery.RevokeDiscovery
@@ -32,6 +33,7 @@ internal class BedrockWarpPlayerMenu(
     private val getWarpPlayerAccess: GetWarpPlayerAccess by inject()
     private val getWhitelistedPlayers: GetWhitelistedPlayers by inject()
     private val listCoOwners: ListCoOwners by inject()
+    private val getCoOwnerPermissions: GetCoOwnerPermissions by inject()
     private val toggleWhitelist: ToggleWhitelist by inject()
     private val revokeDiscovery: RevokeDiscovery by inject()
 
@@ -46,7 +48,8 @@ internal class BedrockWarpPlayerMenu(
 
     fun open() {
         val coOwnerIds = listCoOwners.execute(warp.id)
-        if (!PermissionHelper.canManageWhitelist(player, warp.playerId, coOwnerIds)) {
+        val granted = getCoOwnerPermissions.execute(warp.id, player.uniqueId)
+        if (!PermissionHelper.canManageWhitelist(player, warp.playerId, granted)) {
             player.sendMessage("§c${text(LocalizationKeys.MENU_WARP_PLAYER_ITEM_PLAYER_LORE_NO_PERMISSION)}")
             menuNavigator.goBack()
             return

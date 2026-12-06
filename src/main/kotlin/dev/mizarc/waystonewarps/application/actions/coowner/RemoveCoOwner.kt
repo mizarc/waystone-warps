@@ -1,5 +1,7 @@
 package dev.mizarc.waystonewarps.application.actions.coowner
 
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.application.results.CoOwnerResult
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.notifications.DiscoveryNotificationRepository
@@ -12,7 +14,8 @@ import java.util.UUID
 class RemoveCoOwner(
     private val coOwnerRepository: CoOwnerRepository,
     private val warpRepository: WarpRepository,
-    private val discoveryNotificationRepository: DiscoveryNotificationRepository
+    private val discoveryNotificationRepository: DiscoveryNotificationRepository,
+    private val audit: AuditLog? = null
 ) {
     fun execute(
         editorPlayerId: UUID,
@@ -27,6 +30,7 @@ class RemoveCoOwner(
         coOwnerRepository.revoke(warpId, targetPlayerId)
         // Only owners and co-owners can have discovery notifications, so the setting goes with the role
         discoveryNotificationRepository.setEnabled(warpId, targetPlayerId, false)
+        audit?.record(AuditAction.COOWNER_REMOVE, warp, editorPlayerId, "co-owner $targetPlayerId")
         return CoOwnerResult.SUCCESS
     }
 }

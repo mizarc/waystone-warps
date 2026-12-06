@@ -8,10 +8,14 @@ import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Mask
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import dev.mizarc.waystonewarps.application.actions.coowner.AddCoOwner
+import dev.mizarc.waystonewarps.application.actions.coowner.GetCoOwnerPermissions
 import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.coowner.RemoveCoOwner
+import dev.mizarc.waystonewarps.application.actions.coowner.SetCoOwnerPermission
 import dev.mizarc.waystonewarps.application.actions.discovery.GetWarpPlayerAccess
 import dev.mizarc.waystonewarps.application.results.CoOwnerResult
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockWarpCoOwnerMenu
@@ -102,7 +106,7 @@ class WarpCoOwnerMenu(
             menuNavigator.openMenu(WarpCoOwnerAddMenu(player, menuNavigator, warp, localizationProvider, editor))
         }, 1, 0)
 
-        // Current co-owners, click one to remove them. Only the first 21 fit on screen.
+        // Current co-owners, click one to choose what they may do (or remove them). Only the first 21 fit on screen.
         val coOwners = listCoOwners.execute(warp.id)
             .map { Bukkit.getOfflinePlayer(it) }
             .sortedBy { it.name }
@@ -112,10 +116,11 @@ class WarpCoOwnerMenu(
         for (coOwner in coOwners) {
             val coOwnerItem = createHead(coOwner)
                 .name(coOwner.name ?: "?")
-                .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_COOWNER_ITEM_PLAYER_LORE_REMOVE))
+                .lore(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_COOWNER_ITEM_PLAYER_LORE_PERMISSIONS))
             coOwnerPane.addItem(GuiItem(coOwnerItem) {
-                editor.remove(coOwner.uniqueId)
-                open()
+                menuNavigator.openMenu(
+                    WarpCoOwnerPermissionsMenu(player, menuNavigator, warp, localizationProvider, editor, coOwner.uniqueId)
+                )
             })
         }
         gui.addPane(Slot.fromXY(1, 2), coOwnerPane)
@@ -134,6 +139,8 @@ class CoOwnerEditor(
 ) : KoinComponent {
     private val addCoOwner: AddCoOwner by inject()
     private val removeCoOwner: RemoveCoOwner by inject()
+    private val setCoOwnerPermission: SetCoOwnerPermission by inject()
+    private val getCoOwnerPermissions: GetCoOwnerPermissions by inject()
     private val listCoOwners: ListCoOwners by inject()
     private val getWarpPlayerAccess: GetWarpPlayerAccess by inject()
 
@@ -178,6 +185,31 @@ class CoOwnerEditor(
         when (removeCoOwner.execute(player.uniqueId, warp.id, targetId, isAdmin)) {
             CoOwnerResult.SUCCESS -> player.sendMessage(
                 Component.text(text(LocalizationKeys.FEEDBACK_COOWNER_REMOVED, targetName, warp.name))
+                    .color(PrimaryColourPalette.SUCCESS.color)
+            )
+            CoOwnerResult.NOT_AUTHORIZED -> fail(LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)
+            else -> fail(LocalizationKeys.FEEDBACK_WAYSTONE_INVALID)
+        }
+    }
+
+    /** What the co-owner may do on this waystone right now. */
+    fun permissionsOf(targetId: UUID): CoOwnerPermissions = getCoOwnerPermissions.execute(warp.id, targetId)
+
+    /** Turns one permission of a co-owner on or off. */
+    fun toggle(targetId: UUID, permission: CoOwnerPermission) {
+        when (setCoOwnerPermission.toggle(player.uniqueId, warp.id, targetId, permission, isAdmin)) {
+            CoOwnerResult.SUCCESS -> Unit // the menu shows the new state
+            CoOwnerResult.NOT_AUTHORIZED -> fail(LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)
+            else -> fail(LocalizationKeys.FEEDBACK_WAYSTONE_INVALID)
+        }
+    }
+
+    /** Replaces everything the co-owner may do. */
+    fun setPermissions(targetId: UUID, permissions: CoOwnerPermissions) {
+        val targetName = Bukkit.getOfflinePlayer(targetId).name ?: "?"
+        when (setCoOwnerPermission.execute(player.uniqueId, warp.id, targetId, permissions, isAdmin)) {
+            CoOwnerResult.SUCCESS -> player.sendMessage(
+                Component.text(text(LocalizationKeys.FEEDBACK_COOWNER_PERMISSIONS_SAVED, targetName, warp.name))
                     .color(PrimaryColourPalette.SUCCESS.color)
             )
             CoOwnerResult.NOT_AUTHORIZED -> fail(LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)

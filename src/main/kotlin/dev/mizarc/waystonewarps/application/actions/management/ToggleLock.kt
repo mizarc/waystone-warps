@@ -1,7 +1,10 @@
 package dev.mizarc.waystonewarps.application.actions.management
 
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
@@ -10,12 +13,13 @@ import java.util.UUID
 class ToggleLock(private val warpRepository: WarpRepository,
                  private val warpEventPublisher: WarpEventPublisher,
                  private val coOwnerRepository: CoOwnerRepository,
-                 private val hologramService: HologramService? = null) {
+                 private val hologramService: HologramService? = null,
+                 private val audit: AuditLog? = null) {
     fun execute(playerId: UUID, warpId: UUID, bypassOwnership: Boolean = false, canSetServer: Boolean = false): Result<Unit> {
         val warp = warpRepository.getById(warpId) ?: return Result.failure(Exception("Warp not found"))
 
         // Check if the player owns or co-owns the warp
-        if (warp.playerId != playerId && !bypassOwnership && !coOwnerRepository.isCoOwner(warpId, playerId)) {
+        if (warp.playerId != playerId && !bypassOwnership && !coOwnerRepository.hasPermission(warpId, playerId, CoOwnerPermission.ACCESS)) {
             return Result.failure(Exception("Not authorized"))
         }
 
@@ -34,6 +38,7 @@ class ToggleLock(private val warpRepository: WarpRepository,
         // The hologram shows the coordinates only while the waystone is not private
         hologramService?.updateHologram(warp)
         warpEventPublisher.warpModified(oldWarp, warp)
+        audit?.record(AuditAction.ACCESS, warp, playerId, "${oldWarp.accessLevel} -> ${warp.accessLevel}")
         return Result.success(Unit)
     }
 }

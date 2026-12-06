@@ -63,7 +63,7 @@ class WaystoneDestructionListener: Listener, KoinComponent {
                 return
             }
 
-            val result = breakWarpBlock.execute(position, event.block.world.uid)
+            val result = breakWarpBlock.execute(position, event.block.world.uid, event.player.uniqueId)
             when (result) {
                 is BreakWarpResult.Success -> triggerSuccess(event.player, result.warp)
                 is BreakWarpResult.Breaking -> {

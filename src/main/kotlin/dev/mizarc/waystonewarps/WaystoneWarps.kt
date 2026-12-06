@@ -21,8 +21,10 @@ import dev.mizarc.waystonewarps.application.actions.teleport.LogPlayerMovement
 import dev.mizarc.waystonewarps.application.actions.teleport.TeleportPlayer
 import dev.mizarc.waystonewarps.application.actions.teleport.TeleportPlayerImmediately
 import dev.mizarc.waystonewarps.application.actions.coowner.AddCoOwner
+import dev.mizarc.waystonewarps.application.actions.coowner.GetCoOwnerPermissions
 import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.application.actions.coowner.RemoveCoOwner
+import dev.mizarc.waystonewarps.application.actions.coowner.SetCoOwnerPermission
 import dev.mizarc.waystonewarps.application.actions.notifications.CycleNotificationMode
 import dev.mizarc.waystonewarps.application.actions.notifications.GetNotificationMode
 import dev.mizarc.waystonewarps.application.actions.notifications.IsDiscoveryNotificationEnabled
@@ -59,6 +61,16 @@ import dev.mizarc.waystonewarps.application.services.TeleportationService
 import dev.mizarc.waystonewarps.application.services.TownyService
 import dev.mizarc.waystonewarps.application.services.scheduling.SchedulerService
 import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
+import dev.mizarc.waystonewarps.domain.audit.AuditLogRepository
+import dev.mizarc.waystonewarps.domain.trash.DeletedWarpRepository
+import dev.mizarc.waystonewarps.infrastructure.persistence.trash.DeletedWarpRepositorySQLite
+import dev.mizarc.waystonewarps.application.actions.administration.FindDeletedWarps
+import dev.mizarc.waystonewarps.application.actions.administration.RestoreWarp
+import dev.mizarc.waystonewarps.application.actions.administration.InactiveWarpCleanup
+import dev.mizarc.waystonewarps.infrastructure.services.InactiveCleanupRunner
+import dev.mizarc.waystonewarps.infrastructure.services.PlayerActivityBukkit
+import dev.mizarc.waystonewarps.application.services.WarpArchive
+import dev.mizarc.waystonewarps.infrastructure.persistence.audit.AuditLogRepositorySQLite
 import dev.mizarc.waystonewarps.domain.playerstate.PlayerStateRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpGroupRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
@@ -123,6 +135,9 @@ class WaystoneWarps: JavaPlugin() {
 
         @JvmStatic
         fun getAPI(): WaystoneWarpsAPI = api
+
+        private const val MAINTENANCE_FIRST_DELAY_TICKS = 20L * 60
+        private const val MAINTENANCE_PERIOD_TICKS = 20L * 60 * 60 * 6
     }
 
     private var commandManager: PaperCommandManager? = null
@@ -144,6 +159,8 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var coOwnerRepository: CoOwnerRepository
     private lateinit var discoveryNotificationRepository: DiscoveryNotificationRepository
     private lateinit var warpGroupRepository: WarpGroupRepository
+    private lateinit var auditLogRepository: AuditLogRepository
+    private lateinit var deletedWarpRepository: DeletedWarpRepository
 
     // Services
     private lateinit var movementMonitorService: MovementMonitorService
@@ -165,6 +182,8 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var warpEventPublisher: WarpEventPublisher
     private lateinit var playerLocaleService: PlayerLocaleService
     private lateinit var localizationProvider: LocalizationProvider
+    private lateinit var auditLog: AuditLog
+    private lateinit var warpArchive: WarpArchive
 
     override fun onEnable() {
         // Runs the same way on Paper and Folia. On Folia, work is handed to the thread that owns what it touches
@@ -227,6 +246,7 @@ class WaystoneWarps: JavaPlugin() {
         registerEvents()
         initialiseBlueMapIntegration()
         addAllDisplays.execute()
+        scheduleMaintenance()
 
         // Initialise API
         api = WaystoneWarpsAPI(warpRepository)
@@ -237,6 +257,29 @@ class WaystoneWarps: JavaPlugin() {
         }
 
         logger.info("WaystoneWarps has been Enabled")
+    }
+
+    /**
+     * Housekeeping that repeats while the server runs: it starts a little after startup and then every six hours, on
+     * the global thread (it touches no block, entity or player). It deletes trash entries past `soft_delete_days` and
+     * runs the inactive-owner check (`inactive_owner_days`).
+     */
+    private fun scheduleMaintenance() {
+        val inactiveRunner = org.koin.core.context.GlobalContext.get().get<InactiveCleanupRunner>()
+        platformScheduler.runGlobalTimer(MAINTENANCE_FIRST_DELAY_TICKS, MAINTENANCE_PERIOD_TICKS) {
+            try {
+                val purged = warpArchive.purgeExpired()
+                if (purged > 0) logger.info("Removed $purged expired waystone(s) from the trash.")
+            } catch (e: Exception) {
+                logger.warning("Cleaning up the trash failed: ${e.message}")
+            }
+            // Off by default (inactive_owner_days 0); the waystone and player data reads happen off the main thread
+            try {
+                inactiveRunner.runConfigured()
+            } catch (e: Exception) {
+                logger.warning("The inactive-owner check failed: ${e.message}")
+            }
+        }
     }
 
     /** The SQLite file in the plugin folder, migrated to the latest schema. */
@@ -346,6 +389,22 @@ class WaystoneWarps: JavaPlugin() {
         // Co-owners count as whitelisted everywhere, so private waystones stay usable by the people who help run them
         whitelistRepository = CoOwnerAwareWhitelistRepository(WhitelistRepositorySQLite(storage), coOwnerRepository)
         warpGroupRepository = WarpGroupRepositorySQLite(storage)
+        val auditMemory = config.getInt("audit_log_max_entries", 5000).let { if (it <= 0) 5000 else it }
+        auditLogRepository = AuditLogRepositorySQLite(storage, auditMemory)
+        pruneAuditLog()
+        deletedWarpRepository = DeletedWarpRepositorySQLite(storage)
+    }
+
+    /** Deletes audit entries past `audit_log_retention_days` and beyond `audit_log_max_entries`. Runs once at startup. */
+    private fun pruneAuditLog() {
+        val days = config.getInt("audit_log_retention_days", 90)
+        val cutoff = if (days > 0) java.time.Instant.now().minus(java.time.Duration.ofDays(days.toLong())) else null
+        val keep = config.getInt("audit_log_max_entries", 5000).coerceAtLeast(0)
+        try {
+            auditLogRepository.prune(cutoff, keep)
+        } catch (e: Exception) {
+            logger.warning("The audit log could not be cleaned up: ${e.message}")
+        }
     }
 
     private fun initialiseServices() {
@@ -375,6 +434,13 @@ class WaystoneWarps: JavaPlugin() {
         addAllDisplays = AddAllDisplays(warpRepository, structureBuilderService, hologramService)
         worldService = WorldServiceBukkit()
         warpEventPublisher = WarpEventPublisherBukkit()
+        auditLog = AuditLogService(
+            auditLogRepository, { configService.isAuditLogEnabled() },
+            { Bukkit.getWorld(it)?.name ?: it.toString().take(8) },
+            memoryLimit = config.getInt("audit_log_max_entries", 5000).let { if (it <= 0) 5000 else it }
+        )
+        warpArchive = WarpArchive(deletedWarpRepository, coOwnerRepository, whitelistRepository, discoveryRepository,
+            { configService.getSoftDeleteDays() })
         playerLocaleService = PlayerLocaleServicePaper()
         localizationProvider = PropertiesLocalizationProvider(configService, dataFolder, PlayerLocaleServicePaper())
         playerCountdownService = PlayerCountdownServiceBukkit(platformScheduler, localizationProvider, playerAttributeService, configService)
@@ -438,6 +504,7 @@ class WaystoneWarps: JavaPlugin() {
             single<CoOwnerRepository> { coOwnerRepository }
             single<DiscoveryNotificationRepository> { discoveryNotificationRepository }
             single<WarpGroupRepository> { warpGroupRepository }
+            single<AuditLog> { auditLog }
             single<ConfigService> { configService }
             single { skinService }
             single<SkinCatalogSource> { skinService }
@@ -459,15 +526,16 @@ class WaystoneWarps: JavaPlugin() {
                 {
                     if (!configService.warpGroupsEnabled()) null
                     else DefaultWarpGroup.resolve(configService.getDefaultGroupName(), warpGroupRepository.getAll())?.id
-                }) }
+                },
+                auditLog) }
             single { GetWarpPlayerAccess(discoveryRepository) }
             single { GetPlayerWarpAccess(discoveryRepository, warpRepository) }
             single { UpdateWarpIcon(warpRepository, warpEventPublisher, coOwnerRepository) }
-            single { UpdateWarpName(warpRepository, hologramService, warpEventPublisher, coOwnerRepository) }
+            single { UpdateWarpName(warpRepository, hologramService, warpEventPublisher, coOwnerRepository, auditLog) }
             single { GetWarpAtPosition(warpRepository) }
             single { BreakWarpBlock(warpRepository, structureBuilderService,
                 discoveryRepository, whitelistRepository, structureParticleService, hologramService, warpEventPublisher,
-                coOwnerRepository, discoveryNotificationRepository) }
+                coOwnerRepository, discoveryNotificationRepository, audit = auditLog, archive = warpArchive) }
             single { TeleportPlayerImmediately(teleportationService) }
             single { TeleportPlayer(teleportationService, playerAttributeService, playerParticleService, playerCountdownService,
                 discoveryRepository, warpEventPublisher, get(), playerStateRepository)}
@@ -475,12 +543,14 @@ class WaystoneWarps: JavaPlugin() {
             single { ReleasePlayerState(playerStateRepository, playerAttributeService) }
             single { DiscoverWarp(discoveryRepository, warpEventPublisher) }
             single { DiscoverNearbyWarps(warpRepository, discoveryRepository, whitelistRepository, coOwnerRepository, get<DiscoverWarp>()) }
-            single { MoveWarp(warpRepository, structureBuilderService, structureParticleService, hologramService, warpEventPublisher, configService, coOwnerRepository) }
-            single { ToggleLock(warpRepository, warpEventPublisher, coOwnerRepository, hologramService) }
+            single { MoveWarp(warpRepository, structureBuilderService, structureParticleService, hologramService, warpEventPublisher, configService, coOwnerRepository, auditLog) }
+            single { ToggleLock(warpRepository, warpEventPublisher, coOwnerRepository, hologramService, auditLog) }
             single { GetWhitelistedPlayers(whitelistRepository) }
             single { ToggleWhitelist(whitelistRepository, warpRepository, coOwnerRepository) }
-            single { AddCoOwner(coOwnerRepository, warpRepository, discoveryRepository) }
-            single { RemoveCoOwner(coOwnerRepository, warpRepository, discoveryNotificationRepository) }
+            single { AddCoOwner(coOwnerRepository, warpRepository, discoveryRepository, auditLog) }
+            single { GetCoOwnerPermissions(coOwnerRepository) }
+            single { SetCoOwnerPermission(coOwnerRepository, warpRepository) }
+            single { RemoveCoOwner(coOwnerRepository, warpRepository, discoveryNotificationRepository, auditLog) }
             single { ListCoOwners(coOwnerRepository) }
             single { ToggleDiscoveryNotification(discoveryNotificationRepository) }
             single { IsDiscoveryNotificationEnabled(discoveryNotificationRepository) }
@@ -488,7 +558,7 @@ class WaystoneWarps: JavaPlugin() {
             single { CycleNotificationMode(discoveryNotificationRepository) }
             single { RevokeDiscovery(discoveryRepository) }
             single { IsPositionInTeleportZone(warpRepository) }
-            single { UpdateWarpSkin(warpRepository, structureBuilderService, skinService, paymentService, warpEventPublisher, pendingRefunds) }
+            single { UpdateWarpSkin(warpRepository, structureBuilderService, skinService, paymentService, warpEventPublisher, pendingRefunds, auditLog) }
             single { IsValidWarpBase(skinService) }
             single { GetAllWarpSkins(skinService) }
             single { IsPlayerFavouriteWarp(discoveryRepository) }
@@ -498,10 +568,18 @@ class WaystoneWarps: JavaPlugin() {
             single { ListInvalidWarps(warpRepository, worldService) }
             single { FindWarps(warpRepository) }
             single { DeleteWarp(warpRepository, structureBuilderService, discoveryRepository, whitelistRepository,
-                structureParticleService, hologramService, warpEventPublisher, coOwnerRepository, discoveryNotificationRepository) }
-            single { TransferWarp(warpRepository, coOwnerRepository, discoveryRepository, warpEventPublisher) }
-            single { RemoveAllInvalidWarps(warpRepository, worldService, discoveryRepository, whitelistRepository, coOwnerRepository, discoveryNotificationRepository, warpEventPublisher) }
-            single { RemoveInvalidWarpsForWorld(warpRepository, worldService, discoveryRepository, whitelistRepository, coOwnerRepository, discoveryNotificationRepository, warpEventPublisher) }
+                structureParticleService, hologramService, warpEventPublisher, coOwnerRepository, discoveryNotificationRepository, auditLog, warpArchive) }
+            single { FindDeletedWarps(deletedWarpRepository) }
+            single { InactiveWarpCleanup(warpRepository, coOwnerRepository, discoveryRepository, get<DeleteWarp>(),
+                get<RefundExtraWarpCost>(), hologramService, warpEventPublisher, auditLog,
+                isOnline = { Bukkit.getPlayer(it) != null }) }
+            single { InactiveCleanupRunner(platformScheduler, get(), PlayerActivityBukkit(), configService, logger) }
+            single { RestoreWarp(deletedWarpRepository, warpRepository, worldService, coOwnerRepository, whitelistRepository,
+                discoveryRepository, warpGroupRepository, structureBuilderService, structureParticleService, hologramService,
+                warpEventPublisher, auditLog) }
+            single { TransferWarp(warpRepository, coOwnerRepository, discoveryRepository, warpEventPublisher, auditLog) }
+            single { RemoveAllInvalidWarps(warpRepository, worldService, discoveryRepository, whitelistRepository, coOwnerRepository, discoveryNotificationRepository, warpEventPublisher, auditLog) }
+            single { RemoveInvalidWarpsForWorld(warpRepository, worldService, discoveryRepository, whitelistRepository, coOwnerRepository, discoveryNotificationRepository, warpEventPublisher, auditLog) }
 
             // Group actions
             single { CreateWarpGroup(warpGroupRepository) }

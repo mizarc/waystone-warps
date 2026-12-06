@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.application.actions.management
 
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpGroupRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
@@ -14,7 +15,7 @@ class AssignWarpGroup(
 ) {
     fun execute(editorPlayerId: UUID, warpId: UUID, groupId: UUID?, bypassOwnership: Boolean = false): AssignWarpGroupResult {
         val warp = warpRepository.getById(warpId) ?: return AssignWarpGroupResult.WARP_NOT_FOUND
-        if (warp.playerId != editorPlayerId && !bypassOwnership && !coOwnerRepository.isCoOwner(warpId, editorPlayerId)) return AssignWarpGroupResult.NOT_AUTHORIZED
+        if (warp.playerId != editorPlayerId && !bypassOwnership && !coOwnerRepository.hasPermission(warpId, editorPlayerId, CoOwnerPermission.GROUP)) return AssignWarpGroupResult.NOT_AUTHORIZED
         if (groupId != null && warpGroupRepository.getById(groupId) == null) return AssignWarpGroupResult.GROUP_NOT_FOUND
         warp.groupId = groupId
         warpRepository.update(warp)

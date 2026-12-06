@@ -145,6 +145,35 @@ class MySqlSchemaTest {
     }
 
     @Test
+    fun `a new database is brought up to date before the import and records the latest version`() {
+        val ran = mutableListOf<Int>()
+        val db = FakeDb()
+        migrator(db, listOf(Step(8, 9, ran))).migrateToLatest { tx -> tx.executeUpdate("IMPORT") }
+        assertEquals(listOf(9), ran)
+        assertEquals(9, db.version)
+        // The migrations run on the still empty tables, so what the import writes already has the final columns
+        val firstTable = db.log.indexOfFirst { it.startsWith("U:CREATE TABLE IF NOT EXISTS p_warps") }
+        val begin = db.log.indexOf("BEGIN")
+        val import = db.log.indexOf("U:IMPORT")
+        assertTrue(firstTable in 0 until begin && begin < import, db.log.toString())
+    }
+
+    @Test
+    fun `a migration that fails on a new database leaves it new`() {
+        val failing = object : MySqlMigration {
+            override val fromVersion = 8
+            override val toVersion = 9
+            override fun migrate(db: SqlDatabase) { throw IllegalStateException("no") }
+        }
+        val db = FakeDb()
+        var imported = false
+        assertFailsWith<IllegalStateException> { migrator(db, listOf(failing)).migrateToLatest { imported = true } }
+        assertNull(db.version)
+        assertTrue(!imported)
+        assertEquals("UNLOCK", db.log.last())
+    }
+
+    @Test
     fun `a gap in the migration chain is refused`() {
         val steps = listOf<MySqlMigration>(Step(9, 10, mutableListOf()))
         assertFailsWith<IllegalStateException> { migrator(FakeDb(version = 8), steps).migrateToLatest() }

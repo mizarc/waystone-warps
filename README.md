@@ -7,7 +7,7 @@ Changes added by this fork:
 - **Folia Support** - Currently in beta--supported, but not extensively tested.
 - **Skin Packs** - More customization of waystone appearances, and easier skin creation/installation via skin packs.
 - **Balancing Options** - New optional features to rebalance waystones based on the experience you want to make.
-- **Co-owners** - Let trusted friends manage your waystones, even when you're away.
+- **Co-owners** - Let trusted friends manage your waystones, even when you're away. Choose per co-owner what they may do: access, players, rename, icon, skin, group and move.
 - **Menu Customization** - Customization of all menu icons via icons.yml file.
 - **Bug fixes** - Quite a few bug fixes and exploit patches from the original.
 
@@ -58,6 +58,12 @@ To teleport to waystones, right click with a compass in hand. This will bring up
 | `waystonewarps.admin.global_warp`        | Allows setting a waystone to global access level. |
 | `waystonewarps.admin.manage_groups`      | Allows managing global warp groups. |
 | `waystonewarps.admin.reload`             | Allows usage of reload command. |
+| `waystonewarps.admin.waystones.list`     | Allows `/ww waystones list`, `near`, `inactive` and `menu` (the admin waystone menu, which also needs the nodes below for its buttons). |
+| `waystonewarps.admin.waystones.teleport` | Allows `/ww waystones tp` and the Teleport button of the admin menu. |
+| `waystonewarps.admin.waystones.transfer` | Allows `/ww waystones transfer` and the Transfer button of the admin menu. |
+| `waystonewarps.admin.waystones.log` | Allows `/ww waystones log [player\|id] [count]`, the audit log of waystone changes. |
+| `waystonewarps.admin.waystones.restore` | Allows `/ww waystones trash [player]` and `/ww waystones restore <id>`, listing and restoring deleted waystones (see `soft_delete_days`). |
+| `waystonewarps.admin.waystones.delete`   | Allows `/ww waystones delete` and the Delete button of the admin menu. |
 | `waystonewarps.teleport`                 | Allows teleportation |
 | `waystonewarps.teleport.interworld`      | Allows teleportation between different worlds (given to everyone by default; deny it to keep players in their own world) |
 | `waystonewarps.teleport.interworldgroup` | Allows teleportation between different worlds of same world group (requires [Multiverse-Inventories](https://mvplugins.org/inventories/); given to everyone by default) |

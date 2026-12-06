@@ -1,8 +1,11 @@
 package dev.mizarc.waystonewarps.application.actions.management
 
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.application.results.UpdateWarpNameResult
 import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerRepository
 import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
@@ -12,7 +15,8 @@ class UpdateWarpName(
     private val warpRepository: WarpRepository, 
     private val hologramService: HologramService,
     private val warpEventPublisher: WarpEventPublisher,
-    private val coOwnerRepository: CoOwnerRepository
+    private val coOwnerRepository: CoOwnerRepository,
+    private val audit: AuditLog? = null
 ) {
     fun execute(
         warpId: UUID,
@@ -27,7 +31,7 @@ class UpdateWarpName(
         val warp = warpRepository.getById(warpId) ?: return UpdateWarpNameResult.WARP_NOT_FOUND
 
         // Check if the editor owns or co-owns the warp
-        if (warp.playerId != editorPlayerId && !bypassOwnership && !coOwnerRepository.isCoOwner(warpId, editorPlayerId)) {
+        if (warp.playerId != editorPlayerId && !bypassOwnership && !coOwnerRepository.hasPermission(warpId, editorPlayerId, CoOwnerPermission.RENAME)) {
             return UpdateWarpNameResult.NOT_AUTHORIZED
         }
 
@@ -41,6 +45,7 @@ class UpdateWarpName(
         warpRepository.update(warp)
         hologramService.updateHologram(warp)
         warpEventPublisher.warpModified(oldWarp, warp)
+        audit?.record(AuditAction.RENAME, warp, editorPlayerId, "${WarpNames.plain(oldWarp.name)} -> ${WarpNames.plain(warp.name)}")
         return UpdateWarpNameResult.SUCCESS
     }
 }

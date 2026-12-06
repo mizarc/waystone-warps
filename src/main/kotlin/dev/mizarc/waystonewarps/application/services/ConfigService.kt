@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.application.services
 
+import dev.mizarc.waystonewarps.domain.inactive.InactiveAction
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
 
 interface ConfigService {
@@ -54,6 +55,24 @@ interface ConfigService {
 
     /** Seconds a player must wait between two skin changes or two renames. 0 means no limit. */
     fun getMenuActionCooldown(): Int = 0
+
+    /** Whether changes to waystones are written to the audit log. */
+    fun isAuditLogEnabled(): Boolean = true
+
+    /** Audit entries older than this many days are deleted at startup. 0 keeps them for ever. */
+    fun getAuditLogRetentionDays(): Int = 90
+
+    /** The most audit entries kept (and held in memory). 0 means no limit in the database. */
+    fun getAuditLogMaxEntries(): Int = 5000
+
+    /** How many days a deleted waystone waits in the trash to be restored. 0 turns the trash off (nothing is kept). */
+    fun getSoftDeleteDays(): Int = 0
+
+    /** Days without the owner (or any co-owner) showing up before a waystone counts as inactive. 0 turns the check off. */
+    fun getInactiveOwnerDays(): Int = 0
+
+    /** What the check does to an inactive waystone. */
+    fun getInactiveOwnerAction(): InactiveAction = InactiveAction.FLAG
 
     fun hologramsEnabled(): Boolean
     fun worldNameEnabled(): Boolean

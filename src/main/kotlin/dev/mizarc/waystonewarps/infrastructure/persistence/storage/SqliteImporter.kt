@@ -1,5 +1,6 @@
 package dev.mizarc.waystonewarps.infrastructure.persistence.storage
 
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions
 import java.io.File
 import java.sql.DriverManager
 import java.util.logging.Logger
@@ -37,8 +38,10 @@ internal class SqliteImporter(
                 listOf(row.getString("warpId"), row.getString("playerId"), row.getString("creationTime"))
             }
             copy(source, target, "co-owners", s.warpCoOwners,
-                "INSERT INTO ${t.warpCoOwners} (warpId, playerId) VALUES (?, ?)") { row ->
-                listOf(row.getString("warpId"), row.getString("playerId"))
+                "INSERT INTO ${t.warpCoOwners} (warpId, playerId, permissions) VALUES (?, ?, ?)") { row ->
+                // A file from before co-owner permissions has no such column: those co-owners may do everything
+                listOf(row.getString("warpId"), row.getString("playerId"),
+                    CoOwnerPermissions.fromStored(row.getInt("permissions")).mask)
             }
             copy(source, target, "notification settings", s.notificationWarps,
                 "INSERT INTO ${t.notificationWarps} (warpId, playerId) VALUES (?, ?)") { row ->
@@ -47,6 +50,24 @@ internal class SqliteImporter(
             copy(source, target, "notification modes", s.notificationModes,
                 "INSERT INTO ${t.notificationModes} (playerId, mode) VALUES (?, ?)") { row ->
                 listOf(row.getString("playerId"), row.getString("mode"))
+            }
+            copy(source, target, "audit log entries", s.auditLog,
+                "INSERT INTO ${t.auditLog} (id, eventTime, action, warpId, warpName, location, ownerId, actorId, details) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)") { row ->
+                listOf(row.getString("id"), row.getString("eventTime"), row.getString("action"), row.getString("warpId"),
+                    row.getString("warpName"), row.getString("location"), row.getString("ownerId"),
+                    row.getString("actorId"), row.getString("details"))
+            }
+            copy(source, target, "deleted waystones", s.deletedWarps,
+                "INSERT INTO ${t.deletedWarps} (id, playerId, creationTime, name, worldId, positionX, positionY, positionZ, " +
+                    "icon, iconMeta, block, accessLevel, groupId, paidCost, skinPaidCost, deletedAt, deletedBy, reason, " +
+                    "coOwners, whitelist, discoveries) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)") { row ->
+                listOf(row.getString("id"), row.getString("playerId"), row.getString("creationTime"), row.getString("name"),
+                    row.getString("worldId"), row.getInt("positionX"), row.getInt("positionY"), row.getInt("positionZ"),
+                    row.getString("icon"), row.getString("iconMeta"), row.getString("block"), row.getString("accessLevel"),
+                    row.getString("groupId"), row.getString("paidCost"), row.getString("skinPaidCost"),
+                    row.getString("deletedAt"), row.getString("deletedBy"), row.getString("reason"),
+                    row.getString("coOwners"), row.getString("whitelist"), row.getString("discoveries"))
             }
         }
         logger.info("Import finished. ${sqliteFile.name} was not changed and is not used while the database type is MYSQL.")

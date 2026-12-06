@@ -58,6 +58,9 @@ class SchemaMigrator(
         }
 
         return when {
+            hasTable("deleted_warps") -> 11
+            hasTable("warp_audit_log") -> 10
+            hasColumn("warp_coowners", "permissions") -> 9
             hasColumn("warps", "skinPaidCost") -> 8
             hasColumn("warps", "paidCost") -> 7
             hasColumn("warp_groups", "icon") -> 6

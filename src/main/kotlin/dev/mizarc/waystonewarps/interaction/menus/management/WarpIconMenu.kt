@@ -1,6 +1,6 @@
 package dev.mizarc.waystonewarps.interaction.menus.management
 
-import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
+import dev.mizarc.waystonewarps.application.actions.coowner.GetCoOwnerPermissions
 import dev.mizarc.waystonewarps.application.actions.management.UpdateWarpIcon
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
@@ -20,12 +20,12 @@ class WarpIconMenu(
     private val warp: Warp
 ): Menu, KoinComponent {
     private val updateWarpIcon: UpdateWarpIcon by inject()
-    private val listCoOwners: ListCoOwners by inject()
+    private val getCoOwnerPermissions: GetCoOwnerPermissions by inject()
     private val localizationProvider: LocalizationProvider by inject()
 
     override fun open() {
         // Check if the player has permission to change the icon
-        if (!PermissionHelper.canChangeIcon(player, warp.playerId, listCoOwners.execute(warp.id))) {
+        if (!PermissionHelper.canChangeIcon(player, warp.playerId, getCoOwnerPermissions.execute(warp.id, player.uniqueId))) {
             menuNavigator.goBack()
             return
         }

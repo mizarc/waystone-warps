@@ -15,5 +15,8 @@ object SQLiteMigrations {
         Migration6_AddWarpGroupIcon(),
         Migration7_AddWarpPaidCost(),
         Migration8_AddWarpSkinPaidCost(),
+        Migration9_AddCoOwnerPermissions(),
+        Migration10_CreateAuditLog(),
+        Migration11_CreateDeletedWarps(),
     )
 }

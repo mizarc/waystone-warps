@@ -1,5 +1,7 @@
 package dev.mizarc.waystonewarps.application.actions.management
 
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.application.actions.cost.PaidCosts
 import dev.mizarc.waystonewarps.application.actions.cost.SkinCosts
 import dev.mizarc.waystonewarps.application.results.PaymentCost
@@ -33,7 +35,8 @@ class UpdateWarpSkin(
     private val skinCatalogSource: SkinCatalogSource,
     private val paymentService: PaymentService,
     private val warpEventPublisher: WarpEventPublisher,
-    private val pendingRefunds: PendingRefunds? = null
+    private val pendingRefunds: PendingRefunds? = null,
+    private val audit: AuditLog? = null
 ) {
     /**
      * @param viaSlab true when applied by clicking the lodestone slab, which only allows SELF and FREE skins.
@@ -68,6 +71,7 @@ class UpdateWarpSkin(
         }
         structureBuilderService.updateStructure(warp)
         warpEventPublisher.warpModified(oldWarp, warp)
+        audit?.record(AuditAction.SKIN, warp, playerId, "${oldWarp.block} -> ${warp.block}")
         if (oldPaid != null) refundTo(oldPayer, playerId, oldPaid)
         return UpdateWarpSkinResult.Success
     }

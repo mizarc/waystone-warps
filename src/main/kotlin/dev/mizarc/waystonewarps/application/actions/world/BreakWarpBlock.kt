@@ -1,5 +1,9 @@
 package dev.mizarc.waystonewarps.application.actions.world
 
+import dev.mizarc.waystonewarps.application.services.AuditLog
+import dev.mizarc.waystonewarps.application.services.WarpArchive
+import dev.mizarc.waystonewarps.domain.trash.DeleteReason
+import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.application.results.BreakWarpResult
 import dev.mizarc.waystonewarps.application.services.HologramService
 import dev.mizarc.waystonewarps.application.services.StructureBuilderService
@@ -23,9 +27,12 @@ class BreakWarpBlock(
     private val warpEventPublisher: WarpEventPublisher,
     private val coOwnerRepository: CoOwnerRepository,
     private val discoveryNotificationRepository: DiscoveryNotificationRepository,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val audit: AuditLog? = null,
+    private val archive: WarpArchive? = null
 ) {
-    fun execute(position: Position3D, worldId: UUID): BreakWarpResult  {
+    /** [actorId] is the player who broke it, for the audit log. */
+    fun execute(position: Position3D, worldId: UUID, actorId: UUID? = null): BreakWarpResult  {
         val warp = warpRepository.getByPosition(position, worldId) ?: return BreakWarpResult.WarpNotFound
 
         // Count the hit. The count starts over if the first hit was more than ten seconds ago
@@ -36,7 +43,8 @@ class BreakWarpBlock(
             return BreakWarpResult.Breaking(hitsLeft)
         }
 
-        // Warp has been broken
+        // Warp has been broken. With soft-delete on it is kept in the trash first, before its lists are cleared
+        archive?.archive(warp, actorId, DeleteReason.PLAYER_BREAK)
         warpRepository.remove(warp.id)
         
         // Remove all discoveries for this warp
@@ -55,6 +63,7 @@ class BreakWarpBlock(
         structureParticleService.removeParticles(warp)
         hologramService.removeHologram(warp)
         warpEventPublisher.warpDeleted(warp)
+        audit?.record(AuditAction.BREAK, warp, actorId)
         return BreakWarpResult.Success(warp)
     }
 }
