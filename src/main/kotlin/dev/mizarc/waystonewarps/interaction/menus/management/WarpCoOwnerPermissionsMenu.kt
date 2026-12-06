@@ -84,7 +84,7 @@ class WarpCoOwnerPermissionsMenu(
         val granted = editor.permissionsOf(coOwnerId)
         for ((index, permission) in CoOwnerPermission.entries.withIndex()) {
             val allowed = granted.has(permission)
-            val color = if (allowed) PrimaryColourPalette.SUCCESS.color else PrimaryColourPalette.CANCELLED.color
+            val color = if (allowed) PrimaryColourPalette.SUCCESS.color!! else PrimaryColourPalette.CANCELLED.color
             val stateKey = if (allowed) LocalizationKeys.MENU_WARP_COOWNER_PERMISSIONS_ALLOWED
                 else LocalizationKeys.MENU_WARP_COOWNER_PERMISSIONS_DENIED
             val item = iconFor(permission)
