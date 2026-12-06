@@ -60,6 +60,7 @@ import dev.mizarc.waystonewarps.application.services.*
 import dev.mizarc.waystonewarps.application.services.TeleportationService
 import dev.mizarc.waystonewarps.application.services.TownyService
 import dev.mizarc.waystonewarps.application.services.scheduling.SchedulerService
+import dev.mizarc.waystonewarps.domain.inactive.InactiveExemptions
 import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
 import dev.mizarc.waystonewarps.domain.audit.AuditLogRepository
 import dev.mizarc.waystonewarps.domain.trash.DeletedWarpRepository
@@ -501,6 +502,7 @@ class WaystoneWarps: JavaPlugin() {
     private fun registerDependencies() {
         // Inside module { } the name `logger` is Koin's own logger, so the plugin's is captured here
         val pluginLogger = this.logger
+        val unresolvedExemptions = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         val repositories = module {
             single<WarpRepository> { warpRepository }
             single<DiscoveryRepository> { discoveryRepository }
@@ -578,7 +580,17 @@ class WaystoneWarps: JavaPlugin() {
             single { trashNotice }
             single { InactiveWarpCleanup(warpRepository, coOwnerRepository, discoveryRepository, get<DeleteWarp>(),
                 get<RefundExtraWarpCost>(), hologramService, warpEventPublisher, auditLog,
-                isOnline = { Bukkit.getPlayer(it) != null }) }
+                isOnline = { Bukkit.getPlayer(it) != null },
+                exempt = {
+                    val resolved = InactiveExemptions.resolve(configService.getInactiveOwnerExempt()) {
+                        Bukkit.getOfflinePlayerIfCached(it)?.uniqueId
+                    }
+                    resolved.unresolved.filter { unresolvedExemptions.add(it) }.forEach {
+                        pluginLogger.warning("inactive_owner_exempt: '$it' is not a UUID or a player name the server knows, so it is ignored.")
+                    }
+                    resolved.ids
+                },
+                maxRemovals = { configService.getInactiveOwnerMaxRemovals() }) }
             single { InactiveCleanupRunner(platformScheduler, get(), PlayerActivityBukkit(), configService, pluginLogger) }
             single { RestoreWarp(deletedWarpRepository, warpRepository, worldService, coOwnerRepository, whitelistRepository,
                 discoveryRepository, warpGroupRepository, structureBuilderService, structureParticleService, hologramService,

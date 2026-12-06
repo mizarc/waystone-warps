@@ -19,6 +19,7 @@ import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.domain.audit.AuditEntry
 import dev.mizarc.waystonewarps.domain.discoveries.Discovery
 import dev.mizarc.waystonewarps.domain.inactive.InactiveAction
+import dev.mizarc.waystonewarps.domain.inactive.InactiveWarps
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import dev.mizarc.waystonewarps.domain.trash.DeleteReason
 import dev.mizarc.waystonewarps.domain.warps.Warp
@@ -54,8 +55,10 @@ class InactiveWarpCleanupTest {
     private val archive = WarpArchive(trash, coOwners, whitelists, discoveries, { trashDays }, { now })
     private val delete = DeleteWarp(repo, effects, discoveries, whitelists, effects, effects, effects, coOwners, notifications, audit, archive)
     private val refund = RefundExtraWarpCost(payments, TestConfig(), pending)
+    private val exempt = HashSet<UUID>()
+    private var cap = 0
     private val cleanup = InactiveWarpCleanup(repo, coOwners, discoveries, delete, refund, effects, effects, audit,
-        isOnline = { it in online }, clock = { now })
+        isOnline = { it in online }, exempt = { exempt }, maxRemovals = { cap }, clock = { now })
 
     private fun daysAgo(days: Long): Instant = now.minus(Duration.ofDays(days))
 
@@ -248,5 +251,43 @@ class InactiveWarpCleanupTest {
     fun nothingIsFoundWhenSomeoneWasSeenWithinTheLimit() {
         addWarp()
         assertTrue(found(limit = 30, away = 10).isEmpty())
+    }
+
+    // exempt owners and the removal cap
+
+    @Test
+    fun anExemptOwnersWaystoneIsNeverListedOrTouched() {
+        val spared = addWarp(by = helper)
+        val other = addWarp()
+        exempt += helper
+        assertEquals(listOf(other.id), found().map { it.warp.id })
+        // Even a list made before the exemption is respected when it is applied
+        val outcome = cleanup.apply(cleanup.find(cleanup.snapshot(), 30) { daysAgo(90) } + InactiveWarps.Inactive(spared, daysAgo(90)),
+            InactiveAction.REMOVE, 30)
+        assertEquals(1, outcome.removed)
+        assertNotNull(repo.getById(spared.id))
+        assertNull(repo.getById(other.id))
+    }
+
+    @Test
+    fun removeStopsAtTheCapAndLeavesTheRestForTheNextRun() {
+        val warps = List(5) { addWarp() }
+        cap = 2
+        val first = cleanup.apply(found(), InactiveAction.REMOVE, 30)
+        assertEquals(2, first.removed)
+        assertEquals(3, first.skipped)
+        assertEquals(3, warps.count { repo.getById(it.id) != null })
+        val second = cleanup.apply(found(), InactiveAction.REMOVE, 30)
+        assertEquals(2, second.removed)
+        assertEquals(1, warps.count { repo.getById(it.id) != null })
+    }
+
+    @Test
+    fun zeroMeansNoCapAndTheCapDoesNotLimitFlagOrGlobal() {
+        List(4) { addWarp() }
+        assertEquals(4, cleanup.apply(found(), InactiveAction.REMOVE, 30).removed)
+        List(3) { addWarp() }
+        cap = 1
+        assertEquals(3, cleanup.apply(found(), InactiveAction.GLOBAL, 30).madeGlobal)
     }
 }

@@ -9,7 +9,17 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 
 ## [Unreleased]
 
-Pending 1.8.0. Planned: Dynmap, squaremap and Pl3xMap support (one map plugin per step, each behind its own `dynmap.*`, `squaremap.*` and `pl3xmap.*` config), a "Deleted" view with a Restore button and an inactive-waystones view in the admin menu, a check that restore does not overwrite a block built on the spot, a per-run cap and an exemption list for the inactive-owner cleanup, and a `zh_cn` translation of the new keys.
+Pending 1.8.0. Still planned: Dynmap, squaremap and Pl3xMap support (one map plugin per step, each behind its own `dynmap.*`, `squaremap.*` and `pl3xmap.*` config).
+
+### Added
+- Admin menu: a "Deleted waystones" view (the trash; click a waystone to restore it, with a "restore anyway?" question when something is built on the spot; needs `waystonewarps.admin.waystones.restore`) and an "Inactive waystones" view (choose 30, 60, 90, 180 or 365 days; click one to teleport, transfer or delete it). Both also exist as Bedrock forms.
+- `/ww waystones restore <id> force` restores even when something is built where the waystone stood.
+- `inactive_owner_max_removals` (default 0, no limit): the most waystones one REMOVE check deletes; the rest wait for the next check 6 hours later.
+- `inactive_owner_exempt` (default empty): owners (UUIDs or player names the server knows) whose waystones the inactive-owner check never lists or touches.
+- `zh_cn` translation of every key that was missing (audit log, trash, inactive owners, co-owner permissions, admin menu, payments, Bedrock forms, sorting).
+
+### Changed
+- Restoring a deleted waystone now looks at the block where it stood first (on the thread that owns it, which Folia needs) and refuses when something other than air or a lodestone is there, so a build placed in the meantime is not overwritten. Use `force` to override. `config_version` is 15.
 
 ## [1.7.0] - 2026-12-06 - Admin Tools, Audit Log & MySQL
 

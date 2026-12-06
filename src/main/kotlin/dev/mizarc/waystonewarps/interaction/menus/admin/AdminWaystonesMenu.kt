@@ -95,6 +95,22 @@ class AdminWaystonesMenu(
             .name(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), PrimaryColourPalette.CANCELLED.color!!)
         controlsPane.addItem(GuiItem(backItem) { menuNavigator.goBack() }, 0, 0)
 
+        if (player.hasPermission(RESTORE_PERMISSION)) {
+            val trashItem = MenuIcons.item("generic.no")
+                .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_TRASH_NAME), PrimaryColourPalette.INFO.color!!)
+                .lore(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_TRASH_LORE))
+            controlsPane.addItem(GuiItem(trashItem) {
+                menuNavigator.openMenu(AdminTrashMenu(player, menuNavigator, localizationProvider))
+            }, 1, 0)
+        }
+
+        val inactiveItem = MenuIcons.item("generic.info")
+            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_INACTIVE_NAME), PrimaryColourPalette.INFO.color!!)
+            .lore(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_INACTIVE_LORE))
+        controlsPane.addItem(GuiItem(inactiveItem) {
+            menuNavigator.openMenu(AdminInactiveMenu(player, menuNavigator, localizationProvider))
+        }, 5, 0)
+
         val scopeIcon = when (scope) {
             FindWarps.BrowseScope.ALL -> "user.browse.view_discovered"
             FindWarps.BrowseScope.THIS_WORLD -> "user.browse.view_owned"
@@ -189,5 +205,6 @@ class AdminWaystonesMenu(
     private companion object {
         const val PER_PAGE = 21
         const val LIST_PERMISSION = "waystonewarps.admin.waystones.list"
+        const val RESTORE_PERMISSION = "waystonewarps.admin.waystones.restore"
     }
 }

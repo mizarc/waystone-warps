@@ -5,6 +5,8 @@ import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
+import dev.mizarc.waystonewarps.interaction.menus.admin.AdminInactiveMenu
+import dev.mizarc.waystonewarps.interaction.menus.admin.AdminTrashMenu
 import dev.mizarc.waystonewarps.interaction.menus.admin.AdminWaystoneMenu
 import dev.mizarc.waystonewarps.interaction.menus.admin.AdminWaystoneOps
 import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
@@ -43,6 +45,14 @@ internal class BedrockAdminWaystonesMenu(
         val buttons = mutableListOf<BedrockForms.Button>()
         buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_SEARCH_NAME), MenuIcons.texture("generic.search")) {
             openSearchForm()
+        })
+        if (player.hasPermission("waystonewarps.admin.waystones.restore")) {
+            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_TRASH_NAME), MenuIcons.texture("generic.no")) {
+                menuNavigator.openMenu(AdminTrashMenu(player, menuNavigator, localizationProvider))
+            })
+        }
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_INACTIVE_NAME), MenuIcons.texture("generic.info")) {
+            menuNavigator.openMenu(AdminInactiveMenu(player, menuNavigator, localizationProvider))
         })
         for (entry in entries.drop(page * PER_PAGE).take(PER_PAGE)) {
             val warp = entry.warp

@@ -80,6 +80,12 @@ interface ConfigService {
     /** What the check does to an inactive waystone. */
     fun getInactiveOwnerAction(): InactiveAction = InactiveAction.FLAG
 
+    /** The most waystones one REMOVE run deletes. 0 = no limit (the default). */
+    fun getInactiveOwnerMaxRemovals(): Int = 0
+
+    /** Owners (UUIDs or player names) whose waystones the inactive-owner check never touches. */
+    fun getInactiveOwnerExempt(): List<String> = emptyList()
+
     fun hologramsEnabled(): Boolean
     fun worldNameEnabled(): Boolean
     fun bossBarEnabled(): Boolean

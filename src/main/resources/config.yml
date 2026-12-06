@@ -6,7 +6,7 @@
 #   lang/overrides/  - copy a language file from lang/defaults here to change any text.
 
 # Used by the plugin to update this file when new options are added. Do not change it.
-config_version: 14
+config_version: 15
 
 # The language of text elements. This matches a file in lang/defaults (EN for en.properties, ZH_CN for
 # zh_cn.properties). To change only some texts, use lang/overrides instead.
@@ -137,6 +137,19 @@ inactive_owner_days: 0
 #           refund is kept for their next join. With soft_delete_days 0 this cannot be undone.
 # Anything else counts as FLAG. A waystone whose owner or co-owner is online is never touched.
 inactive_owner_action: FLAG
+
+# With REMOVE, the most waystones one check deletes. The others stay inactive and are looked at again 6 hours later,
+# so a long-abandoned server is cleaned up gradually and a mistake in the settings cannot empty it in one go.
+# 0 means no limit (the default). Whole number.
+inactive_owner_max_removals: 0
+
+# Owners whose waystones the check never touches, whatever the action. Write player UUIDs, or names the server has
+# seen before (a name that cannot be resolved is ignored and logged once). /ww waystones inactive leaves them out too.
+# Example:
+#   inactive_owner_exempt:
+#     - "069a79f4-44e9-4726-a5be-fca90e38aaf5"
+#     - Notch
+inactive_owner_exempt: []
 
 # ----------------------------------------------------------------------------------------------------------------
 # Teleporting

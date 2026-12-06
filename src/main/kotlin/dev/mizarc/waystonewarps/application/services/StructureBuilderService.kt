@@ -41,4 +41,13 @@ interface StructureBuilderService {
      * load it, so that work is left until the chunk loads by itself.
      */
     fun isLoaded(warp: Warp): Boolean = true
+
+    /**
+     * Looks at the block where the waystone's lodestone goes and calls [onResult] with the name of the block that is
+     * in the way, or null when the spot is clear (air or a lodestone). The look happens on the thread that owns the
+     * location, so [onResult] may run on another thread than the caller's.
+     */
+    fun inspectSpot(warp: Warp, onResult: (String?) -> Unit) {
+        onResult(null)
+    }
 }

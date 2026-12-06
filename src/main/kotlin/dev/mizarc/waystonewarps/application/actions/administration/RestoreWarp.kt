@@ -46,6 +46,32 @@ class RestoreWarp(
     private val audit: AuditLog? = null,
     private val clock: () -> Instant = Instant::now
 ) {
+    /**
+     * Like [execute], but first looks at the block where the waystone goes (on the thread that owns it, which Folia
+     * needs) and refuses with [RestoreWarpResult.SpotOccupied] when something other than air or a lodestone stands
+     * there, because the structure would overwrite it. [force] skips that look. [whenDone] gets the result, maybe on
+     * another thread than the caller's.
+     */
+    fun executeChecked(id: UUID, actorId: UUID?, force: Boolean, whenDone: (RestoreWarpResult) -> Unit) {
+        val entry = deletedRepository.getById(id)
+        if (entry == null) {
+            whenDone(RestoreWarpResult.NotFound)
+            return
+        }
+        val old = entry.warp
+        if (force || worldService.isWorldInvalid(old.worldId)) {
+            whenDone(execute(id, actorId))
+            return
+        }
+        try {
+            structureBuilderService.inspectSpot(old) { blocking ->
+                whenDone(if (blocking != null) RestoreWarpResult.SpotOccupied(blocking) else execute(id, actorId))
+            }
+        } catch (e: Exception) {
+            whenDone(RestoreWarpResult.Failed)
+        }
+    }
+
     /** [actorId] is the admin, for the audit log. */
     fun execute(id: UUID, actorId: UUID? = null): RestoreWarpResult {
         val entry = deletedRepository.getById(id) ?: return RestoreWarpResult.NotFound

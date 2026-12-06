@@ -124,4 +124,10 @@ class ConfigDefaultsTest {
         assertEquals("0", top("inactive_owner_days"))
         assertEquals("FLAG", top("inactive_owner_action"))
     }
+
+    @Test
+    fun theInactiveCleanupHasNoRemovalCapAndNoExemptionsByDefault() {
+        assertEquals("0", top("inactive_owner_max_removals"))
+        assertEquals("[]", top("inactive_owner_exempt"))
+    }
 }

@@ -43,6 +43,19 @@ class StructureBuilderServiceBukkit(
         return world.isChunkLoaded(warp.position.x shr 4, warp.position.z shr 4)
     }
 
+    override fun inspectSpot(warp: Warp, onResult: (String?) -> Unit) {
+        val world = Bukkit.getWorld(warp.worldId)
+        if (world == null) {
+            onResult(null)
+            return
+        }
+        val location = warp.position.toLocation(world)
+        scheduler.runAtLocationLoaded(location) {
+            val type = world.getBlockAt(location.blockX, location.blockY, location.blockZ).type
+            onResult(if (type.isAir || type == Material.LODESTONE) null else type.name)
+        }
+    }
+
     override fun spawnStructure(warp: Warp) {
         val world = Bukkit.getWorld(warp.worldId) ?: return
         tags.markBuilt(warp.id)

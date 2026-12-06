@@ -334,4 +334,40 @@ class SoftDeleteTest {
         assertEquals(FindDeletedWarps.IdMatch.None, find.byIdPrefix(text.take(FindDeletedWarps.MIN_LENGTH - 1)))
         assertEquals(FindDeletedWarps.IdMatch.None, find.byIdPrefix("zzzzzzzz"))
     }
+
+    // --- The spot check before a restore ---
+
+    @Test
+    fun aBuildAtTheSpotStopsACheckedRestoreAndLeavesTheEntryInTheTrash() {
+        val warp = busyWarp()
+        delete.execute(warp.id, admin)
+        effects.spotBlocker = "OAK_PLANKS"
+        var result: RestoreWarpResult? = null
+        restore.executeChecked(warp.id, admin, force = false) { result = it }
+        assertEquals(RestoreWarpResult.SpotOccupied("OAK_PLANKS"), result)
+        assertNull(repo.getById(warp.id))
+        assertNotNull(trash.getById(warp.id))
+    }
+
+    @Test
+    fun forceRestoresEvenWhenSomethingStandsThere() {
+        val warp = busyWarp()
+        delete.execute(warp.id, admin)
+        effects.spotBlocker = "OAK_PLANKS"
+        var result: RestoreWarpResult? = null
+        restore.executeChecked(warp.id, admin, force = true) { result = it }
+        assertIs<RestoreWarpResult.Success>(result)
+        assertNotNull(repo.getById(warp.id))
+    }
+
+    @Test
+    fun aClearSpotRestoresNormallyAndAnUnknownIdIsNotFound() {
+        val warp = busyWarp()
+        delete.execute(warp.id, admin)
+        var result: RestoreWarpResult? = null
+        restore.executeChecked(warp.id, admin, force = false) { result = it }
+        assertIs<RestoreWarpResult.Success>(result)
+        restore.executeChecked(UUID.randomUUID(), admin, force = false) { result = it }
+        assertEquals(RestoreWarpResult.NotFound, result)
+    }
 }

@@ -204,6 +204,14 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
         return InactiveAction.parse(configFile.getString("inactive_owner_action", "FLAG"))
     }
 
+    override fun getInactiveOwnerMaxRemovals(): Int {
+        return configFile.getInt("inactive_owner_max_removals", 0).coerceIn(0, 100000)
+    }
+
+    override fun getInactiveOwnerExempt(): List<String> {
+        return configFile.getStringList("inactive_owner_exempt").map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
     override fun hologramsEnabled(): Boolean {
         return configFile.getBoolean("holograms_enabled")
     }

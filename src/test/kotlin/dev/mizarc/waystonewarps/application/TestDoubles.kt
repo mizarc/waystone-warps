@@ -140,8 +140,11 @@ open class TestWorldEffects : StructureBuilderService, StructureParticleService,
     var lastDeleted: Warp? = null
     var failOnSpawnStructure: RuntimeException? = null
     var failOnRemoveHologram: RuntimeException? = null
+    /** The block name inspectSpot reports as standing in the way; null = the spot is clear. */
+    var spotBlocker: String? = null
 
     override fun spawnStructure(warp: Warp) { calls += "spawnStructure"; failOnSpawnStructure?.let { throw it } }
+    override fun inspectSpot(warp: Warp, onResult: (String?) -> Unit) { calls += "inspectSpot"; onResult(spotBlocker) }
     override fun updateStructure(warp: Warp) { calls += "updateStructure" }
     override fun revertStructure(warp: Warp) { calls += "revertStructure" }
     override fun destroyStructure(warp: Warp) { calls += "destroyStructure" }

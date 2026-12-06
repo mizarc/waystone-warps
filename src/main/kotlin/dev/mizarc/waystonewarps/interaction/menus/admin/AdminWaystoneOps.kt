@@ -2,8 +2,10 @@ package dev.mizarc.waystonewarps.interaction.menus.admin
 
 import dev.mizarc.waystonewarps.application.actions.administration.DeleteWarp
 import dev.mizarc.waystonewarps.application.actions.administration.FindWarps
+import dev.mizarc.waystonewarps.application.actions.administration.RestoreWarp
 import dev.mizarc.waystonewarps.application.actions.administration.TransferWarp
 import dev.mizarc.waystonewarps.application.actions.cost.RefundExtraWarpCost
+import dev.mizarc.waystonewarps.application.results.RestoreWarpResult
 import dev.mizarc.waystonewarps.application.results.TransferWarpResult
 import dev.mizarc.waystonewarps.application.services.PaymentService
 import dev.mizarc.waystonewarps.application.services.scheduling.SchedulerService
@@ -33,6 +35,7 @@ class AdminWaystoneOps : KoinComponent {
     private val findWarps: FindWarps by inject()
     private val deleteWarp: DeleteWarp by inject()
     private val transferWarp: TransferWarp by inject()
+    private val restoreWarp: RestoreWarp by inject()
     private val refundExtraWarpCost: RefundExtraWarpCost by inject()
     private val paymentService: PaymentService by inject()
     private val scheduler: SchedulerService by inject()
@@ -70,6 +73,50 @@ class AdminWaystoneOps : KoinComponent {
         refundOwner(removed)
         send(sender, NamedTextColor.GREEN, LocalizationKeys.COMMAND_WAYSTONES_DELETE_SUCCESS,
             WarpNames.plain(removed.name), ownerName(removed.playerId))
+    }
+
+    /**
+     * Puts a deleted waystone back and tells [sender] how it went. The spot is looked at first (unless [force]); when
+     * something is built there, [onOccupied] gets the block's name instead of the message so a menu can ask "restore
+     * anyway?". [afterwards] runs once the answer was given (not when [onOccupied] took over), on the sender's thread.
+     */
+    fun restore(sender: CommandSender, id: UUID, idLabel: String, force: Boolean,
+                onOccupied: ((String) -> Unit)? = null, afterwards: () -> Unit = {}) {
+        restoreWarp.executeChecked(id, (sender as? Player)?.uniqueId, force) { result ->
+            onSenderThread(sender) {
+                if (result is RestoreWarpResult.SpotOccupied && onOccupied != null) {
+                    onOccupied(result.block)
+                } else {
+                    reportRestore(sender, result, idLabel)
+                    afterwards()
+                }
+            }
+        }
+    }
+
+    private fun reportRestore(sender: CommandSender, result: RestoreWarpResult, idLabel: String) {
+        when (result) {
+            is RestoreWarpResult.Success -> {
+                send(sender, NamedTextColor.GREEN, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_SUCCESS,
+                    WarpNames.plain(result.warp.name), ownerName(result.warp.playerId))
+                if (result.renamed) {
+                    send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_RENAMED,
+                        WarpNames.plain(result.warp.name))
+                }
+            }
+            RestoreWarpResult.NotFound -> send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_NOT_FOUND, idLabel)
+            RestoreWarpResult.WorldMissing -> send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_WORLD_MISSING)
+            is RestoreWarpResult.PositionTaken -> send(sender, NamedTextColor.RED,
+                LocalizationKeys.COMMAND_WAYSTONES_RESTORE_POSITION_TAKEN, WarpNames.plain(result.existing.name))
+            is RestoreWarpResult.SpotOccupied -> send(sender, NamedTextColor.RED,
+                LocalizationKeys.COMMAND_WAYSTONES_RESTORE_SPOT_OCCUPIED, result.block)
+            RestoreWarpResult.Failed -> send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_FAILED)
+        }
+    }
+
+    /** Runs [task] on the thread that owns [sender] (a player's own thread, or right here for the console). */
+    fun onSenderThread(sender: CommandSender, task: () -> Unit) {
+        if (sender is Player) scheduler.scheduleForPlayer(sender.uniqueId, 1) { task() } else task()
     }
 
     /**

@@ -63,7 +63,7 @@ To teleport to waystones, right click with a compass in hand. This will bring up
 | `waystonewarps.admin.waystones.teleport` | Allows `/ww waystones tp` and the Teleport button of the admin menu. |
 | `waystonewarps.admin.waystones.transfer` | Allows `/ww waystones transfer` and the Transfer button of the admin menu. |
 | `waystonewarps.admin.waystones.log` | Allows `/ww waystones log [player\|id] [count]`, the audit log of waystone changes. |
-| `waystonewarps.admin.waystones.restore` | Allows `/ww waystones trash [player]` and `/ww waystones restore <id>`, listing and restoring deleted waystones (see `soft_delete_days`), and `/ww waystones trash ignore`, which hides the trash from the console reminder printed after startup (see `trash_startup_notice`). |
+| `waystonewarps.admin.waystones.restore` | Allows `/ww waystones trash [player]` and `/ww waystones restore <id> [force]` (`force` restores even over a build), the "Deleted waystones" view of the admin menu, listing and restoring deleted waystones (see `soft_delete_days`), and `/ww waystones trash ignore`, which hides the trash from the console reminder printed after startup (see `trash_startup_notice`). |
 | `waystonewarps.admin.waystones.delete`   | Allows `/ww waystones delete` and the Delete button of the admin menu. |
 | `waystonewarps.teleport`                 | Allows teleportation |
 | `waystonewarps.teleport.interworld`      | Allows teleportation between different worlds (given to everyone by default; deny it to keep players in their own world) |

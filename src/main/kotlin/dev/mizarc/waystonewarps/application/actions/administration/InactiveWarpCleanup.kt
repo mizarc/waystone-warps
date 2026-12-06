@@ -32,6 +32,10 @@ class InactiveWarpCleanup(
     private val audit: AuditLog? = null,
     /** Whether a player is on the server right now; someone who is back is never touched. */
     private val isOnline: (UUID) -> Boolean = { false },
+    /** Owners whose waystones are never touched (`inactive_owner_exempt`), read on every call so a reload counts. */
+    private val exempt: () -> Set<UUID> = { emptySet() },
+    /** The most waystones a REMOVE run deletes; 0 = no limit. The rest wait for the next run. */
+    private val maxRemovals: () -> Int = { 0 },
     private val clock: () -> Instant = Instant::now
 ) {
     /** What one [apply] did. [flagged] is every waystone found in FLAG mode, [newlyFlagged] those logged this time. */
@@ -57,7 +61,7 @@ class InactiveWarpCleanup(
 
     /** The inactive waystones among [entries] ([InactiveWarps.find] with this action's clock). */
     fun find(entries: List<InactiveWarps.Entry>, days: Int, lastSeen: (UUID) -> Instant?): List<InactiveWarps.Inactive> =
-        InactiveWarps.find(entries, clock(), days, lastSeen)
+        exempt().let { skip -> InactiveWarps.find(entries, clock(), days, lastSeen).filter { it.warp.playerId !in skip } }
 
     /**
      * Does [action] to each of [found]. A waystone that has changed since the snapshot (gone, given to someone
@@ -69,10 +73,16 @@ class InactiveWarpCleanup(
         var removed = 0
         var skipped = 0
         val stillInactive = HashSet<UUID>()
+        val skipOwners = exempt()
+        val cap = maxRemovals()
         for (item in found) {
             try {
                 val warp = warpRepository.getById(item.warp.id)
                 if (warp == null || warp.playerId != item.warp.playerId) {
+                    skipped++
+                    continue
+                }
+                if (warp.playerId in skipOwners) {
                     skipped++
                     continue
                 }
@@ -101,6 +111,11 @@ class InactiveWarpCleanup(
                         madeGlobal++
                     }
                     InactiveAction.REMOVE -> {
+                        if (cap > 0 && removed >= cap) {
+                            // Over the limit for this run: it stays inactive and is looked at again next time
+                            skipped++
+                            continue
+                        }
                         val gone = deleteWarp.execute(warp.id, null, DeleteReason.INACTIVE)
                         if (gone == null) {
                             skipped++

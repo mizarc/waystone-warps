@@ -52,7 +52,6 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
     private val findWarps: FindWarps by inject()
     private val auditLog: AuditLog by inject()
     private val findDeletedWarps: FindDeletedWarps by inject()
-    private val restoreWarp: RestoreWarp by inject()
     private val configService: ConfigService by inject()
     private val trashNotice: TrashNotice by inject()
     private val inactiveRunner: InactiveCleanupRunner by inject()
@@ -187,9 +186,10 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
 
     @Subcommand("waystones restore")
     @CommandPermission("waystonewarps.admin.waystones.restore")
-    @Syntax("<id>")
-    @Description("Put a deleted waystone back, with its co-owners, whitelist and discoveries")
-    fun onRestore(sender: CommandSender, idText: String) {
+    @CommandCompletion("@nothing force")
+    @Syntax("<id> [force]")
+    @Description("Put a deleted waystone back, with its co-owners, whitelist and discoveries. 'force' restores even over a build")
+    fun onRestore(sender: CommandSender, idText: String, @Optional force: String?) {
         val entry = when (val match = findDeletedWarps.byIdPrefix(idText)) {
             is FindDeletedWarps.IdMatch.Found -> match.entry
             FindDeletedWarps.IdMatch.None -> {
@@ -201,21 +201,7 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
                 return
             }
         }
-        when (val result = restoreWarp.execute(entry.id, (sender as? Player)?.uniqueId)) {
-            is RestoreWarpResult.Success -> {
-                send(sender, NamedTextColor.GREEN, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_SUCCESS,
-                    WarpNames.plain(result.warp.name), ops.ownerName(result.warp.playerId))
-                if (result.renamed) {
-                    send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_RENAMED,
-                        WarpNames.plain(result.warp.name))
-                }
-            }
-            RestoreWarpResult.NotFound -> send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_NOT_FOUND, idText)
-            RestoreWarpResult.WorldMissing -> send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_WORLD_MISSING)
-            is RestoreWarpResult.PositionTaken -> send(sender, NamedTextColor.RED,
-                LocalizationKeys.COMMAND_WAYSTONES_RESTORE_POSITION_TAKEN, WarpNames.plain(result.existing.name))
-            RestoreWarpResult.Failed -> send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_RESTORE_FAILED)
-        }
+        ops.restore(sender, entry.id, idText, force.equals("force", ignoreCase = true))
     }
 
     @Subcommand("waystones inactive")
