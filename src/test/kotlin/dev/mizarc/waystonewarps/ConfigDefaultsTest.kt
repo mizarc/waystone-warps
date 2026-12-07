@@ -70,42 +70,80 @@ class ConfigDefaultsTest {
         assertTrue(top("default_waystone_skin").isNotBlank(), "the fallback skin must not be blank")
     }
 
-    // 1.1.3 BlueMap
+    // Integrations (config version 20: everything that talks to another plugin lives under `integrations:`)
 
-    @Test
-    fun blueMapIsOnShowsOnlyPublicAndGlobalAndHidesWhenFarOut() {
-        assertEquals("true", nested("bluemap", "enabled"))
-        assertEquals(listOf("PUBLIC", "GLOBAL"), listUnder("bluemap", "show_access_levels"), "private waystones must stay hidden")
-        assertEquals(16000, nested("bluemap", "hide_when_zoomed_out_blocks").toInt())
+    /** The lines under the key `header` that sits at [indent] spaces (comments and blank lines inside included). */
+    private fun indented(header: String, indent: Int): List<String> {
+        val pad = " ".repeat(indent)
+        val found = lines.dropWhile { it != "$pad$header:" }
+        assertTrue(found.isNotEmpty(), "config.yml has no '$header' at indent $indent")
+        return found.drop(1).takeWhile { it.isBlank() || it.startsWith("$pad ") }
     }
 
-    // 1.8.0 Dynmap
-
-    @Test
-    fun dynmapIsOnShowsOnlyPublicAndGlobalAndShowsAtEveryZoom() {
-        assertEquals("true", nested("dynmap", "enabled"))
-        assertEquals(listOf("PUBLIC", "GLOBAL"), listUnder("dynmap", "show_access_levels"), "private waystones must stay hidden")
-        assertEquals("diamond", nested("dynmap", "icon"))
-        assertEquals(-1, nested("dynmap", "min_zoom").toInt())
-        assertEquals("false", nested("dynmap", "hide_by_default"))
+    private fun mapValue(map: String, key: String): String {
+        val line = indented(map, 4).firstOrNull { it.startsWith("      $key:") } ?: error("config.yml has no '$key' under integrations.maps.$map")
+        return scalar(line.substringAfter(':'))
     }
 
-    @Test
-    fun squaremapIsOnShowsOnlyPublicAndGlobalWithTheBuiltInIcon() {
-        assertEquals("true", nested("squaremap", "enabled"))
-        assertEquals(listOf("PUBLIC", "GLOBAL"), listUnder("squaremap", "show_access_levels"), "private waystones must stay hidden")
-        assertEquals("", nested("squaremap", "icon"), "an empty icon is the built-in diamond")
-        assertEquals(20, nested("squaremap", "icon_size").toInt())
-        assertEquals("false", nested("squaremap", "hide_by_default"))
+    private fun mapList(map: String, key: String): List<String> =
+        indented(map, 4).dropWhile { !it.startsWith("      $key:") }.drop(1)
+            .takeWhile { it.trim().startsWith("- ") }.map { it.trim().removePrefix("- ").trim() }
+
+    private fun integrationValue(name: String, key: String): String {
+        val line = indented(name, 2).firstOrNull { it.startsWith("    $key:") } ?: error("config.yml has no '$key' under integrations.$name")
+        return scalar(line.substringAfter(':'))
     }
 
     @Test
-    fun pl3xmapIsOnShowsOnlyPublicAndGlobalWithTheBuiltInIcon() {
-        assertEquals("true", nested("pl3xmap", "enabled"))
-        assertEquals(listOf("PUBLIC", "GLOBAL"), listUnder("pl3xmap", "show_access_levels"), "private waystones must stay hidden")
-        assertEquals("", nested("pl3xmap", "icon"), "an empty icon is the built-in diamond")
-        assertEquals(20, nested("pl3xmap", "icon_size").toInt())
-        assertEquals("false", nested("pl3xmap", "hide_by_default"))
+    fun everyMapIsOnAndShowsOnlyPublicAndGlobal() {
+        for (map in listOf("bluemap", "dynmap", "squaremap", "pl3xmap")) {
+            assertEquals("true", mapValue(map, "enabled"), map)
+            assertEquals(listOf("PUBLIC", "GLOBAL"), mapList(map, "show_access_levels"), "private waystones must stay hidden on $map")
+        }
+    }
+
+    @Test
+    fun everyMapSectionHasTheSharedKeys() {
+        for (map in listOf("bluemap", "dynmap", "squaremap", "pl3xmap")) {
+            for (key in dev.mizarc.waystonewarps.infrastructure.integrations.maps.MapSettings.COMMON_KEYS) {
+                assertTrue(indented(map, 4).any { it.startsWith("      $key:") }, "$map has no $key")
+            }
+        }
+    }
+
+    @Test
+    fun blueMapHidesWhenFarOut() {
+        assertEquals(16000, mapValue("bluemap", "hide_when_zoomed_out_blocks").toInt())
+    }
+
+    @Test
+    fun dynmapUsesTheDiamondAtEveryZoom() {
+        assertEquals("diamond", mapValue("dynmap", "icon"))
+        assertEquals(-1, mapValue("dynmap", "min_zoom").toInt())
+        assertEquals("false", mapValue("dynmap", "hide_by_default"))
+    }
+
+    @Test
+    fun squaremapAndPl3xmapUseTheBuiltInIcon() {
+        for (map in listOf("squaremap", "pl3xmap")) {
+            assertEquals("", mapValue(map, "icon"), "an empty icon is the built-in diamond on $map")
+            assertEquals(20, mapValue(map, "icon_size").toInt())
+            assertEquals("false", mapValue(map, "hide_by_default"))
+        }
+    }
+
+    @Test
+    fun theOtherIntegrationsAreOnByDefault() {
+        assertEquals("true", integrationValue("bedrock", "forms_enabled"))
+        for (name in listOf("vault", "towny", "multiverse_inventories")) assertEquals("true", integrationValue(name, "enabled"), name)
+    }
+
+    @Test
+    fun theOldTopLevelIntegrationSectionsAreGone() {
+        for (old in listOf("bluemap", "dynmap", "squaremap", "pl3xmap", "bedrock")) {
+            assertTrue(lines.none { it == "$old:" }, "$old: should live under integrations: now")
+        }
+        assertEquals(20, top("config_version").toInt())
     }
 
     // 1.6.0 menu click limit

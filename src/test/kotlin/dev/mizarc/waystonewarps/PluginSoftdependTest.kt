@@ -23,7 +23,9 @@ class PluginSoftdependTest {
 
     @Test
     fun everyPluginTheCodeLooksUpIsListedAsASoftDependency() {
-        val looked = Regex("(?:getPlugin|isPluginEnabled)\\(\\s*\"([^\"]+)\"\\s*\\)").findAll(code).map { it.groupValues[1] }.toSet()
+        val looked = Regex("(?:getPlugin|isPluginEnabled)\\(\\s*\"([^\"]+)\"\\s*\\)").findAll(code).map { it.groupValues[1] }.toSet() +
+            // the integrations in IntegrationRegistry name their plugin in the first argument of IntegrationEntry
+            Regex("IntegrationEntry\\(\\s*\"([^\"]+)\"").findAll(code).map { it.groupValues[1] }.toSet()
         assertTrue(looked.size >= 4, "found only $looked, the scan is probably broken")
         val missing = looked - softdepend()
         assertTrue(missing.isEmpty(), "looked up in code but missing from softdepend in plugin.yml: $missing")

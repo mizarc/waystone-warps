@@ -30,6 +30,7 @@ object ConfigValidator {
     private val inactiveActions = setOf("FLAG", "GLOBAL", "REMOVE")
     private val databaseTypes = setOf("SQLITE", "MYSQL")
     private val accessLevels = setOf("PUBLIC", "PRIVATE", "GLOBAL")
+    /** The web maps under `integrations.maps`. A new map (see WebMapIntegration) is added here too. */
     private val mapSections = listOf("bluemap", "dynmap", "squaremap", "pl3xmap")
 
     /** A number setting that is limited to a range, and the range. [max] null means no upper limit. */
@@ -47,7 +48,11 @@ object ConfigValidator {
         Range("audit_log_max_entries", 0.0, null),
         Range("soft_delete_days", -1.0, 3650.0),
         Range("inactive_owner_days", 0.0, 36500.0),
-        Range("inactive_owner_max_removals", 0.0, 100000.0)
+        Range("inactive_owner_max_removals", 0.0, 100000.0),
+        Range("integrations.maps.bluemap.icon_size", 8.0, 64.0),
+        Range("integrations.maps.squaremap.icon_size", 8.0, 64.0),
+        Range("integrations.maps.pl3xmap.icon_size", 8.0, 64.0),
+        Range("integrations.maps.dynmap.min_zoom", -1.0, 20.0)
     )
 
     fun validate(input: Input): List<String> {
@@ -95,7 +100,7 @@ object ConfigValidator {
         // Access levels listed for the web maps
         val badLevels = LinkedHashSet<String>()
         for (section in mapSections) {
-            val levels = input.get("$section.show_access_levels") as? List<*> ?: continue
+            val levels = input.get("integrations.maps.$section.show_access_levels") as? List<*> ?: continue
             for (level in levels) {
                 if (level.toString().trim().uppercase(Locale.ROOT) !in accessLevels) badLevels += "$section: '$level'"
             }

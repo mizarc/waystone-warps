@@ -34,6 +34,8 @@ For additional functionality such as per player/rank permissions and warp limits
 
 Additionally cross-world warps can be limited to world groups if [Multiverse-Inventories](https://mvplugins.org/inventories/) is installed.
 
+Every link to another plugin (Vault, Towny, Multiverse-Inventories, Geyser/Floodgate and the BlueMap, Dynmap, squaremap and Pl3xMap web maps) has its options in one place: the `integrations:` section of `config.yml`. An integration is used when its plugin is installed and does nothing when it isn't; set `enabled: false` to switch one off. Servers upgrading from 1.8.0 are moved over automatically (the old file is kept as `config.yml.backup-v19`).
+
 ## Getting Started
 
 To establish a waystone, place down a lodestone on top of a smooth stone block, then right click the lodestone. This opens up a creation menu where you are able to 

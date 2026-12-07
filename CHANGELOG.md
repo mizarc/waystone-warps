@@ -13,11 +13,15 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 - `disabled_worlds` (default empty): worlds where waystones can't be built or used. Creating one there is refused with a message, waystones standing there are hidden from the lists and can't be teleported to, and nothing is deleted: take the world off the list and they work again.
 - Startup config check: a few seconds after start and on `/ww reload` the console gets one warning per problem in config.yml (unknown item names, mistyped options such as a cost type, numbers that are out of range and what value is used instead, a missing default group or skin, unknown world names). It never stops the plugin.
 - Bedrock players who have to pay items for an extra waystone now get a confirm form ("Pay 5x Diamond to create this waystone?") and the items are taken from their inventory, instead of the anvil menu.
+- On/off switches for the other plugin links: `integrations.vault.enabled`, `integrations.towny.enabled` and `integrations.multiverse_inventories.enabled` (all `true`, so nothing changes until you switch one off; restart to apply). Each is used when its plugin is installed and ignored when it isn't.
+- The startup config check also reports a map `icon_size` outside 8 to 64 and a Dynmap `min_zoom` outside -1 to 20, and says which value is used instead.
 
 ### Changed
 - Faster lookups: waystones are indexed by chunk, so loading a chunk and walking up to a waystone no longer go through every waystone of the world.
 - New config files ship with safer, friendlier defaults (existing servers keep their values): `teleport_cancel_on_damage: true`, `teleport_pets: true`, `menu_action_cooldown: 3`, `discovery_proximity_radius: 4`, `boss_bar_enabled: true`, `soft_delete_days: 180` (the trash is emptied after 180 days instead of never) and `update.download: false` (admins are told about updates but nothing is downloaded unless you switch it on).
 - The message for a teleport to a missing world now also covers worlds in `disabled_worlds`.
+- Every option that connects to another plugin now lives under one `integrations:` section in config.yml: the web maps under `integrations.maps.bluemap`, `.dynmap`, `.squaremap` and `.pl3xmap`, Bedrock forms under `integrations.bedrock.forms_enabled`, and the new Vault, Towny and Multiverse-Inventories switches next to them. **Existing servers are moved over automatically** on the first start (`config_version` 20): every value you set is copied to its new place, the old `bluemap:`, `dynmap:`, `squaremap:`, `pl3xmap:` and `bedrock:` sections are removed, and the old file is kept as `config.yml.backup-v19`. Those old sections are not read any more.
+- Under the hood the four web maps now share one base class, so a fifth map is one small class plus one line. Nothing about how the maps behave changed; the console lines they print now name the new option paths.
 
 ## [1.8.0] - 2026-12-07 - Update Checker, Web Maps & Tidier Config
 

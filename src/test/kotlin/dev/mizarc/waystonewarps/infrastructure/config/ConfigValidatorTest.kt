@@ -76,9 +76,27 @@ class ConfigValidatorTest {
 
     @Test
     fun badAccessLevelsOfTheMapsAreListed() {
-        val problems = run(mapOf("bluemap.show_access_levels" to listOf("PUBLIC", "SECRET"), "dynmap.show_access_levels" to listOf("global")))
+        val problems = run(mapOf(
+            "integrations.maps.bluemap.show_access_levels" to listOf("PUBLIC", "SECRET"),
+            "integrations.maps.dynmap.show_access_levels" to listOf("global")
+        ))
         assertEquals(1, problems.size)
         assertTrue("bluemap: 'SECRET'" in problems[0])
+    }
+
+    @Test
+    fun theMapIconSizeAndZoomAreCheckedAtTheirNewPaths() {
+        val problems = run(mapOf(
+            "integrations.maps.bluemap.icon_size" to 2, "integrations.maps.pl3xmap.icon_size" to 200,
+            "integrations.maps.dynmap.min_zoom" to 30, "integrations.maps.squaremap.icon_size" to 20
+        ))
+        assertEquals(3, problems.size)
+        assertTrue(problems.any { "integrations.maps.bluemap.icon_size" in it && "8" in it })
+    }
+
+    @Test
+    fun theOldTopLevelMapKeysAreNoLongerRead() {
+        assertTrue(run(mapOf("bluemap.show_access_levels" to listOf("SECRET"), "bluemap.icon_size" to 1)).isEmpty())
     }
 
     @Test

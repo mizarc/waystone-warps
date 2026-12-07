@@ -61,6 +61,14 @@ class ConfigMigrator(private val plugin: JavaPlugin) {
             plugin.logger.info("config.yml migrated to version ${migration.toVersion}: ${migration.description}")
         }
         addMissingKeys(user, bundled)
+        // Moved keys lost their comments with the move; give them the bundled ones
+        if (current < IntegrationConfigMigration.VERSION) {
+            try {
+                restoreComments(user, bundled, "integrations")
+            } catch (e: Exception) {
+                plugin.logger.warning("Comments in config.yml could not be restored (${e.message}). The values are fine.")
+            }
+        }
         user.set(VERSION_KEY, latest)
         user.save(file)
         plugin.logger.info("config.yml updated from version $current to $latest. The old file was saved as ${backup.name}.")
@@ -87,6 +95,16 @@ class ConfigMigrator(private val plugin: JavaPlugin) {
         }
     }
 
+    /** Gives the keys under [path] that have no comment the comment of the same key in [source]. Existing comments stay. */
+    private fun restoreComments(target: YamlConfiguration, source: YamlConfiguration, path: String) {
+        if (target.isSet(path)) {
+            if (target.getComments(path).isEmpty()) target.setComments(path, source.getComments(path))
+            if (target.getInlineComments(path).isEmpty()) target.setInlineComments(path, source.getInlineComments(path))
+        }
+        val section = source.getConfigurationSection(path) ?: return
+        for (key in section.getKeys(false)) restoreComments(target, source, "$path.$key")
+    }
+
     companion object {
         const val VERSION_KEY = "config_version"
 
@@ -106,7 +124,16 @@ class ConfigMigrator(private val plugin: JavaPlugin) {
          *   Migration(4, "renamed boss_bar_enabled") { config, _ -> renameKey(config, "boss_bar_enabled", "teleport_boss_bar") }
          */
         private val MIGRATIONS: List<Migration> = listOf(
-            Migration(3, "waystone_skins moved to skin packs") { config, context -> SkinPackMigration.migrate(config, context) }
+            Migration(3, "waystone_skins moved to skin packs") { config, context -> SkinPackMigration.migrate(config, context) },
+            Migration(IntegrationConfigMigration.VERSION, "web map and Bedrock options moved into integrations:") { config, context ->
+                val moved = IntegrationConfigMigration.migrate(IntegrationConfigMigration.Config(
+                    childKeys = { path -> config.getConfigurationSection(path)?.getKeys(false) ?: emptySet() },
+                    isValueSet = { path -> config.isSet(path) && config.get(path) !is ConfigurationSection },
+                    get = { path -> config.get(path) },
+                    set = { path, value -> config.set(path, value) }
+                ))
+                context.logger.info("Moved ${moved.size} option(s) into integrations:.")
+            }
         )
     }
 }

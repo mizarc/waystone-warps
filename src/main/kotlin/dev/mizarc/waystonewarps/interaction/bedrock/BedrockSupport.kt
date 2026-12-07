@@ -35,7 +35,7 @@ object BedrockSupport {
         geyserAvailable = false
         floodgateAvailable = false
 
-        if (!plugin.config.getBoolean("bedrock.forms_enabled", true)) {
+        if (!plugin.config.getBoolean("integrations.bedrock.forms_enabled", true)) {
             plugin.logger.info("Bedrock forms are disabled in the config.")
             return
         }

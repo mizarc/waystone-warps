@@ -101,9 +101,32 @@ class ConsistencyTest {
     @Test
     fun everyConfigKeyTheCodeReadsIsInConfigYml() {
         val read = Regex("\\b[cC]onfig\\w*\\.(?:getString|getInt|getBoolean|getDouble|getLong|getStringList|getConfigurationSection|isSet|contains)\\(\"([^\"]+)\"")
-        val used = read.findAll(code).map { it.groupValues[1] }.toSet()
+        // Keys built at runtime ("integrations.$key.enabled") are checked by everyIntegrationHasAnEnabledSwitchInConfigYml
+        val used = read.findAll(code).map { it.groupValues[1] }.filter { '$' !in it }.toSet()
         assertTrue(used.size > 20, "found only ${used.size} config keys, the scan is probably broken")
         val missing = used - configKeys() - optionalConfigKeys
         assertTrue(missing.isEmpty(), "read in code but missing from config.yml: $missing")
+    }
+
+    @Test
+    fun everyIntegrationHasAnEnabledSwitchInConfigYml() {
+        val entry = Regex("IntegrationEntry\\(\\s*\"([^\"]+)\"\\s*,\\s*\"([^\"]+)\"")
+        val entries = entry.findAll(code).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        assertTrue(entries.size >= 4, "found only $entries, the scan is probably broken")
+        val keys = configKeys()
+        val missing = entries.map { it.second }.filter { "integrations.$it.enabled" !in keys }
+        assertTrue(missing.isEmpty(), "integrations without an `enabled` switch in config.yml: $missing")
+    }
+
+    @Test
+    fun everyMapSectionHasEveryCommonKey() {
+        val keys = configKeys()
+        val maps = Regex("IntegrationEntry\\(\\s*\"[^\"]+\"\\s*,\\s*\"(maps\\.[^\"]+)\"").findAll(code).map { it.groupValues[1] }.toList()
+        assertTrue(maps.size >= 4, "found only $maps, the scan is probably broken")
+        val missing = maps.flatMap { map ->
+            dev.mizarc.waystonewarps.infrastructure.integrations.maps.MapSettings.COMMON_KEYS
+                .map { "integrations.$map.$it" }.filter { it !in keys }
+        }
+        assertTrue(missing.isEmpty(), "map sections missing shared keys: $missing")
     }
 }

@@ -111,6 +111,8 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
 import dev.mizarc.waystonewarps.infrastructure.persistence.warps.WarpRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.whitelist.WhitelistRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.services.*
+import dev.mizarc.waystonewarps.infrastructure.integrations.IntegrationManager
+import dev.mizarc.waystonewarps.infrastructure.integrations.IntegrationRegistry
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.TeleportationServiceBukkit
 import dev.mizarc.waystonewarps.infrastructure.services.TownyServiceBukkit
 import dev.mizarc.waystonewarps.infrastructure.services.scheduling.PlatformScheduler
@@ -151,10 +153,7 @@ class WaystoneWarps: JavaPlugin() {
     private var economy: Economy? = null
     private var townyService: TownyService? = null
     private var worldGroupService: WorldGroupService? = null
-    private var blueMapIntegration: BlueMapIntegration? = null
-    private var dynmapIntegration: DynmapIntegration? = null
-    private var squaremapIntegration: SquaremapIntegration? = null
-    private var pl3xMapIntegration: Pl3xMapIntegration? = null
+    private var integrationManager: IntegrationManager? = null
 
     /** The GitHub update checker; null before startup. `/ww update` uses it. */
     var updateChecker: UpdateChecker? = null
@@ -260,10 +259,7 @@ class WaystoneWarps: JavaPlugin() {
         registerDependencies()
         registerCommands()
         registerEvents()
-        initialiseBlueMapIntegration()
-        initialiseDynmapIntegration()
-        initialiseSquaremapIntegration()
-        initialisePl3xMapIntegration()
+        initialiseIntegrations()
         initialiseUpdateChecker()
         addAllDisplays.execute()
         scheduleMaintenance()
@@ -333,10 +329,7 @@ class WaystoneWarps: JavaPlugin() {
     }
 
     override fun onDisable() {
-        blueMapIntegration?.disable()
-        dynmapIntegration?.disable()
-        squaremapIntegration?.disable()
-        pl3xMapIntegration?.disable()
+        integrationManager?.disableAll()
         updateChecker?.disable()
         // Folia can't edit blocks and entities from the shutdown thread. Leftover displays are cleared when the
         // waystones are spawned again on the next start instead.
@@ -351,7 +344,7 @@ class WaystoneWarps: JavaPlugin() {
     }
 
     private fun initialiseVaultDependency() {
-        if (Bukkit.getPluginManager().getPlugin("Vault") != null) {
+        if (config.getBoolean("integrations.vault.enabled", true) && Bukkit.getPluginManager().getPlugin("Vault") != null) {
             server.servicesManager.getRegistration(Chat::class.java)?.let { metadata = it.provider }
             server.servicesManager.getRegistration(Economy::class.java)?.let {economy = it.provider}
             logger.info(Chat::class.java.toString())
@@ -359,14 +352,15 @@ class WaystoneWarps: JavaPlugin() {
     }
 
     private fun initialiseTownyDependency() {
-        if (Bukkit.getPluginManager().getPlugin("Towny") != null) {
+        if (config.getBoolean("integrations.towny.enabled", true) && Bukkit.getPluginManager().getPlugin("Towny") != null) {
             townyService = TownyServiceBukkit()
             logger.info("Towny detected; same-town warp travel will be free.")
         }
     }
 
     private fun initialiseMultiverseInventoriesDependency(){
-        if (Bukkit.getPluginManager().getPlugin("Multiverse-Inventories") != null) {
+        if (config.getBoolean("integrations.multiverse_inventories.enabled", true) &&
+            Bukkit.getPluginManager().getPlugin("Multiverse-Inventories") != null) {
             worldGroupService = WorldGroupBukkitMultiverse(this)
             logger.info("Multiverse-Inventories detected; inter-world-group warps can be enabled")
         }
@@ -474,40 +468,18 @@ class WaystoneWarps: JavaPlugin() {
         playerCountdownService = PlayerCountdownServiceBukkit(platformScheduler, localizationProvider, playerAttributeService, configService)
     }
 
-    private fun initialiseBlueMapIntegration() {
-        if (config.getBoolean("bluemap.enabled", true) && Bukkit.getPluginManager().getPlugin("BlueMap") != null) {
-            blueMapIntegration = try {
-                BlueMapIntegration(this, warpRepository).also { it.enable() }
-            } catch (e: Throwable) {
-                logger.warning("BlueMap was found but the waystone markers could not start: ${e.message}")
-                null
-            }
-            if (blueMapIntegration != null) logger.info("BlueMap detected; waystone markers enabled.")
-        }
-    }
-
-    private fun initialiseDynmapIntegration() {
-        if (config.getBoolean("dynmap.enabled", true) && Bukkit.getPluginManager().getPlugin("dynmap") != null) {
-            dynmapIntegration = try {
-                DynmapIntegration(this, warpRepository).also { it.enable() }
-            } catch (e: Throwable) {
-                logger.warning("Dynmap was found but the waystone markers could not start: ${e.message}")
-                null
-            }
-            if (dynmapIntegration != null) logger.info("Dynmap detected; waystone markers enabled.")
-        }
-    }
-
-    private fun initialiseSquaremapIntegration() {
-        if (config.getBoolean("squaremap.enabled", true) && Bukkit.getPluginManager().getPlugin("squaremap") != null) {
-            squaremapIntegration = try {
-                SquaremapIntegration(this, warpRepository).also { it.enable() }
-            } catch (e: Throwable) {
-                logger.warning("squaremap was found but the waystone markers could not start: ${e.message}")
-                null
-            }
-            if (squaremapIntegration != null) logger.info("squaremap detected; waystone markers enabled.")
-        }
+    /**
+     * Starts every plugin integration that is switched on in `integrations:` and whose plugin is installed (the web
+     * maps today). A broken one is logged and skipped; it never stops the plugin.
+     */
+    private fun initialiseIntegrations() {
+        integrationManager = IntegrationManager(
+            IntegrationRegistry.entries(this, warpRepository),
+            isPluginInstalled = { name -> Bukkit.getPluginManager().getPlugin(name) != null },
+            isEnabledInConfig = { key -> config.getBoolean("integrations.$key.enabled", true) },
+            info = { logger.info(it) },
+            warning = { logger.warning(it) }
+        ).also { it.enableAll() }
     }
 
     private fun initialiseUpdateChecker() {
@@ -519,21 +491,10 @@ class WaystoneWarps: JavaPlugin() {
         }
     }
 
-    private fun initialisePl3xMapIntegration() {
-        if (config.getBoolean("pl3xmap.enabled", true) && Bukkit.getPluginManager().getPlugin("Pl3xMap") != null) {
-            pl3xMapIntegration = try {
-                Pl3xMapIntegration(this, warpRepository).also { it.enable() }
-            } catch (e: Throwable) {
-                logger.warning("Pl3xMap was found but the waystone markers could not start: ${e.message}")
-                null
-            }
-            if (pl3xMapIntegration != null) logger.info("Pl3xMap detected; waystone markers enabled.")
-        }
-    }
-
     /**
      * Re-reads config.yml and the language files without restarting the server. Config values are read live, so
-     * they apply straight away, and the BlueMap, Dynmap, squaremap, Pl3xMap and Bedrock integrations are set up again to pick up their options.
+     * they apply straight away, and the web map and Bedrock integrations are set up again to pick up their options (Vault, Towny and
+     * Multiverse-Inventories are read at startup only).
      *
      * @return true if everything reloaded.
      */
@@ -545,18 +506,7 @@ class WaystoneWarps: JavaPlugin() {
             localizationProvider.reload()
             MenuIcons.load(this)
             BedrockSupport.initialize(this)
-            blueMapIntegration?.disable()
-            blueMapIntegration = null
-            initialiseBlueMapIntegration()
-            dynmapIntegration?.disable()
-            dynmapIntegration = null
-            initialiseDynmapIntegration()
-            squaremapIntegration?.disable()
-            squaremapIntegration = null
-            initialiseSquaremapIntegration()
-            pl3xMapIntegration?.disable()
-            pl3xMapIntegration = null
-            initialisePl3xMapIntegration()
+            integrationManager?.reload()
             updateChecker?.disable()
             initialiseUpdateChecker()
             validateConfig()

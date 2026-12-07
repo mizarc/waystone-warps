@@ -2,7 +2,7 @@
 # Menu icons are in icons.yml. To change any text, copy a file from lang/defaults to lang/overrides.
 
 # Used to update this file between versions. Leave it alone.
-config_version: 19
+config_version: 20
 
 # Language file to use: EN or ZH_CN.
 plugin_language: EN
@@ -189,77 +189,92 @@ inactive_owner_max_removals: 0
 #     - Notch
 inactive_owner_exempt: []
 
-# ---------- Web maps ----------
-# Live waystone markers on each map plugin you have installed. Private waystones stay hidden by default.
-# Each icon option takes "" for the built-in diamond (coloured like the waystone's name) or a PNG file name from
-# this plugin's folder.
+# ---------- Integrations ----------
+# Every plugin this one can work with has an entry here. An integration is used when its plugin is installed and
+# does nothing when it isn't. Set enabled: false to switch one off even when its plugin is there.
+integrations:
+  # Live waystone markers on each web map plugin you have installed. Private waystones stay hidden by default.
+  # Every map has enabled, marker_set_label, show_access_levels, show_owner and icon, plus a few of its own.
+  # An icon option takes "" for the built-in diamond (coloured like the waystone's name) or a PNG file name from
+  # this plugin's folder. /ww reload applies changes.
+  maps:
+    bluemap:
+      enabled: true
+      # Name of the layer in BlueMap's menu.
+      marker_set_label: "Waystones"
+      # Which access levels show: PUBLIC, PRIVATE, GLOBAL.
+      show_access_levels:
+        - PUBLIC
+        - GLOBAL
+      # Show the owner in the popup.
+      show_owner: true
+      # "" is the built-in icon, "default" is BlueMap's big pin, anything else is a URL or a path under BlueMap's web root.
+      icon: ""
+      # Size in pixels of the built-in icon.
+      icon_size: 20
+      # The pixel of a custom icon that sits on the waystone.
+      icon_anchor_x: 16
+      icon_anchor_y: 16
+      # Markers fade out when zoomed out and are gone at about this many blocks of visible map height. 0 never hides them.
+      hide_when_zoomed_out_blocks: 16000
 
-bluemap:
-  enabled: true
-  # Name of the layer in BlueMap's menu.
-  marker_set_label: "Waystones"
-  # Which access levels show: PUBLIC, PRIVATE, GLOBAL.
-  show_access_levels:
-    - PUBLIC
-    - GLOBAL
-  # Show the owner in the popup.
-  show_owner: true
-  # "" is the built-in icon, "default" is BlueMap's big pin, anything else is a URL or a path under BlueMap's web root.
-  icon: ""
-  # Size in pixels of the built-in icon.
-  icon_size: 20
-  # The pixel of a custom icon that sits on the waystone.
-  icon_anchor_x: 16
-  icon_anchor_y: 16
-  # Markers fade out when zoomed out and are gone at about this many blocks of visible map height. 0 never hides them.
-  hide_when_zoomed_out_blocks: 16000
+    dynmap:
+      enabled: true
+      marker_set_label: "Waystones"
+      show_access_levels:
+        - PUBLIC
+        - GLOBAL
+      show_owner: true
+      # A Dynmap icon id (diamond, default, pin, star, greenflag, house, portal, world, sign, key...). /dmarker icons
+      # lists them, and an unknown id falls back to diamond.
+      icon: "diamond"
+      # Only show markers from this zoom level up. -1 shows them at every zoom.
+      min_zoom: -1
+      # Start with the layer switched off for each viewer.
+      hide_by_default: false
 
-dynmap:
-  enabled: true
-  marker_set_label: "Waystones"
-  show_access_levels:
-    - PUBLIC
-    - GLOBAL
-  show_owner: true
-  # A Dynmap icon id (diamond, default, pin, star, greenflag, house, portal, world, sign, key...). /dmarker icons
-  # lists them, and an unknown id falls back to diamond.
-  icon: "diamond"
-  # Only show markers from this zoom level up. -1 shows them at every zoom.
-  min_zoom: -1
-  # Start with the layer switched off for each viewer.
-  hide_by_default: false
+    squaremap:
+      enabled: true
+      marker_set_label: "Waystones"
+      show_access_levels:
+        - PUBLIC
+        - GLOBAL
+      show_owner: true
+      # "" is the built-in diamond, anything else is a PNG file name in this plugin's folder.
+      icon: ""
+      # Icon size in pixels, 8 to 64.
+      icon_size: 20
+      hide_by_default: false
 
-squaremap:
-  enabled: true
-  marker_set_label: "Waystones"
-  show_access_levels:
-    - PUBLIC
-    - GLOBAL
-  show_owner: true
-  # "" is the built-in diamond, anything else is a PNG file name in this plugin's folder.
-  icon: ""
-  # Icon size in pixels, 8 to 64.
-  icon_size: 20
-  hide_by_default: false
+    pl3xmap:
+      enabled: true
+      marker_set_label: "Waystones"
+      show_access_levels:
+        - PUBLIC
+        - GLOBAL
+      show_owner: true
+      # "" is the built-in diamond, anything else is a PNG file name in this plugin's folder.
+      icon: ""
+      # Icon size in pixels, 8 to 64.
+      icon_size: 20
+      hide_by_default: false
 
-pl3xmap:
-  enabled: true
-  marker_set_label: "Waystones"
-  show_access_levels:
-    - PUBLIC
-    - GLOBAL
-  show_owner: true
-  # "" is the built-in diamond, anything else is a PNG file name in this plugin's folder.
-  icon: ""
-  # Icon size in pixels, 8 to 64.
-  icon_size: 20
-  hide_by_default: false
+  # Geyser and/or Floodgate (Floodgate is optional).
+  bedrock:
+    # Give Bedrock players touch-friendly forms instead of chest menus.
+    forms_enabled: true
 
-# ---------- Bedrock ----------
-# Needs Geyser-Spigot and/or Floodgate. Floodgate is optional.
-bedrock:
-  # Give Bedrock players touch-friendly forms instead of chest menus.
-  forms_enabled: true
+  # Vault: money costs and chat metadata. Read at startup only.
+  vault:
+    enabled: true
+
+  # Towny: travel between waystones in the same town is free. Read at startup only.
+  towny:
+    enabled: true
+
+  # Multiverse-Inventories: limit cross-world waystones to world groups. Read at startup only.
+  multiverse_inventories:
+    enabled: true
 
 # ---------- Database ----------
 database:
