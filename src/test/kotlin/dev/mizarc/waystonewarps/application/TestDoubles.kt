@@ -62,8 +62,9 @@ class TestConfig : ConfigService {
     override fun hologramsEnabled() = true
     override fun worldNameEnabled() = true
     override fun bossBarEnabled() = true
-    var disabledWorlds: Set<String> = emptySet()
-    override fun getDisabledWorlds(): Set<String> = disabledWorlds
+    // Not called disabledWorlds: the property getter would clash with getDisabledWorlds() on the JVM
+    var disabledWorldNames: Set<String> = emptySet()
+    override fun getDisabledWorlds(): Set<String> = disabledWorldNames
     override fun warpGroupsEnabled() = true
     var moveRadius = 10.0
     override fun getWarpMoveRadius() = moveRadius
