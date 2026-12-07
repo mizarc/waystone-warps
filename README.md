@@ -3,18 +3,18 @@
 Changes added by this fork:
 - **Version Updates** - Updated for 26.2 - 26.3.
 - **Bluemap Integration** - Public waystones show up live as markers on bluemap, letting players have an organic way to seek waystones.
-- **Dynmap Integration** - The same live markers on Dynmap, as a toggleable layer. Private waystones stay hidden.
-- **squaremap Integration** - And on squaremap, with icons coloured like the waystone's name.
-- **Update Checker** - Checks GitHub for new releases and downloads them for the next restart. `/ww update` checks on demand.
-- **Pl3xMap Integration** - And on Pl3xMap, the same coloured icons in a toggleable layer.
 - **Bedrock Support** - GeyserMC & Floodgate players can interact with waystones using built-in Bedrock menus.
 - **Folia Support** - Currently in beta--supported, but not extensively tested.
 - **Skin Packs** - More customization of waystone appearances, and easier skin creation/installation via skin packs.
 - **Balancing Options** - New optional features to rebalance waystones based on the experience you want to make.
-- **Admin Tools** - Audit log, a trash with restore (kept for ever by default), an inactive-owner cleanup, an admin waystone menu and optional MySQL storage.
-- **Co-owners** - Let trusted friends manage your waystones, even when you're away. Choose per co-owner what they may do: access, players, rename, icon, skin, group and move.
+- **Co-owners** - Let trusted friends manage your waystones, even when you're away, with a built-in permissions system.
 - **Menu Customization** - Customization of all menu icons via icons.yml file.
 - **Bug fixes** - Quite a few bug fixes and exploit patches from the original.
+
+To be added next release:
+- **2D Map Integration** - Dynmap, squaremap, Pl3xMap are now support as well via the config!
+- **Update Checker** - Checks GitHub for new releases and downloads them for the next restart. `/ww update` checks on demand.
+- **Admin Tools** - Audit logs, admin commands, and a custom menu to help admins manage.
 
 Many thanks to the original plugin creator, Mizarc.
 
