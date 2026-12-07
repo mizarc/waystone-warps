@@ -79,6 +79,9 @@ dependencies {
     testImplementation("com.zaxxer:HikariCP:7.0.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     testImplementation(kotlin("test"))
+    // Only used by the tests that run against a real server (see RealMySqlTests.kt); skipped without WW_TEST_MYSQL_HOST
+    testRuntimeOnly("com.mysql:mysql-connector-j:9.1.0")
+    testRuntimeOnly("org.mariadb.jdbc:mariadb-java-client:3.5.1")
     compileOnly("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     paperweight.paperDevBundle("26.2.build.+")
     compileOnly("org.jetbrains.kotlin:kotlin-stdlib:2.3.0")
