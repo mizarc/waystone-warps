@@ -88,6 +88,8 @@ import dev.mizarc.waystonewarps.infrastructure.localization.PropertiesLocalizati
 import net.milkbowl.vault.chat.Chat
 import org.bukkit.plugin.java.JavaPlugin
 import dev.mizarc.waystonewarps.interaction.commands.ReloadCommand
+import dev.mizarc.waystonewarps.interaction.commands.UpdateCommand
+import dev.mizarc.waystonewarps.infrastructure.update.UpdateChecker
 import dev.mizarc.waystonewarps.interaction.commands.WarpGroupsCommand
 import dev.mizarc.waystonewarps.interaction.commands.WaystoneAdminCommand
 import dev.mizarc.waystonewarps.interaction.commands.WarpMenuCommand
@@ -151,6 +153,13 @@ class WaystoneWarps: JavaPlugin() {
     private var dynmapIntegration: DynmapIntegration? = null
     private var squaremapIntegration: SquaremapIntegration? = null
     private var pl3xMapIntegration: Pl3xMapIntegration? = null
+
+    /** The GitHub update checker; null before startup. `/ww update` uses it. */
+    var updateChecker: UpdateChecker? = null
+        private set
+
+    /** The jar this plugin was loaded from, so the updater can name the new file the same. */
+    val jarFile: File get() = file
 
     // Storage
     private lateinit var storage: Storage
@@ -253,6 +262,7 @@ class WaystoneWarps: JavaPlugin() {
         initialiseDynmapIntegration()
         initialiseSquaremapIntegration()
         initialisePl3xMapIntegration()
+        initialiseUpdateChecker()
         addAllDisplays.execute()
         scheduleMaintenance()
 
@@ -323,6 +333,7 @@ class WaystoneWarps: JavaPlugin() {
         dynmapIntegration?.disable()
         squaremapIntegration?.disable()
         pl3xMapIntegration?.disable()
+        updateChecker?.disable()
         // Folia can't edit blocks and entities from the shutdown thread. Leftover displays are cleared when the
         // waystones are spawned again on the next start instead.
         // The plugin may have been disabled part way through starting, so only use what was set up
@@ -495,6 +506,15 @@ class WaystoneWarps: JavaPlugin() {
         }
     }
 
+    private fun initialiseUpdateChecker() {
+        updateChecker = try {
+            UpdateChecker(this, localizationProvider).also { it.enable() }
+        } catch (e: Throwable) {
+            logger.warning("The update checker could not start: ${e.message}")
+            null
+        }
+    }
+
     private fun initialisePl3xMapIntegration() {
         if (config.getBoolean("pl3xmap.enabled", true) && Bukkit.getPluginManager().getPlugin("Pl3xMap") != null) {
             pl3xMapIntegration = try {
@@ -533,6 +553,8 @@ class WaystoneWarps: JavaPlugin() {
             pl3xMapIntegration?.disable()
             pl3xMapIntegration = null
             initialisePl3xMapIntegration()
+            updateChecker?.disable()
+            initialiseUpdateChecker()
             true
         } catch (e: Exception) {
             logger.severe("Failed to reload settings: ${e.message}")
@@ -678,6 +700,7 @@ class WaystoneWarps: JavaPlugin() {
                 manager.registerCommand(WarpCreateCommand())
                 manager.registerCommand(WarpGroupsCommand())
                 manager.registerCommand(ReloadCommand())
+                manager.registerCommand(UpdateCommand())
                 return
             } catch (e: Throwable) {
                 logger.warning("The commands could not be registered (${e.message}). Only /waystonewarps reload will be available.")

@@ -332,6 +332,14 @@ object LocalizationKeys {
     // Reload command
     const val COMMAND_RELOAD_SUCCESS = "command.reload.success"
     const val COMMAND_RELOAD_FAILED = "command.reload.failed"
+
+    // Update checker
+    const val UPDATE_CHECKING = "update.checking"
+    const val UPDATE_UP_TO_DATE = "update.up_to_date"
+    const val UPDATE_AVAILABLE = "update.available"
+    const val UPDATE_DOWNLOADED = "update.downloaded"
+    const val UPDATE_DOWNLOAD_OFF = "update.download_off"
+    const val UPDATE_FAILED = "update.failed"
     const val COST_FORMAT_ITEM = "cost.format.item"
     const val COST_FORMAT_XP_ONE = "cost.format.xp.one"
     const val COST_FORMAT_XP_MANY = "cost.format.xp.many"
