@@ -12,9 +12,15 @@ class TeleportChecksTest {
         permission: Boolean = true, cooldown: Long = 0, last: Long = 0, sameWorld: Boolean = true,
         sameGroup: Boolean = false, groupPermission: Boolean = false, worldPermission: Boolean = false,
         affordable: Boolean = true, isPrivate: Boolean = false, owner: Boolean = false, whitelisted: Boolean = false,
-        bypass: Boolean = false
+        bypass: Boolean = false, worldDisabled: Boolean = false
     ) = TeleportChecks.Input(permission, cooldown, last, now, sameWorld, sameGroup, groupPermission, worldPermission,
-        affordable, isPrivate, owner, whitelisted, bypass)
+        affordable, isPrivate, owner, whitelisted, bypass, worldDisabled)
+
+    @Test
+    fun aDisabledWorldRefusesTheTeleportEvenForTheOwnerButPermissionComesFirst() {
+        assertEquals(TeleportResult.WORLD_NOT_FOUND, TeleportChecks.check(input(worldDisabled = true, owner = true)))
+        assertEquals(TeleportResult.PERMISSION_DENIED, TeleportChecks.check(input(permission = false, worldDisabled = true)))
+    }
 
     @Test
     fun anOrdinaryTeleportPasses() {

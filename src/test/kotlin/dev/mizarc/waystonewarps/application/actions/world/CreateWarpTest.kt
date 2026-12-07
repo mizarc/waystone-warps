@@ -36,8 +36,19 @@ class CreateWarpTest {
     private var defaultGroup: UUID? = null
     private val action = CreateWarp(
         repo, effects, discoveries, effects, effects, effects,
-        CalculateExtraWarpCost(repo, attributes, config), payments, { "LODESTONE" }, { defaultGroup }
+        CalculateExtraWarpCost(repo, attributes, config), payments, { "LODESTONE" }, { defaultGroup },
+        isWorldDisabled = { it in disabledWorlds }
     )
+    private var disabledWorlds: Set<UUID> = emptySet()
+
+    @Test
+    fun aDisabledWorldRefusesCreationBeforeAnythingIsChargedOrBuilt() {
+        alreadyAtLimit()
+        disabledWorlds = setOf(world)
+        assertEquals(CreateWarpResult.WorldDisabled, create())
+        assertEquals(1, repo.warps.size)
+        assertTrue(effects.calls.isEmpty() && payments.charged.isEmpty())
+    }
 
     private fun create(name: String = "Home", payment: CreateWarp.ItemPayment = CreateWarp.ItemPayment.MENU_REQUIRED,
                        icon: String? = null) =

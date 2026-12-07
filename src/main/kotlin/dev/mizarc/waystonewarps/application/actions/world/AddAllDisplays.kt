@@ -20,9 +20,7 @@ class AddAllDisplays(private val warpRepository: WarpRepository,
 
     /** Sets up the waystones standing in one chunk, for when that chunk has just loaded. */
     fun executeForChunk(worldId: UUID, chunkX: Int, chunkZ: Int) {
-        for (warp in warpRepository.getByWorld(worldId)) {
-            if ((warp.position.x shr 4) == chunkX && (warp.position.z shr 4) == chunkZ) build(warp)
-        }
+        for (warp in warpRepository.getByChunk(worldId, chunkX, chunkZ)) build(warp)
     }
 
     private fun build(warp: Warp) {

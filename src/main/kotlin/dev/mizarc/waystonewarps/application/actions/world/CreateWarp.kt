@@ -28,6 +28,8 @@ import java.util.*
  * of warps.
  *
  * @property warpRepository Repository for accessing warp data.
+ * @property isWorldDisabled Says whether waystones are switched off in a world. Pass it by name, since a trailing
+ * lambda would bind to the last parameter.
  */
 class CreateWarp(private val warpRepository: WarpRepository,
                  private val structureBuilderService: StructureBuilderService,
@@ -39,7 +41,8 @@ class CreateWarp(private val warpRepository: WarpRepository,
                  private val paymentService: PaymentService,
                  private val defaultIcon: () -> String,
                  private val defaultGroupId: () -> UUID? = { null },
-                 private val audit: AuditLog? = null
+                 private val audit: AuditLog? = null,
+                 private val isWorldDisabled: (UUID) -> Boolean = { false }
 ) {
     /** How the items of an extra waystone's cost are handled when the cost is paid in items. */
     enum class ItemPayment {
@@ -72,6 +75,8 @@ class CreateWarp(private val warpRepository: WarpRepository,
     fun execute(playerId: UUID, name: String, position3D: Position3D, worldId: UUID,
                 baseBlock: String, icon: String? = null, iconMeta: IconMeta = IconMeta(),
                 itemPayment: ItemPayment = ItemPayment.MENU_REQUIRED, creative: Boolean = false): CreateWarpResult {
+        if (isWorldDisabled(worldId)) return CreateWarpResult.WorldDisabled
+
         // Past the free limit, waystones cost something (if the server allows them at all)
         val extraCost = when (val extra = calculateExtraWarpCost.execute(playerId)) {
             ExtraWarpCostResult.Free -> null

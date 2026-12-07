@@ -35,8 +35,7 @@ class ChunkDisplayListener(
         val chunkZ = chunk.z
 
         // Most chunks have nothing to do with waystones, so find that out cheaply before scheduling anything
-        val hasWaystone = warpRepository.getByWorld(worldId)
-            .any { (it.position.x shr 4) == chunkX && (it.position.z shr 4) == chunkZ }
+        val hasWaystone = warpRepository.getByChunk(worldId, chunkX, chunkZ).isNotEmpty()
         val displays = event.entities.filter { tags.warpIdOf(it) != null }
         if (!hasWaystone && displays.isEmpty()) return
 

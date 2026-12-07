@@ -40,6 +40,17 @@ interface WarpRepository {
     fun getByWorld(worldId: UUID): List<Warp>
 
     /**
+     * Gets all warps standing in one chunk (chunk coordinates, so block x shr 4 and z shr 4).
+     *
+     * @param worldId The world of the chunk.
+     * @param chunkX The chunk's x coordinate.
+     * @param chunkZ The chunk's z coordinate.
+     * @return The warps standing in that chunk.
+     */
+    fun getByChunk(worldId: UUID, chunkX: Int, chunkZ: Int): List<Warp> =
+        getByWorld(worldId).filter { (it.position.x shr 4) == chunkX && (it.position.z shr 4) == chunkZ }
+
+    /**
      * Gets all warps that have a particular access level, such as every global warp.
      *
      * @param accessLevel The access level to look for.

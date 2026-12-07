@@ -11,6 +11,9 @@ sealed class CreateWarpResult {
     data object NameCannotBeBlank : CreateWarpResult()
     data object LimitExceeded : CreateWarpResult()
 
+    /** Waystones are switched off in this world (config `disabled_worlds`). Nothing was created or charged. */
+    data object WorldDisabled : CreateWarpResult()
+
     /** The waystone costs items, and the player has to hand them over first. Nothing was created. */
     data class PaymentRequired(val cost: PaymentCost) : CreateWarpResult()
 

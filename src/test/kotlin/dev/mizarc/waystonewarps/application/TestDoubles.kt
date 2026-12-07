@@ -62,6 +62,8 @@ class TestConfig : ConfigService {
     override fun hologramsEnabled() = true
     override fun worldNameEnabled() = true
     override fun bossBarEnabled() = true
+    var disabledWorlds: Set<String> = emptySet()
+    override fun getDisabledWorlds(): Set<String> = disabledWorlds
     override fun warpGroupsEnabled() = true
     var moveRadius = 10.0
     override fun getWarpMoveRadius() = moveRadius

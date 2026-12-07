@@ -305,7 +305,8 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
             warpIsPrivate = warp.accessLevel == WarpAccess.PRIVATE,
             isOwner = warp.playerId == playerId,
             isWhitelisted = whitelistRepository.isWhitelisted(warp.id, playerId),
-            hasPrivateBypass = player.hasPermission("waystonewarps.bypass.private_access")
+            hasPrivateBypass = player.hasPermission("waystonewarps.bypass.private_access"),
+            worldDisabled = Bukkit.getWorld(warp.worldId)?.name?.let { configService.isWorldDisabled(it) } == true
         ))
     }
 

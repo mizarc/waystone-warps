@@ -7,7 +7,8 @@ import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import java.util.UUID
 
 class GetPlayerWarpAccess(private val discoveryRepository: DiscoveryRepository,
-                          private val warpRepository: WarpRepository
+                          private val warpRepository: WarpRepository,
+                          private val isHidden: (Warp) -> Boolean = { false }
 ) {
     fun execute(playerId: UUID): List<Warp> {
         val discoveries = discoveryRepository.getByPlayer(playerId)
@@ -19,6 +20,6 @@ class GetPlayerWarpAccess(private val discoveryRepository: DiscoveryRepository,
             }
         }
         val globalWarps = warpRepository.getByAccessLevel(WarpAccess.GLOBAL)
-        return (discoveredWarps + globalWarps).distinctBy { it.id }
+        return (discoveredWarps + globalWarps).distinctBy { it.id }.filterNot(isHidden)
     }
 }

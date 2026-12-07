@@ -111,22 +111,21 @@ class ConfigDefaultsTest {
     // 1.6.0 menu click limit
 
     @Test
-    fun theMenuClickLimitIsOffByDefault() {
-        assertEquals(0, top("menu_action_cooldown").toInt())
+    fun theMenuClickLimitIsThreeSecondsByDefault() {
+        assertEquals(3, top("menu_action_cooldown").toInt())
     }
 
     @Test
-    fun walkingDiscoveryAndPetsAreOffByDefault() {
-        assertEquals(0, top("discovery_proximity_radius").toInt())
-        assertEquals("false", top("teleport_pets"))
+    fun walkingDiscoveryAndPetsAreOnByDefault() {
+        assertEquals(4, top("discovery_proximity_radius").toInt())
+        assertEquals("true", top("teleport_pets"))
         assertEquals(8, top("teleport_pets_radius").toInt())
         assertEquals(5, top("teleport_pets_max").toInt())
     }
 
     @Test
     fun leashedMobsAndMountsFollowOnceTeleportPetsIsOn() {
-        // Both only matter when teleport_pets (off by default) is on, so nothing moves on an untouched server
-        assertEquals("false", top("teleport_pets"))
+        assertEquals("true", top("teleport_pets"))
         assertEquals("true", top("teleport_leashed"))
         assertEquals("true", top("teleport_mounts"))
     }
@@ -139,8 +138,27 @@ class ConfigDefaultsTest {
     }
 
     @Test
-    fun deletedWaystonesAreKeptForEverByDefault() {
-        assertEquals("-1", top("soft_delete_days"))
+    fun deletedWaystonesAreKeptForSixMonthsByDefault() {
+        assertEquals("180", top("soft_delete_days"))
+    }
+
+    // 1.9.0 default review (new config files only; existing servers keep their values)
+
+    @Test
+    fun theSafeQualityOfLifeOptionsAreOnByDefault() {
+        assertEquals("true", top("teleport_cancel_on_damage"))
+        assertEquals("true", top("boss_bar_enabled"))
+    }
+
+    @Test
+    fun theUpdateCheckerOnlyTellsAdminsByDefault() {
+        assertEquals("true", nested("update", "enabled"))
+        assertEquals("false", nested("update", "download"))
+    }
+
+    @Test
+    fun noWorldIsDisabledByDefault() {
+        assertEquals("[]", top("disabled_worlds"))
     }
 
     @Test

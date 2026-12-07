@@ -148,6 +148,7 @@ class WarpNamingMenu(
                 return true
             }
             is CreateWarpResult.LimitExceeded -> onProblem(text(LocalizationKeys.CONDITION_NAMING_LIMIT), false)
+            is CreateWarpResult.WorldDisabled -> onProblem(text(LocalizationKeys.CONDITION_NAMING_WORLD_DISABLED), false)
             is CreateWarpResult.NameAlreadyExists -> onProblem(text(LocalizationKeys.CONDITION_NAMING_EXISTING, typedName), true)
             is CreateWarpResult.NameCannotBeBlank -> onProblem(text(LocalizationKeys.CONDITION_NAMING_BLANK), true)
             is CreateWarpResult.CannotAfford -> onProblem(text(
@@ -155,7 +156,23 @@ class WarpNamingMenu(
                 CostText.describe(result.cost, player.uniqueId, localizationProvider, paymentService)
             ), false)
             is CreateWarpResult.PaymentRequired -> {
-                if (configService.isExtraWarpCostMenu()) {
+                if (BedrockSupport.isBedrock(player)) {
+                    // The item anvil is clumsy through Geyser, so Bedrock players confirm and pay from their inventory
+                    BedrockForms.confirm(
+                        player = player,
+                        title = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_COMMON_ITEM_CONFIRM_NAME),
+                        content = localizationProvider.get(
+                            player.uniqueId, LocalizationKeys.BEDROCK_NAMING_PAY_CONFIRM,
+                            CostText.describe(result.cost, player.uniqueId, localizationProvider, paymentService)
+                        ),
+                        yesText = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_CONFIRMATION_ITEM_YES_NAME),
+                        noText = localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_CONFIRMATION_ITEM_NO_NAME)
+                    ) {
+                        create(typedName, icon, CreateWarp.ItemPayment.FROM_INVENTORY) { message, _ ->
+                            player.sendMessage("§c$message")
+                        }
+                    }
+                } else if (configService.isExtraWarpCostMenu()) {
                     // The player hands the items over in an anvil, which then places the waystone
                     menuNavigator.openMenu(ItemPaymentMenu(player, menuNavigator, result.cost) {
                         create(typedName, icon, CreateWarp.ItemPayment.ALREADY_COLLECTED) { message, _ ->

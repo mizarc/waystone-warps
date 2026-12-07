@@ -172,6 +172,18 @@ class DiscoveryActionsTest {
         assertEquals(listOf(warp.id), GetPlayerWarpAccess(discoveries, repo).execute(player).map { it.id })
     }
 
+    @Test
+    fun hiddenWarpsAreLeftOutOfTheListsButKept() {
+        val hidden = testWarp(owner).also { it.accessLevel = WarpAccess.GLOBAL; repo.add(it) }
+        discover(player, warp.id)
+        val isHidden: (dev.mizarc.waystonewarps.domain.warps.Warp) -> Boolean = { it.id == hidden.id }
+        assertEquals(listOf(warp.id), GetPlayerWarpAccess(discoveries, repo, isHidden).execute(player).map { it.id })
+        discoveries.discoveries.firstOrNull { it.warpId == warp.id }?.isFavourite = true
+        assertEquals(listOf(warp.id), GetFavouritedWarpAccess(discoveries, repo, { false }).execute(player).map { it.id })
+        assertTrue(GetFavouritedWarpAccess(discoveries, repo, { it.id == warp.id }).execute(player).isEmpty())
+        assertEquals(2, repo.warps.size, "nothing is deleted")
+    }
+
     // GetWarpPlayerAccess
 
     @Test

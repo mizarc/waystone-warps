@@ -1,0 +1,102 @@
+package dev.mizarc.waystonewarps.infrastructure.config
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The startup check of config.yml values. It only reports, so these tests look at the messages. */
+class ConfigValidatorTest {
+    private fun run(
+        values: Map<String, Any?> = emptyMap(),
+        sections: Map<String, Set<String>> = emptyMap(),
+        materials: Set<String> = setOf("DIAMOND", "ENDER_PEARL"),
+        worlds: Set<String>? = setOf("world", "world_nether"),
+        skins: Set<String>? = setOf("SMOOTH_STONE"),
+        groups: Set<String>? = setOf("Hubs")
+    ) = ConfigValidator.validate(ConfigValidator.Input(
+        get = { values[it] },
+        childKeys = { sections[it] ?: emptySet() },
+        materialExists = { it.uppercase() in materials },
+        worldNames = worlds, skinKeys = skins, groupNames = groups
+    ))
+
+    @Test
+    fun aCleanConfigHasNoProblems() {
+        assertTrue(run(mapOf(
+            "extra_warp_cost_item" to "diamond", "teleport_cost_item" to "ENDER_PEARL", "extra_warp_cost_type" to "xp",
+            "database.type" to "SQLITE", "discovery_proximity_radius" to 4, "soft_delete_days" to 180,
+            "default_group" to "hubs", "default_waystone_skin" to "SMOOTH_STONE", "disabled_worlds" to listOf("WORLD_NETHER")
+        )).isEmpty())
+    }
+
+    @Test
+    fun unknownMaterialsAreNamedTogetherInOneLine() {
+        val problems = run(mapOf("extra_warp_cost_item" to "DIAMON", "teleport_cost_item" to "ENDER_PEARLL"))
+        assertEquals(1, problems.size)
+        assertTrue("extra_warp_cost_item 'DIAMON'" in problems[0] && "teleport_cost_item 'ENDER_PEARLL'" in problems[0])
+    }
+
+    @Test
+    fun enumTyposSayWhatIsUsedInstead() {
+        val problems = run(mapOf(
+            "extra_warp_cost_type" to "MONY", "extra_warp_cost_scale_mode" to "LINEAR",
+            "inactive_owner_action" to "DELETE", "database.type" to "POSTGRES"
+        ))
+        assertEquals(4, problems.size)
+        assertTrue(problems.any { "extra_warp_cost_type 'MONY'" in it && "ITEM is used" in it })
+        assertTrue(problems.any { "database.type" in it && "SQLITE is used" in it })
+    }
+
+    @Test
+    fun aWorldCostTypeTypoIsFound() {
+        val problems = run(mapOf("teleport_cost_worlds.world_nether.type" to "GOLD"),
+            sections = mapOf("teleport_cost_worlds" to setOf("world_nether")))
+        assertEquals(1, problems.size)
+        assertTrue("teleport_cost_worlds.world_nether.type" in problems[0])
+    }
+
+    @Test
+    fun outOfRangeNumbersSayWhichValueIsUsed() {
+        val problems = run(mapOf(
+            "discovery_proximity_radius" to 100, "soft_delete_days" to -5, "menu_action_cooldown" to -1,
+            "teleport_pets_radius" to 0.5, "audit_log_max_entries" to "lots"
+        ))
+        assertEquals(5, problems.size)
+        assertTrue(problems.any { "discovery_proximity_radius 100" in it && "64 is used" in it })
+        assertTrue(problems.any { "soft_delete_days -5" in it && "-1 is used" in it })
+        assertTrue(problems.any { "menu_action_cooldown -1" in it && "0 is used" in it })
+        assertTrue(problems.any { "teleport_pets_radius 0.5" in it && "1 is used" in it })
+        assertTrue(problems.any { "'lots' is not a number" in it })
+    }
+
+    @Test
+    fun valuesInsideTheirRangeAreQuiet() {
+        assertTrue(run(mapOf("discovery_proximity_radius" to 64, "soft_delete_days" to -1, "teleport_pets_radius" to 32.0)).isEmpty())
+    }
+
+    @Test
+    fun badAccessLevelsOfTheMapsAreListed() {
+        val problems = run(mapOf("bluemap.show_access_levels" to listOf("PUBLIC", "SECRET"), "dynmap.show_access_levels" to listOf("global")))
+        assertEquals(1, problems.size)
+        assertTrue("bluemap: 'SECRET'" in problems[0])
+    }
+
+    @Test
+    fun aMissingGroupOrSkinIsReportedButNotWhenUnknown() {
+        val values = mapOf("default_group" to "Nope", "default_waystone_skin" to "GOLD_BLOCK")
+        assertEquals(2, run(values).size)
+        assertTrue(run(values, skins = null, groups = null).isEmpty(), "nothing to compare with")
+        assertTrue(run(values, skins = emptySet(), groups = null).isEmpty(), "no skins loaded at all is a different problem")
+    }
+
+    @Test
+    fun unknownWorldsAreNamedAndOnlyWhenTheWorldsAreKnown() {
+        val values = mapOf("disabled_worlds" to listOf("world", "Mars"))
+        val sections = mapOf("teleport_cost_worlds" to setOf("world_nether", "Venus"))
+        val problems = run(values, sections)
+        assertEquals(2, problems.size)
+        assertTrue(problems.any { "disabled_worlds" in it && "Mars" in it && "world," !in it })
+        assertTrue(problems.any { "teleport_cost_worlds" in it && "Venus" in it })
+        assertTrue(run(values, sections, worlds = null).isEmpty())
+    }
+}

@@ -26,7 +26,18 @@ class DiscoverNearbyWarps(
     fun execute(playerId: UUID, point: WorldPoint, radius: Int, hasPrivateBypass: Boolean): List<Warp> {
         if (radius <= 0) return emptyList()
         val found = ArrayList<Warp>()
-        for (warp in warpRepository.getByWorld(point.worldId)) {
+        // Only the chunks the radius box touches can hold a waystone in range
+        val minChunkX = Math.floorDiv(Math.floor(point.x - radius).toInt(), 16)
+        val maxChunkX = Math.floorDiv(Math.floor(point.x + radius).toInt(), 16)
+        val minChunkZ = Math.floorDiv(Math.floor(point.z - radius).toInt(), 16)
+        val maxChunkZ = Math.floorDiv(Math.floor(point.z + radius).toInt(), 16)
+        val candidates = ArrayList<Warp>()
+        for (chunkX in minChunkX..maxChunkX) {
+            for (chunkZ in minChunkZ..maxChunkZ) {
+                candidates += warpRepository.getByChunk(point.worldId, chunkX, chunkZ)
+            }
+        }
+        for (warp in candidates) {
             if (warp.playerId == playerId || warp.accessLevel == WarpAccess.GLOBAL) continue
             val distance = distanceInBlocks(warp, point) ?: continue
             if (distance > radius) continue

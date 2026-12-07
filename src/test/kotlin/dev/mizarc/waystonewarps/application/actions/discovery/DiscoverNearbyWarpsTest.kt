@@ -85,4 +85,27 @@ class DiscoverNearbyWarpsTest {
         assertTrue(walk(radius = 10, at = WorldPoint(world, 0.5, 80.5, 0.5)).isEmpty(), "16 blocks up is out of range")
         assertEquals(listOf(tower), walk(radius = 10, at = WorldPoint(world, 0.5, 70.5, 0.5)))
     }
+
+    @Test
+    fun aWaystoneInTheNeighbouringChunkWithinTheRadiusIsFound() {
+        // The player stands at x=15.5 (chunk 0); the waystone at x=17 is in chunk 1, 1.5 blocks away
+        val next = waystone(17)
+        assertEquals(listOf(next), walk(radius = 4, at = WorldPoint(world, 15.5, 64.5, 0.5)))
+    }
+
+    @Test
+    fun aWaystoneJustOutsideTheRadiusIsNotFoundAcrossAChunkBorder() {
+        waystone(21)
+        assertTrue(walk(radius = 4, at = WorldPoint(world, 15.5, 64.5, 0.5)).isEmpty())
+    }
+
+    @Test
+    fun negativeCoordinatesUseTheRightChunks() {
+        // x=-1 is in chunk -1, the player at x=0.5 is in chunk 0
+        val behind = waystone(-1)
+        assertEquals(listOf(behind), walk(radius = 4))
+        val far = waystone(-20)
+        assertTrue(walk(radius = 4, at = WorldPoint(world, -9.5, 64.5, 0.5)).isEmpty(), "11 blocks from -20 is out")
+        assertEquals(listOf(far), walk(radius = 4, at = WorldPoint(world, -17.5, 64.5, 0.5)))
+    }
 }

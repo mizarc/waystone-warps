@@ -15,7 +15,7 @@ update:
   # Any github.com/<owner>/<repo>/releases link. Only use a repo you trust, since its jar will run on your server.
   url: "https://github.com/storgephobia/waystones/releases"
   # Download new versions on their own. false just tells admins.
-  download: true
+  download: false
   # Hours between checks, 1 to 168.
   check_hours: 12
   # Tell players with waystonewarps.admin.update when they join.
@@ -50,6 +50,11 @@ extra_warp_cost_scale_mode: MULTIPLICATIVE
 extra_warp_cost_refund: true
 # Pay ITEM costs by dropping items into an anvil menu (big costs use shulker boxes). false takes them straight from the inventory.
 extra_warp_cost_menu: true
+# Worlds where waystones can't be built or used (world names, not case sensitive). Waystones already standing there
+# are kept, and they come back when the world is taken off the list. Example:
+#   disabled_worlds:
+#     - world_the_end
+disabled_worlds: []
 
 # ---------- Teleporting ----------
 # Seconds to wait before teleporting. 0 is instant, and moving cancels it.
@@ -57,11 +62,11 @@ teleport_timer: 5
 # Seconds before the same player can use a waystone again.
 teleport_cooldown: 30
 # Taking damage cancels the countdown too.
-teleport_cancel_on_damage: false
+teleport_cancel_on_damage: true
 
 # Let nearby tamed pets come along (needs waystonewarps.teleport.pets). Sitting pets and mounts stay behind, and
 # the ones that come are safe from damage for 10 seconds.
-teleport_pets: false
+teleport_pets: true
 # How close a pet has to be, in blocks. 1 to 32.
 teleport_pets_radius: 8
 # Most pets per teleport, nearest first. 0 to 20.
@@ -114,10 +119,10 @@ teleport_cost_end_multiplier: 16.0
 # overworld blocks. waystonewarps.bypass.relocate ignores the limit.
 warp_move_radius: 500.0
 # Seconds a player has to wait between skin changes, and between renames. 0 is no wait.
-menu_action_cooldown: 0
+menu_action_cooldown: 3
 # Walk up to a waystone to discover it, no right-click needed. This is the distance in blocks, 0 to 64, and 0 means
 # right-click only. Your own, co-owned and global waystones are skipped, and private ones need a whitelist spot.
-discovery_proximity_radius: 0
+discovery_proximity_radius: 4
 
 # ---------- Menus and display ----------
 # Right-click a compass to open the waystone list.
@@ -129,7 +134,7 @@ holograms_enabled: true
 # Show the world name next to the coordinates in the menu.
 world_name_enabled: true
 # Show a boss bar during the teleport countdown.
-boss_bar_enabled: false
+boss_bar_enabled: true
 
 # Let waystones be sorted into groups. Players with waystonewarps.admin.manage_groups make and edit them.
 warp_groups_enabled: true
@@ -162,7 +167,7 @@ audit_log_max_entries: 5000
 #   -1  keep forever
 #    0  trash off, deleted means gone
 #    N  keep for N days (up to 3650)
-soft_delete_days: -1
+soft_delete_days: 180
 # Print a console reminder once at startup while the trash isn't empty. /ww waystones trash ignore quiets it until
 # something new is deleted.
 trash_startup_notice: true

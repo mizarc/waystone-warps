@@ -83,6 +83,7 @@ import dev.mizarc.waystonewarps.domain.world.WorldService
 import dev.mizarc.waystonewarps.infrastructure.config.ConfigMigrator
 import dev.mizarc.waystonewarps.infrastructure.services.DisplayTags
 import dev.mizarc.waystonewarps.infrastructure.services.SkinEffectPlayer
+import dev.mizarc.waystonewarps.infrastructure.config.ConfigValidatorBukkit
 import dev.mizarc.waystonewarps.infrastructure.services.SkinService
 import dev.mizarc.waystonewarps.infrastructure.localization.PropertiesLocalizationProvider
 import net.milkbowl.vault.chat.Chat
@@ -130,6 +131,7 @@ import java.io.IOException
 import java.io.InputStreamReader
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.UUID
 
 class WaystoneWarps: JavaPlugin() {
     companion object {
@@ -265,6 +267,8 @@ class WaystoneWarps: JavaPlugin() {
         initialiseUpdateChecker()
         addAllDisplays.execute()
         scheduleMaintenance()
+        // Worlds from other plugins may not exist yet, so the config is checked a couple of seconds after startup
+        platformScheduler.runGlobalLater(40L) { validateConfig() }
 
         // Initialise API
         api = WaystoneWarpsAPI(warpRepository)
@@ -555,11 +559,17 @@ class WaystoneWarps: JavaPlugin() {
             initialisePl3xMapIntegration()
             updateChecker?.disable()
             initialiseUpdateChecker()
+            validateConfig()
             true
         } catch (e: Exception) {
             logger.severe("Failed to reload settings: ${e.message}")
             false
         }
+    }
+
+    /** Logs problems in config.yml, one line each. */
+    private fun validateConfig() {
+        ConfigValidatorBukkit.run(config, skinService.catalog, warpGroupRepository.getAll(), logger)
     }
 
     fun initialiseLang() {
@@ -578,6 +588,10 @@ class WaystoneWarps: JavaPlugin() {
     private fun registerDependencies() {
         // Inside module { } the name `logger` is Koin's own logger, so the plugin's is captured here
         val pluginLogger = this.logger
+        // True when waystones are switched off in the world (config `disabled_worlds`); read live, so reloads apply
+        val worldDisabled: (UUID) -> Boolean = { id ->
+            Bukkit.getWorld(id)?.name?.let { configService.isWorldDisabled(it) } == true
+        }
         val unresolvedExemptions = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         val repositories = module {
             single<WarpRepository> { warpRepository }
@@ -610,9 +624,9 @@ class WaystoneWarps: JavaPlugin() {
                     if (!configService.warpGroupsEnabled()) null
                     else DefaultWarpGroup.resolve(configService.getDefaultGroupName(), warpGroupRepository.getAll())?.id
                 },
-                auditLog) }
+                auditLog, isWorldDisabled = worldDisabled) }
             single { GetWarpPlayerAccess(discoveryRepository) }
-            single { GetPlayerWarpAccess(discoveryRepository, warpRepository) }
+            single { GetPlayerWarpAccess(discoveryRepository, warpRepository, isHidden = { worldDisabled(it.worldId) }) }
             single { UpdateWarpIcon(warpRepository, warpEventPublisher, coOwnerRepository) }
             single { UpdateWarpName(warpRepository, hologramService, warpEventPublisher, coOwnerRepository, auditLog) }
             single { GetWarpAtPosition(warpRepository) }
@@ -646,7 +660,7 @@ class WaystoneWarps: JavaPlugin() {
             single { GetAllWarpSkins(skinService) }
             single { IsPlayerFavouriteWarp(discoveryRepository) }
             single { ToggleFavouriteDiscovery(discoveryRepository) }
-            single { GetFavouritedWarpAccess(discoveryRepository, warpRepository) }
+            single { GetFavouritedWarpAccess(discoveryRepository, warpRepository, isHidden = { worldDisabled(it.worldId) }) }
             single { GetOwnedWarps(warpRepository) }
             single { ListInvalidWarps(warpRepository, worldService) }
             single { FindWarps(warpRepository) }

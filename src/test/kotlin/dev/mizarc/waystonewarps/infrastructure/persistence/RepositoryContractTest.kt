@@ -173,6 +173,47 @@ abstract class RepositoryContractTest {
     }
 
     @Test
+    fun warpsAreFoundByChunkIncludingNegativeCoordinates() {
+        val world = UUID.randomUUID()
+        val repo = warps()
+        val a = warpOf(UUID.randomUUID(), world, "A", 0)
+        val b = warpOf(UUID.randomUUID(), world, "B", 15)
+        val c = warpOf(UUID.randomUUID(), world, "C", 16)
+        val d = warpOf(UUID.randomUUID(), world, "D", -1)
+        val e = warpOf(UUID.randomUUID(), world, "E", -16)
+        val f = warpOf(UUID.randomUUID(), world, "F", -17)
+        val elsewhere = warpOf(UUID.randomUUID(), UUID.randomUUID(), "G", 0)
+        for (w in listOf(a, b, c, d, e, f, elsewhere)) repo.add(w)
+
+        fun ids(view: WarpRepositorySQLite, x: Int, z: Int = 0) = view.getByChunk(world, x, z).map { it.id }.toSet()
+        for (view in listOf(repo, warps())) {
+            assertEquals(setOf(a.id, b.id), ids(view, 0))
+            assertEquals(setOf(c.id), ids(view, 1))
+            assertEquals(setOf(d.id, e.id), ids(view, -1))
+            assertEquals(setOf(f.id), ids(view, -2))
+            assertTrue(ids(view, 0, 5).isEmpty())
+        }
+    }
+
+    @Test
+    fun theChunkLookupFollowsMovesRemovalsAndUnsavedChanges() {
+        val world = UUID.randomUUID()
+        val repo = warps()
+        val warp = warpOf(UUID.randomUUID(), world, "A", 1)
+        repo.add(warp)
+        assertEquals(listOf(warp.id), repo.getByChunk(world, 0, 0).map { it.id })
+
+        warp.position = Position3D(40, 64, 0)
+        assertTrue(repo.getByChunk(world, 0, 0).isEmpty(), "an unsaved move never shows a stale hit")
+        repo.update(warp)
+        assertTrue(repo.getByChunk(world, 0, 0).isEmpty())
+        assertEquals(listOf(warp.id), repo.getByChunk(world, 2, 0).map { it.id })
+
+        repo.remove(warp.id)
+        assertTrue(repo.getByChunk(world, 2, 0).isEmpty())
+    }
+
+    @Test
     fun aRemovedWarpDisappearsFromEveryLookup() {
         val alice = UUID.randomUUID(); val world = UUID.randomUUID()
         val repo = warps()

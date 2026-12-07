@@ -23,12 +23,28 @@ class WarpRepositorySQLite(private val storage: Storage): WarpRepository {
     private val byWorld = KeyedIdIndex<UUID>()
     private val byName = KeyedIdIndex<NameKey>()
     private val byAccess = KeyedIdIndex<WarpAccess>()
+    // Chunk loads and proximity discovery ask what stands in one chunk, so that has an index too
+    private val byChunk = KeyedIdIndex<ChunkKey>()
     // getAll() is rebuilt only after something changed. Both the rebuild and the reset take the lock, and a change
     // resets it after the waystones are updated, so a stale copy is never kept
     private val snapshotLock = Any()
     @Volatile private var allSnapshot: Set<Warp>? = null
 
     private data class NameKey(val playerId: UUID, val name: String)
+
+    private data class ChunkKey(val worldId: UUID, val chunkX: Int, val chunkZ: Int)
+
+    private fun chunkKey(warp: Warp) = ChunkKey(warp.worldId, warp.position.x shr 4, warp.position.z shr 4)
+
+    // One pass over the ids, so no intermediate lists are built
+    private inline fun collect(ids: Set<UUID>, matches: (Warp) -> Boolean): List<Warp> {
+        val result = ArrayList<Warp>(ids.size)
+        for (id in ids) {
+            val warp = warps[id] ?: continue
+            if (matches(warp)) result.add(warp)
+        }
+        return result
+    }
 
     private fun nameKey(playerId: UUID, name: String) =
         NameKey(playerId, name.uppercase(Locale.ROOT).lowercase(Locale.ROOT))
@@ -60,15 +76,21 @@ class WarpRepositorySQLite(private val storage: Storage): WarpRepository {
     // A hit is checked against the waystone itself, so a waystone that was changed in place and not saved yet is
     // never listed under something it no longer has
     override fun getByPlayer(playerId: UUID): List<Warp> {
-        return byPlayer.idsOf(playerId).mapNotNull { warps[it] }.filter { it.playerId == playerId }
+        return collect(byPlayer.idsOf(playerId)) { it.playerId == playerId }
     }
 
     override fun getByWorld(worldId: UUID): List<Warp> {
-        return byWorld.idsOf(worldId).mapNotNull { warps[it] }.filter { it.worldId == worldId }
+        return collect(byWorld.idsOf(worldId)) { it.worldId == worldId }
+    }
+
+    override fun getByChunk(worldId: UUID, chunkX: Int, chunkZ: Int): List<Warp> {
+        return collect(byChunk.idsOf(ChunkKey(worldId, chunkX, chunkZ))) {
+            it.worldId == worldId && (it.position.x shr 4) == chunkX && (it.position.z shr 4) == chunkZ
+        }
     }
 
     override fun getByAccessLevel(accessLevel: WarpAccess): List<Warp> {
-        return byAccess.idsOf(accessLevel).mapNotNull { warps[it] }.filter { it.accessLevel == accessLevel }
+        return collect(byAccess.idsOf(accessLevel)) { it.accessLevel == accessLevel }
     }
 
     override fun getByName(playerId: UUID, name: String): Warp? {
@@ -116,6 +138,7 @@ class WarpRepositorySQLite(private val storage: Storage): WarpRepository {
             byWorld.remove(id)
             byName.remove(id)
             byAccess.remove(id)
+            byChunk.remove(id)
             forgetSnapshot()
         }
     }
@@ -131,6 +154,7 @@ class WarpRepositorySQLite(private val storage: Storage): WarpRepository {
         byWorld.put(warp.id, warp.worldId)
         byName.put(warp.id, nameKey(warp.playerId, warp.name))
         byAccess.put(warp.id, warp.accessLevel)
+        byChunk.put(warp.id, chunkKey(warp))
         forgetSnapshot()
     }
 

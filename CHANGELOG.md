@@ -7,6 +7,18 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 Entries from 1.1.2 up are for this fork ("Waystones"). Entries from 1.1.0 down are the original Waystone Warps by Mizarc.
 There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and development then jumped to 1.5.0.
 
+## [Unreleased]
+
+### Added
+- `disabled_worlds` (default empty): worlds where waystones can't be built or used. Creating one there is refused with a message, waystones standing there are hidden from the lists and can't be teleported to, and nothing is deleted: take the world off the list and they work again.
+- Startup config check: a few seconds after start and on `/ww reload` the console gets one warning per problem in config.yml (unknown item names, mistyped options such as a cost type, numbers that are out of range and what value is used instead, a missing default group or skin, unknown world names). It never stops the plugin.
+- Bedrock players who have to pay items for an extra waystone now get a confirm form ("Pay 5x Diamond to create this waystone?") and the items are taken from their inventory, instead of the anvil menu.
+
+### Changed
+- Faster lookups: waystones are indexed by chunk, so loading a chunk and walking up to a waystone no longer go through every waystone of the world.
+- New config files ship with safer, friendlier defaults (existing servers keep their values): `teleport_cancel_on_damage: true`, `teleport_pets: true`, `menu_action_cooldown: 3`, `discovery_proximity_radius: 4`, `boss_bar_enabled: true`, `soft_delete_days: 180` (the trash is emptied after 180 days instead of never) and `update.download: false` (admins are told about updates but nothing is downloaded unless you switch it on).
+- The message for a teleport to a missing world now also covers worlds in `disabled_worlds`.
+
 ## [1.8.0] - 2026-12-07 - Update Checker, Web Maps & Tidier Config
 
 ### Added

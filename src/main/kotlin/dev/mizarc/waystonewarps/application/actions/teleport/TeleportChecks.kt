@@ -21,12 +21,16 @@ object TeleportChecks {
         val warpIsPrivate: Boolean,
         val isOwner: Boolean,
         val isWhitelisted: Boolean,
-        val hasPrivateBypass: Boolean
+        val hasPrivateBypass: Boolean,
+        /** The waystone stands in a world listed in `disabled_worlds`. */
+        val worldDisabled: Boolean = false
     )
 
     /** SUCCESS when every rule passes. */
     fun check(input: Input): TeleportResult {
         if (!input.hasTeleportPermission) return TeleportResult.PERMISSION_DENIED
+        // Reported as WORLD_NOT_FOUND: from the player's side the destination world is not available
+        if (input.worldDisabled) return TeleportResult.WORLD_NOT_FOUND
         if (cooldownRemainingSeconds(input.cooldownSeconds, input.lastTeleportMillis, input.nowMillis) > 0) {
             return TeleportResult.ON_COOLDOWN
         }

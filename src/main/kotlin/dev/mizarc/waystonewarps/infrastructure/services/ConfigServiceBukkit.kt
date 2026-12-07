@@ -228,6 +228,11 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
         return configFile.getBoolean("warp_groups_enabled", false)
     }
 
+    override fun getDisabledWorlds(): Set<String> {
+        return configFile.getStringList("disabled_worlds")
+            .map { it.trim().lowercase(java.util.Locale.ROOT) }.filter { it.isNotEmpty() }.toSet()
+    }
+
     override fun getDefaultGroupName(): String {
         return configFile.getString("default_group", "")?.trim() ?: ""
     }

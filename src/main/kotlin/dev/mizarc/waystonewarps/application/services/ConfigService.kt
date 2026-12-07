@@ -92,5 +92,12 @@ interface ConfigService {
     fun warpGroupsEnabled(): Boolean
     /** The name of the group new waystones are put in, or blank for none. */
     fun getDefaultGroupName(): String = ""
+
+    /** Names of worlds where waystones can't be created or used, lower case. Existing waystones there are kept. */
+    fun getDisabledWorlds(): Set<String> = emptySet()
+
+    /** Whether waystones are switched off in the world with this name (not case sensitive). */
+    fun isWorldDisabled(worldName: String): Boolean =
+        getDisabledWorlds().contains(worldName.trim().lowercase(java.util.Locale.ROOT))
     fun getWarpMoveRadius(): Double
 }
