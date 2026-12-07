@@ -81,7 +81,9 @@ class RealMySqlSchemaTest {
                 val pairs = names(sqliteTables).zip(names(real.tables))
                 assertEquals(9, pairs.size)
                 for ((liteTable, mysqlTable) in pairs) {
-                    val expected = lite.getResults("PRAGMA table_info($liteTable)").map { it.getString("name")!!.lowercase() }.toSet()
+                    // islocked is the pre-access-level column of warps, kept in SQLite only (see MySqlSchemaParityTest)
+                    val expected = lite.getResults("PRAGMA table_info($liteTable)").map { it.getString("name")!!.lowercase() }.toSet() -
+                        (if (liteTable == sqliteTables.warps) setOf("islocked") else emptySet())
                     val actual = real.getResults(
                         "SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
                         mysqlTable
