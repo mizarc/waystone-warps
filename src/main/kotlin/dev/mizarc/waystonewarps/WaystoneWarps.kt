@@ -90,6 +90,7 @@ import dev.mizarc.waystonewarps.infrastructure.services.DisplayTags
 import dev.mizarc.waystonewarps.infrastructure.services.SkinEffectPlayer
 import dev.mizarc.waystonewarps.infrastructure.config.ConfigValidatorBukkit
 import dev.mizarc.waystonewarps.infrastructure.services.Metrics
+import dev.mizarc.waystonewarps.infrastructure.services.PlatformBlocksFile
 import dev.mizarc.waystonewarps.infrastructure.services.SkinService
 import dev.mizarc.waystonewarps.infrastructure.localization.PropertiesLocalizationProvider
 import net.milkbowl.vault.chat.Chat
@@ -203,6 +204,7 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var hologramService: HologramService
     private lateinit var configService: ConfigService
     private lateinit var skinService: SkinService
+    private lateinit var platformBlocksFile: PlatformBlocksFile
     private lateinit var paymentService: PaymentService
     private lateinit var pendingRefunds: PendingRefunds
     private lateinit var scheduler: SchedulerService
@@ -498,8 +500,10 @@ class WaystoneWarps: JavaPlugin() {
 
     private fun initialiseServices() {
         movementMonitorService = MovementMonitorServiceBukkit()
-        skinService = SkinService(this).also { it.reload() }
-        configService = ConfigServiceBukkit { config }
+        skinService = SkinService(this, allPrice = { if (::configService.isInitialized) configService.getAllSkinsPrice() else null })
+            .also { it.reload() }
+        platformBlocksFile = PlatformBlocksFile(this).also { it.reload() }
+        configService = ConfigServiceBukkit { config }.also { it.platformBlocksFile = platformBlocksFile }
         playerAttributeService = if (::metadata.isInitialized) {
             PlayerAttributeServiceVault(configService, metadata)
         } else {
@@ -623,6 +627,7 @@ class WaystoneWarps: JavaPlugin() {
         return try {
             ConfigMigrator(this).run()
             skinService.reload()
+            platformBlocksFile.reload()
             initialiseLang()
             localizationProvider.reload()
             MenuIcons.load(this)

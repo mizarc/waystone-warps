@@ -13,9 +13,9 @@ object SkinIcons {
         return Material.matchMaterial(name) ?: Material.SMOOTH_STONE
     }
 
-    /** The name shown for a skin: its own name if it has one, otherwise the name of its first block. */
+    /** The name shown for a skin: its own name if it has one, otherwise the name of its main block. */
     fun displayName(skin: Skin): String =
-        skin.name?.let { WarpNames.fromTyped(it) } ?: BedrockForms.prettyName(skin.blocks[0])
+        skin.name?.let { WarpNames.fromTyped(it) } ?: BedrockForms.prettyName(skin.ownBlock)
 
     /** The item shown for one block of a skin, falling back to stone for a block with no item form. */
     fun blockMaterial(blockName: String): Material =

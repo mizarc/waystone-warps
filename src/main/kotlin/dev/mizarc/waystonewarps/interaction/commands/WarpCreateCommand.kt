@@ -152,7 +152,7 @@ class WarpCreateCommand : BaseCommand(), KoinComponent {
      * Checks if the target lodestone has a valid waystone structure beneath it
      */
     private fun checkWaystoneStructure(lodestone: org.bukkit.block.Block): Boolean {
-        return skinCatalogSource.catalog.creationSkinForBase(lodestone.getRelative(BlockFace.DOWN).type.name) != null
+        return skinCatalogSource.baseCatalog.creationSkinForBase(lodestone.getRelative(BlockFace.DOWN).type.name) != null
     }
 
     /**
@@ -160,7 +160,7 @@ class WarpCreateCommand : BaseCommand(), KoinComponent {
      * menu are never chosen this way.
      */
     private fun determineBaseBlockType(lodestone: org.bukkit.block.Block): String {
-        return skinCatalogSource.catalog.creationSkinForBase(lodestone.getRelative(BlockFace.DOWN).type.name)?.key
+        return skinCatalogSource.baseCatalog.creationSkinForBase(lodestone.getRelative(BlockFace.DOWN).type.name)?.key
             ?: "SMOOTH_STONE" // Fallback to default
     }
 }

@@ -19,13 +19,14 @@ class SkinPackParser(
             warn("no 'skins' section")
             return null
         }
+        val packSlot = parseMainSlot(raw["main_slot"]) { warn(it) }
         val skins = ArrayList<Skin>()
         for ((rawKey, rawEntry) in skinsRaw) {
             val key = rawKey?.toString()?.trim().orEmpty()
             if (key.isEmpty()) { warn("a skin has an empty key, skipped"); continue }
             val entry = rawEntry as? Map<*, *>
             if (entry == null) { warn("skin '$key' is not a section, skipped"); continue }
-            parseSkin(id, key, entry) { warn("skin '$key': $it") }?.let { skins += it }
+            parseSkin(id, key, entry, packSlot) { warn("skin '$key': $it") }?.let { skins += it }
         }
         if (skins.isEmpty()) {
             warn("no usable skins")
@@ -40,7 +41,7 @@ class SkinPackParser(
         return SkinPack(id, displayName, description, icon, skins)
     }
 
-    private fun parseSkin(packId: String, key: String, entry: Map<*, *>, warn: (String) -> Unit): Skin? {
+    private fun parseSkin(packId: String, key: String, entry: Map<*, *>, packSlot: Int?, warn: (String) -> Unit): Skin? {
         val list = entry["blocks"] as? List<*>
         if (list == null || list.size != BLOCK_COUNT) {
             warn("needs a 'blocks' list of exactly $BLOCK_COUNT materials, skipped")
@@ -53,12 +54,15 @@ class SkinPackParser(
             return null
         }
         val blockNames = blocks.map { it!! }
+        // The skin's own `main_slot` wins over the pack's; neither set keeps the original rules (first block)
+        val mainSlot = if (entry["main_slot"] != null) parseMainSlot(entry["main_slot"], warn) ?: packSlot else packSlot
+        val ownBlock = blockNames[mainSlot ?: 0]
         val icon = normalizeMaterial(entry["icon"])?.takeIf(isItem) ?: run {
-            if (entry["icon"] != null) warn("icon '${entry["icon"]}' is not a valid item, using ${blockNames[0]}")
-            blockNames[0]
+            if (entry["icon"] != null) warn("icon '${entry["icon"]}' is not a valid item, using $ownBlock")
+            ownBlock
         }
         var cost = SkinCostParser.parse(
-            entry["cost_type"]?.toString(), entry["cost"]?.toString(), entry["amount"], blockNames[0], warn
+            entry["cost_type"]?.toString(), entry["cost"]?.toString(), entry["amount"], ownBlock, warn
         )
         // An item cost naming something that is not a real item must never charge a stand-in item
         if (cost.type == SkinCostType.ITEM) {
@@ -69,7 +73,18 @@ class SkinPackParser(
             }
         }
         val name = entry["name"]?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-        return Skin(key, packId, name, blockNames, icon, cost, parseTags(entry["tags"]), parseEffects(entry, warn))
+        return Skin(key, packId, name, blockNames, icon, cost, parseTags(entry["tags"]), parseEffects(entry, warn), mainSlot)
+    }
+
+    /** `main_slot`: which of the five blocks (1 to 5, in structure order) is the main block. Null if missing or not valid. */
+    private fun parseMainSlot(raw: Any?, warn: (String) -> Unit): Int? {
+        if (raw == null) return null
+        val slot = raw.toString().trim().toIntOrNull()
+        if (slot == null || slot !in 1..BLOCK_COUNT) {
+            warn("main_slot '$raw' must be a number from 1 to $BLOCK_COUNT, ignoring it")
+            return null
+        }
+        return slot - 1
     }
 
     /** `arrival_sound`, `arrival_particle`, `departure_sound`, `departure_particle`. A bad value is warned about and left out. */

@@ -62,7 +62,9 @@ class WaystoneBaseInteractListener: Listener, KoinComponent {
 
         // Swap the skin if the held block is the cost of a skin that can be applied this way. The cost (one of the
         // block, taken from the player's inventory) and the refund of the old skin are handled by the action.
-        val skin = skinCatalogSource.catalog.selfSkinForBlock(itemInHand.type.name) ?: return
+        val skin = skinCatalogSource.baseCatalog.selfSkinForBlock(itemInHand.type.name) ?: return
+        // `skins_all_price` with a real price: skins are paid for in the menu, so the block is left alone
+        if (skinCatalogSource.catalog.get(skin.key)?.cost?.menuOnly == true) return
         val result = updateWarpSkin.execute(
             player.uniqueId, warp.id, skin.key, viaSlab = true, free = player.gameMode == GameMode.CREATIVE
         )

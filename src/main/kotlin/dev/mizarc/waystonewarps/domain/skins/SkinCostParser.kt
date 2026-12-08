@@ -58,6 +58,42 @@ object SkinCostParser {
         }
     }
 
+    /**
+     * The one price of `skins_all_price`, or null when the option is off or its values are unusable. Unusable values
+     * keep the packs' own prices on (a typo must never make every skin free); `warn` says why. SELF is not allowed
+     * (there is no own block to take); FREE is, and makes every skin free.
+     * @param isItem whether a material name is a real item the server knows.
+     */
+    fun parseAllPrice(
+        enabled: Boolean,
+        costType: String?,
+        cost: String?,
+        amount: Any?,
+        isItem: (String) -> Boolean = { true },
+        warn: (String) -> Unit = {}
+    ): SkinCost? {
+        if (!enabled) return null
+        val type = costType?.trim()?.uppercase().orEmpty()
+        if (type == "FREE") return SkinCost.FREE
+        if (type !in setOf("ITEM", "XP", "MONEY")) {
+            warn("skins_all_price.cost_type '${costType.orEmpty()}' is not one of FREE, ITEM, XP or MONEY, so the skin packs' own prices are used")
+            return null
+        }
+        val parsed = parse(type, cost, amount, "")
+        if (parsed.isFree) {
+            warn("skins_all_price needs an amount above 0 (and a cost item for ITEM, level or experience for XP), so the skin packs' own prices are used")
+            return null
+        }
+        if (parsed.type == SkinCostType.ITEM) {
+            val material = materialOf(parsed.item)
+            if (material == null || !isItem(material)) {
+                warn("skins_all_price.cost '${parsed.item}' is not an item the server knows, so the skin packs' own prices are used")
+                return null
+            }
+        }
+        return parsed
+    }
+
     /** Material name for a normalised item id (`minecraft:oak_log` -> `OAK_LOG`); null for other namespaces or blank. */
     fun materialOf(itemId: String?): String? {
         val id = itemId?.trim()?.lowercase().orEmpty()

@@ -253,4 +253,160 @@ class UpdateWarpSkinTest {
         action.execute(player, warp.id, "FREEONE")
         assertEquals("OAK_LOG", pay.refunded.single().item)
     }
+
+    // ----- skins_all_price -----
+
+    private class ToggleSource(private val base: SkinCatalog) : SkinCatalogSource {
+        /** null = the option is off; FREE or a real price = `skins_all_price` is on with it. */
+        var price: SkinCost? = null
+        override val catalog: SkinCatalog get() = price?.let { base.withCost(it) } ?: base
+        override val baseCatalog: SkinCatalog get() = base
+    }
+
+    private val diamonds = SkinCost(SkinCostType.ITEM, "minecraft:diamond", 2.0)
+
+    private fun toggled(block: String, paid: String? = null): Triple<Warp, FakePayments, Pair<UpdateWarpSkin, ToggleSource>> {
+        val warp = Warp(UUID.randomUUID(), player, Position3D(0, 0, 0), "w", block)
+        warp.skinPaidCost = paid
+        val pay = FakePayments()
+        val source = ToggleSource(catalog)
+        return Triple(warp, pay, UpdateWarpSkin(FakeRepo(warp), FakeBuilder(), source, pay, FakeEvents()) to source)
+    }
+
+    @Test
+    fun allFreeChargesNothingForAPricedSkinAndRecordsThatNothingWasPaid() {
+        val (warp, pay, pair) = toggled("FREEONE")
+        val (action, source) = pair
+        source.price = SkinCost.FREE
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "LOGS"))
+        assertEquals("LOGS", warp.block)
+        assertTrue(pay.charged.isEmpty() && pay.pointsCharged.isEmpty())
+        assertEquals(PaidCosts.NOTHING, warp.skinPaidCost)
+    }
+
+    @Test
+    fun aSkinPaidForBeforeAllFreeIsStillRefundedWhenChangedWhileItIsOn() {
+        val (warp, pay, pair) = toggled("FREEONE")
+        val (action, source) = pair
+        action.execute(player, warp.id, "LOGS") // really paid: 3 logs
+        val paid = pay.charged.single()
+        source.price = SkinCost.FREE
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "FREEONE"))
+        assertEquals(listOf(paid), pay.refunded)
+        assertEquals(1, pay.charged.size)
+    }
+
+    @Test
+    fun aSkinMadeFreeByTheOptionIsNeverRefundedEvenAfterItIsSwitchedOff() {
+        val (warp, pay, pair) = toggled("FREEONE")
+        val (action, source) = pair
+        source.price = SkinCost.FREE
+        action.execute(player, warp.id, "LOGS") // priced, but free now: nothing paid
+        source.price = null
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "FREEONE"))
+        assertTrue(pay.refunded.isEmpty())
+        assertTrue(pay.charged.isEmpty())
+    }
+
+    @Test
+    fun aSelfSkinMadeFreeByTheOptionIsNotRefundedAsAnUnrecordedSkin() {
+        val (warp, pay, pair) = toggled("FREEONE")
+        val (action, source) = pair
+        source.price = SkinCost.FREE
+        action.execute(player, warp.id, "SELFA", viaSlab = true) // nothing recorded would refund a block; NOTHING must not
+        source.price = null
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "SELFB", viaSlab = true))
+        assertEquals("SELFB", pay.charged.single().item)
+        assertTrue(pay.refunded.isEmpty())
+    }
+
+    @Test
+    fun pricesAreBackWhenTheOptionIsSwitchedOff() {
+        val (warp, pay, pair) = toggled("FREEONE")
+        val (action, source) = pair
+        source.price = diamonds
+        source.price = null
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "LOGS"))
+        assertEquals("OAK_LOG", pay.charged.single().item)
+        assertEquals(3.0, PaidCosts.decode(warp.skinPaidCost)!!.amount)
+    }
+
+    @Test
+    fun anUnrecordedSelfSkinStillRefundsItsOwnBlockWhileTheOptionIsOn() {
+        val (warp, pay, pair) = toggled("SELFA") // nothing recorded: the original swap refund
+        val (action, source) = pair
+        source.price = SkinCost.FREE
+        action.execute(player, warp.id, "FREEONE")
+        assertEquals("SELFA", pay.refunded.single().item)
+        assertTrue(pay.charged.isEmpty())
+    }
+
+    @Test
+    fun allFreeLetsAMenuOnlySkinBeAppliedFromTheSlab() {
+        val (warp, _, pair) = toggled("FREEONE")
+        val (action, source) = pair
+        assertEquals(UpdateWarpSkinResult.MenuOnly, action.execute(player, warp.id, "LOGS", viaSlab = true))
+        source.price = SkinCost.FREE
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "LOGS", viaSlab = true))
+    }
+
+    @Test
+    fun theAllPriceIsChargedInsteadOfThePackCostAndRecorded() {
+        val (warp, pay, pair) = toggled("FREEONE")
+        val (action, source) = pair
+        source.price = diamonds
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "LOGS")) // pack says 3 logs
+        val charged = pay.charged.single()
+        assertEquals("DIAMOND", charged.item)
+        assertEquals(2.0, charged.amount)
+        assertEquals(2.0, PaidCosts.decode(warp.skinPaidCost)!!.amount)
+        assertEquals("LOGS", warp.block)
+    }
+
+    @Test
+    fun theAllPriceAlsoAppliesToAPackFreeSkinAndASelfSkin() {
+        val (warp, pay, pair) = toggled("LOGS")
+        val (action, source) = pair
+        source.price = diamonds
+        action.execute(player, warp.id, "FREEONE")
+        action.execute(player, warp.id, "SELFA")
+        assertEquals(listOf("DIAMOND", "DIAMOND"), pay.charged.map { it.item })
+        // The first change paid 2 diamonds; changing again gives exactly those back
+        assertEquals(listOf("DIAMOND"), pay.refunded.map { it.item })
+        assertEquals(2.0, pay.refunded.single().amount)
+    }
+
+    @Test
+    fun whatWasPaidAtTheAllPriceIsRefundedAfterTheOptionIsSwitchedOff() {
+        val (warp, pay, pair) = toggled("FREEONE")
+        val (action, source) = pair
+        source.price = diamonds
+        action.execute(player, warp.id, "SELFA")
+        source.price = null
+        assertEquals(UpdateWarpSkinResult.Success, action.execute(player, warp.id, "FREEONE"))
+        assertEquals(2.0, pay.refunded.single().amount)
+        assertEquals("DIAMOND", pay.refunded.single().item)
+        assertEquals(1, pay.charged.size)
+    }
+
+    @Test
+    fun anAllPriceThePlayerCannotAffordChangesNothingAndNamesThePrice() {
+        val (warp, pay, pair) = toggled("FREEONE")
+        val (action, source) = pair
+        source.price = diamonds
+        pay.affordable = false
+        val result = action.execute(player, warp.id, "LOGS")
+        assertTrue(result is UpdateWarpSkinResult.CannotAfford && result.cost == diamonds)
+        assertEquals("FREEONE", warp.block)
+        assertTrue(pay.refunded.isEmpty())
+    }
+
+    @Test
+    fun aRealAllPriceMakesEverySkinMenuOnly() {
+        val (warp, _, pair) = toggled("FREEONE")
+        val (action, source) = pair
+        source.price = diamonds
+        assertEquals(UpdateWarpSkinResult.MenuOnly, action.execute(player, warp.id, "SELFA", viaSlab = true))
+        assertEquals("FREEONE", warp.block)
+    }
 }

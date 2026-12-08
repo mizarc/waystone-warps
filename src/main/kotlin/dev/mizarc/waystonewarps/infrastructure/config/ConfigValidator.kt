@@ -2,6 +2,7 @@ package dev.mizarc.waystonewarps.infrastructure.config
 
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions
+import dev.mizarc.waystonewarps.domain.skins.SkinCostParser
 import java.util.Locale
 
 /**
@@ -85,6 +86,18 @@ object ConfigValidator {
         checkEnum("database.type", databaseTypes, "SQLITE")
         for (world in input.childKeys("teleport_cost_worlds")) {
             checkEnum("teleport_cost_worlds.$world.type", costTypes, "the default cost type")
+        }
+
+        // The one price for every skin (only when it is switched on; the problem text says what is used instead)
+        if (input.get("skins_all_price.enabled")?.toString()?.trim().equals("true", ignoreCase = true)) {
+            SkinCostParser.parseAllPrice(
+                enabled = true,
+                costType = input.get("skins_all_price.cost_type")?.toString(),
+                cost = input.get("skins_all_price.cost")?.toString(),
+                amount = input.get("skins_all_price.amount"),
+                isItem = { input.materialExists(it) },
+                warn = { problems += it }
+            )
         }
 
         // Co-owner starting permissions

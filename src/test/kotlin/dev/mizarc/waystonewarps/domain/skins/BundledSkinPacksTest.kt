@@ -61,6 +61,20 @@ class BundledSkinPacksTest {
     }
 
     @Test
+    fun packsWithAMainSlotKnowTheirSkinsByTheMainBlock() {
+        // The 2nd block is the full block at the lodestone spot; it is the icon, the name and the SELF payment
+        val withSlot = packs().filter { pack -> pack.skins.any { it.mainSlot != null } }
+        assertTrue(withSlot.map { it.id }.containsAll(listOf("wood", "wool", "ores", "unique")), "found ${withSlot.map { it.id }}")
+        for (pack in withSlot) for (skin in pack.skins) {
+            assertEquals(1, skin.mainSlot, "${pack.id}/${skin.key}")
+            assertEquals(skin.key, skin.blocks[1], "${pack.id}/${skin.key}: the key is the main block")
+            assertEquals(skin.key, skin.icon, "${pack.id}/${skin.key}")
+            assertEquals(SkinCost.self(skin.key), skin.cost, "${pack.id}/${skin.key}")
+            assertEquals(skin.blocks[0], skin.blocks[2], "${pack.id}/${skin.key}: the two slivers match")
+        }
+    }
+
+    @Test
     fun theConfigDefaultsPointAtRealPacksAndSkins() {
         val config = File(BundledSkinPacksTest::class.java.getResource("/config.yml")!!.toURI()).readLines(Charsets.UTF_8)
         val enabled = config.dropWhile { !it.startsWith("skin_packs:") }.drop(1)

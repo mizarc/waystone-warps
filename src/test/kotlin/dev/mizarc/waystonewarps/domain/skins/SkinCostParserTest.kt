@@ -89,4 +89,37 @@ class SkinCostParserTest {
         assertEquals(SkinCost.FREE, parse("DIAMONDS", amount = 1, warns = w))
         assertEquals(1, w.size)
     }
+
+    // ----- skins_all_price -----
+
+    private fun price(enabled: Boolean = true, type: String? = null, cost: String? = null, amount: Any? = null,
+                      known: Set<String> = setOf("DIAMOND"), warns: MutableList<String> = mutableListOf()) =
+        SkinCostParser.parseAllPrice(enabled, type, cost, amount, { it in known }) { warns += it }
+
+    @Test
+    fun allPriceIsNullWhenOffEvenWithGoodValues() {
+        assertNull(price(enabled = false, type = "ITEM", cost = "DIAMOND", amount = 1))
+    }
+
+    @Test
+    fun allPriceReadsItemXpMoneyAndFree() {
+        assertEquals(SkinCost(SkinCostType.ITEM, "minecraft:diamond", 2.0), price(type = "item", cost = "diamond", amount = 2))
+        assertEquals(SkinCost(SkinCostType.XP_LEVELS, null, 5.0), price(type = "XP", cost = "level", amount = "5"))
+        assertEquals(SkinCost(SkinCostType.XP_POINTS, null, 30.0), price(type = "XP", cost = "experience", amount = 30))
+        assertEquals(SkinCost(SkinCostType.MONEY, null, 12.5), price(type = "MONEY", amount = 12.5))
+        assertEquals(SkinCost.FREE, price(type = "FREE"))
+    }
+
+    @Test
+    fun anUnusableAllPriceIsNullSoThePackPricesStayAndNeverFree() {
+        val warns = mutableListOf<String>()
+        assertNull(price(type = "SELF", warns = warns))
+        assertNull(price(type = null, warns = warns))
+        assertNull(price(type = "ITEM", cost = "DIAMOND", amount = 0, warns = warns))
+        assertNull(price(type = "ITEM", cost = null, amount = 1, warns = warns))
+        assertNull(price(type = "XP", cost = "hearts", amount = 1, warns = warns))
+        assertNull(price(type = "ITEM", cost = "DIRT", amount = 1, warns = warns)) // not in `known`
+        assertNull(price(type = "ITEM", cost = "other:thing", amount = 1, warns = warns))
+        assertEquals(7, warns.size)
+    }
 }

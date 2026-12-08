@@ -144,7 +144,7 @@ class ConfigDefaultsTest {
         for (old in listOf("bluemap", "dynmap", "squaremap", "pl3xmap", "bedrock")) {
             assertTrue(lines.none { it == "$old:" }, "$old: should live under integrations: now")
         }
-        assertEquals(23, top("config_version").toInt())
+        assertEquals(24, top("config_version").toInt())
     }
 
     // 1.6.0 menu click limit
@@ -186,6 +186,26 @@ class ConfigDefaultsTest {
     }
 
     @Test
+    fun skinsCostWhatTheirPacksSayByDefault() {
+        assertEquals("false", nested("skins_all_price", "enabled"))
+        assertEquals("ITEM", nested("skins_all_price", "cost_type"))
+        assertEquals("DIAMOND", nested("skins_all_price", "cost"))
+        assertEquals("1", nested("skins_all_price", "amount"))
+    }
+
+    @Test
+    fun thePlatformBlocksLiveInTheOverridesFolder() {
+        assertEquals("overrides/platform_replace_blocks.yml", top("platform_replace_blocks"))
+        val file = File("src/main/resources/overrides/platform_replace_blocks.yml")
+        assertTrue(file.isFile, "the bundled overrides/platform_replace_blocks.yml is missing")
+        val blocks = file.readLines().dropWhile { it != "blocks:" }.drop(1)
+            .filter { it.trim().startsWith("- ") }.map { it.trim().removePrefix("- ").trim() }
+        assertTrue(blocks.size > 100, "only ${blocks.size} blocks in the bundled list")
+        for (name in listOf("AIR", "WATER", "LAVA", "COBWEB", "OAK_TRAPDOOR")) assertTrue(name in blocks, "$name is missing")
+        assertEquals(blocks.size, blocks.toSet().size, "a block is listed twice")
+    }
+
+    @Test
     fun ownersMayTransferTheirWaystones() {
         assertEquals("true", top("owner_transfer"))
     }
@@ -211,9 +231,9 @@ class ConfigDefaultsTest {
     }
 
     @Test
-    fun theUpdateCheckerOnlyTellsAdminsByDefault() {
+    fun theUpdateCheckerDownloadsNewVersionsByDefault() {
         assertEquals("true", nested("update", "enabled"))
-        assertEquals("false", nested("update", "download"))
+        assertEquals("true", nested("update", "download"))
     }
 
     @Test

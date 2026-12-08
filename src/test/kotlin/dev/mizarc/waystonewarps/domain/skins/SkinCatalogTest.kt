@@ -45,4 +45,28 @@ class SkinCatalogTest {
         assertEquals("F", c.creationSkinForBase("stone")!!.key)
         assertNull(c.creationSkinForBase("OAK_LOG"))
     }
+
+    @Test
+    fun withCostGivesEverySkinTheOnePriceAndKeepsEverythingElse() {
+        val paid = skin("P", "a", SkinCost(SkinCostType.ITEM, "minecraft:oak_log", 3.0))
+        val diamond = SkinCost(SkinCostType.ITEM, "minecraft:diamond", 1.0)
+        val c = SkinCatalog(listOf(pack("a", paid, skin("S", "a")))).withCost(diamond)
+        assertEquals(listOf("P", "S"), c.skins.map { it.key })
+        assertTrue(c.skins.all { it.cost == diamond })
+        assertEquals(paid.blocks, c.get("P")!!.blocks)
+        assertEquals(paid.icon, c.get("P")!!.icon)
+        assertNull(c.selfSkinForBlock("STONE")) // nothing is SELF any more: slab lookups use the base catalog
+    }
+
+    @Test
+    fun creationUsesTheMainBlockOnlyWhenTheSkinHasAMainSlot() {
+        val old = Skin("OLD", "a", null, listOf("A", "B", "C", "D", "E"), "A", SkinCost.self("A"))
+        val main = Skin("MAIN", "a", null, listOf("A", "B", "C", "D", "E"), "B", SkinCost.self("B"), mainSlot = 1)
+        val c = SkinCatalog(listOf(pack("a", old, main)))
+        assertEquals("OLD", c.creationSkinForBase("C")!!.key) // third block, as before
+        assertEquals("MAIN", c.creationSkinForBase("b")!!.key)
+        assertNull(c.creationSkinForBase("A"))
+        assertEquals("A", old.ownBlock)
+        assertEquals("B", main.ownBlock)
+    }
 }

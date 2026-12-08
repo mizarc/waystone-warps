@@ -84,4 +84,38 @@ class SkinPackParserTest {
         assertEquals(SkinCost.FREE, pack.skins.single().cost)
         assertTrue(w.single().startsWith("skin 'A':"))
     }
+
+    @Test
+    fun mainSlotMakesTheMainBlockTheIconAndTheSelfCost() {
+        val raw = mapOf("main_slot" to "2", "skins" to mapOf("A" to mapOf("blocks" to five)))
+        val skin = parse(raw)!!.skins.single()
+        assertEquals(1, skin.mainSlot)
+        assertEquals("LODESTONE", skin.icon)
+        assertEquals(SkinCost.self("LODESTONE"), skin.cost)
+        assertEquals("LODESTONE", skin.ownBlock)
+    }
+
+    @Test
+    fun withoutMainSlotTheFirstBlockIsStillTheOwnBlock() {
+        val skin = parse(mapOf("skins" to mapOf("A" to mapOf("blocks" to five))))!!.skins.single()
+        assertNull(skin.mainSlot)
+        assertEquals("STONE", skin.icon)
+        assertEquals(SkinCost.self("STONE"), skin.cost)
+    }
+
+    @Test
+    fun aSkinsOwnMainSlotBeatsThePacks() {
+        val raw = mapOf("main_slot" to 2, "skins" to mapOf("A" to mapOf("blocks" to five, "main_slot" to 4)))
+        assertEquals(3, parse(raw)!!.skins.single().mainSlot)
+        assertEquals("STONE_BRICKS", parse(raw)!!.skins.single().ownBlock)
+    }
+
+    @Test
+    fun aBadMainSlotIsWarnedAboutAndIgnored() {
+        val w = mutableListOf<String>()
+        val raw = mapOf("main_slot" to "9", "skins" to mapOf("A" to mapOf("blocks" to five, "main_slot" to "x")))
+        val skin = parse(raw, w)!!.skins.single()
+        assertNull(skin.mainSlot)
+        assertEquals(2, w.size)
+    }
 }

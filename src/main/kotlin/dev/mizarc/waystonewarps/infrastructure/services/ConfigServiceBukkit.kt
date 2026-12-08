@@ -5,6 +5,9 @@ import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.ExtraCostScaleMode
 import dev.mizarc.waystonewarps.application.services.TeleportCostSettings
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.CostType
+import dev.mizarc.waystonewarps.domain.skins.SkinCost
+import dev.mizarc.waystonewarps.domain.skins.SkinCostParser
+import org.bukkit.Material
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.FileConfiguration
 
@@ -128,8 +131,16 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
         return configFile.getBoolean("extra_warp_cost_menu", true)
     }
 
+    /** Where the platform blocks are read from when config.yml points at a file (see [PlatformBlocksFile]). */
+    @Volatile
+    var platformBlocksFile: PlatformBlocksFile? = null
+
     override fun getPlatformReplaceBlocks(): Set<String> {
-        return configFile.getStringList("platform_replace_blocks").toSet()
+        // An old config.yml still holds the list itself; a new one names a file
+        if (configFile.isList("platform_replace_blocks")) {
+            return configFile.getStringList("platform_replace_blocks").toSet()
+        }
+        return platformBlocksFile?.blocks.orEmpty()
     }
 
     override fun getDefaultSkin(): String {
@@ -236,6 +247,17 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
 
     override fun bossBarEnabled(): Boolean {
         return configFile.getBoolean("boss_bar_enabled", false)
+    }
+
+    override fun getAllSkinsPrice(): SkinCost? {
+        val section = configFile.getConfigurationSection("skins_all_price") ?: return null
+        return SkinCostParser.parseAllPrice(
+            enabled = section.getBoolean("enabled", false),
+            costType = section.getString("cost_type"),
+            cost = section.getString("cost"),
+            amount = section.get("amount"),
+            isItem = { name -> Material.getMaterial(name)?.let { it.isItem && !it.isAir } == true }
+        )
     }
 
     override fun isOwnerTransferEnabled(): Boolean = configFile.getBoolean("owner_transfer", true)

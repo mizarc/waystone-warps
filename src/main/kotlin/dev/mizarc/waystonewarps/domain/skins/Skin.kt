@@ -28,8 +28,21 @@ data class Skin(
     val cost: SkinCost,
     val tags: List<String> = emptyList(),
     /** Sounds and particles played when somebody is teleported to a waystone with this skin. */
-    val effects: SkinEffects = SkinEffects.NONE
-)
+    val effects: SkinEffects = SkinEffects.NONE,
+    /**
+     * Which of the five blocks (0-based) is the skin's MAIN block: the full block at the lodestone spot. When set, that
+     * block is what the skin is known by: its default icon and name, what a SELF skin costs, and the block under the
+     * lodestone that builds it. Null keeps the original rules (first block for icon, name and cost; third block for
+     * building), so packs written before `main_slot` existed behave as they always did.
+     */
+    val mainSlot: Int? = null
+) {
+    /** The block the skin is known by: its default icon, name and SELF cost. */
+    val ownBlock: String get() = blocks.getOrElse(mainSlot ?: 0) { blocks.firstOrNull().orEmpty() }
+
+    /** The block under a lodestone that builds this skin by hand. */
+    val creationBlock: String get() = blocks.getOrElse(mainSlot ?: 2) { blocks.firstOrNull().orEmpty() }
+}
 
 data class SkinPack(
     val id: String,

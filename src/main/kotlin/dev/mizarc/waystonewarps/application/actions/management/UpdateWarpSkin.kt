@@ -11,7 +11,6 @@ import dev.mizarc.waystonewarps.application.services.PendingRefunds
 import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
 import dev.mizarc.waystonewarps.application.services.StructureBuilderService
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
-import dev.mizarc.waystonewarps.domain.skins.SkinCatalog
 import dev.mizarc.waystonewarps.domain.skins.SkinCost
 import dev.mizarc.waystonewarps.domain.skins.SkinCostType
 import dev.mizarc.waystonewarps.domain.warps.Warp
@@ -28,6 +27,12 @@ import java.util.UUID
  * A waystone still on a SELF skin with nothing recorded (its first skin, or one set before costs existed) refunds one
  * of that skin's block to the player changing it, which is the original swap behaviour. A change made for free in
  * creative mode records [PaidCosts.NOTHING], so a later swap refunds nothing.
+ *
+ * `skins_all_price` (see [SkinCatalogSource.catalog]): while it is on every skin costs that one price, charged
+ * and recorded like any other payment, so it is refunded when the skin is changed whether or not the option has been
+ * switched off since. When the price is FREE, a skin that would have cost something is recorded as [PaidCosts.NOTHING],
+ * never as "nothing recorded", so it is not refunded later (not even as a SELF skin). What was really paid for the
+ * OLD skin is refunded as always, because that comes from what was recorded when it was paid, not from today's prices.
  */
 class UpdateWarpSkin(
     private val warpRepository: WarpRepository,
@@ -50,6 +55,8 @@ class UpdateWarpSkin(
         if (skin.key == warp.block) return UpdateWarpSkinResult.Unchanged
         if (viaSlab && skin.cost.menuOnly) return UpdateWarpSkinResult.MenuOnly
 
+        // The skin as written in its pack, to know whether a FREE `skins_all_price` waived a price here
+        val waived = skin.cost.isFree && skinCatalogSource.baseCatalog.get(skinKey)?.cost?.isFree == false
         val price = if (free) null else SkinCosts.toPayment(skin.cost)
         var paid: PaymentCost? = null
         if (price != null) {
@@ -57,10 +64,13 @@ class UpdateWarpSkin(
         }
 
         val oldWarp = warp.copy()
-        val oldPaid = if (free) null else previousPayment(oldWarp, catalog)
+        val oldPaid = if (free) null else previousPayment(oldWarp)
         val oldPayer = PaidCosts.payerOf(oldWarp.skinPaidCost) ?: playerId
         warp.block = skin.key
-        warp.skinPaidCost = if (free) PaidCosts.NOTHING else paid?.let { PaidCosts.encode(it, playerId) }
+        warp.skinPaidCost = when {
+            free || waived -> PaidCosts.NOTHING
+            else -> paid?.let { PaidCosts.encode(it, playerId) }
+        }
         try {
             warpRepository.update(warp)
         } catch (e: Exception) {
@@ -96,10 +106,12 @@ class UpdateWarpSkin(
         }
     }
 
-    private fun previousPayment(old: Warp, catalog: SkinCatalog): PaymentCost? {
+    private fun previousPayment(old: Warp): PaymentCost? {
         if (old.skinPaidCost == PaidCosts.NOTHING) return null
         PaidCosts.decode(old.skinPaidCost)?.let { return it }
-        val oldSkin = catalog.get(old.block) ?: return null
+        // The pack's own cost: with `skins_all_price` on, today's catalog shows every skin at one price, which says nothing
+        // about what a waystone with no record was set up with
+        val oldSkin = skinCatalogSource.baseCatalog.get(old.block) ?: return null
         return if (oldSkin.cost.type == SkinCostType.SELF) SkinCosts.toPayment(oldSkin.cost) else null
     }
 }

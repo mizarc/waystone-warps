@@ -87,7 +87,7 @@ object SkinSearch {
     private fun contains(field: String, query: SkinQuery): Boolean =
         field.isNotEmpty() && query.tokens.all { it in field }
 
-    private fun skinName(skin: Skin): String = normalize(skin.name ?: skin.blocks.firstOrNull().orEmpty())
+    private fun skinName(skin: Skin): String = normalize(skin.name ?: skin.ownBlock)
 
     private fun skinFields(skin: Skin): List<Pair<Int, List<String>>> = listOf(
         NAME to listOf(skinName(skin)),

@@ -2,7 +2,7 @@
 # Menu icons are in icons.yml. To change any text, copy a file from lang/defaults to lang/overrides.
 
 # Used to update this file between versions. Leave it alone.
-config_version: 23
+config_version: 24
 
 # Language file to use: EN or ZH_CN.
 plugin_language: EN
@@ -14,8 +14,8 @@ update:
   enabled: true
   # Any github.com/<owner>/<repo>/releases link. Only use a repo you trust, since its jar will run on your server.
   url: "https://github.com/storgephobia/waystones/releases"
-  # Download new versions on their own. false just tells admins.
-  download: false
+  # Download new versions on their own (they install on the next restart). false just tells admins.
+  download: true
   # Hours between checks, 1 to 168.
   check_hours: 12
   # Tell players with waystonewarps.admin.update when they join.
@@ -150,6 +150,19 @@ skin_packs:
 # Skin shown when a waystone's own skin no longer exists. It has to be in one of the packs above. If it isn't,
 # smooth stone is used. The waystone keeps its saved skin, so it looks right again if the skin comes back.
 default_waystone_skin: SMOOTH_STONE
+# Make every skin cost the same one price, whatever the skin packs say. You can switch it on and off at any time
+# (/ww reload). It only changes what players pay from now on: what a player really paid for their current skin is
+# still refunded when they change it, whatever the price is today. While it is on (and not FREE) skins are paid for in
+# the menu: shift-right-clicking the slab with a block does nothing. If the values below are wrong, the skin packs'
+# own prices stay and the startup check says so.
+skins_all_price:
+  enabled: false
+  # FREE (every skin is free), ITEM, XP or MONEY. The same as cost_type in a skin pack, except SELF.
+  cost_type: ITEM
+  # ITEM: the item, like DIAMOND or minecraft:diamond. XP: level or experience. MONEY: not used.
+  cost: DIAMOND
+  # How many items, levels or points (MONEY: the amount). Above 0.
+  amount: 1
 
 # ---------- Admin tools ----------
 # Audit log: who created, broke, moved, renamed, locked, re-skinned, transferred or removed a waystone, and co-owner
@@ -370,150 +383,7 @@ database:
     import_from_sqlite: true
 
 # ---------- Advanced ----------
-# Blocks swapped for a solid platform when someone teleports in. Add anything players could fall through if a
-# waystone's spot is off.
-platform_replace_blocks:
-  - AIR
-  - WATER
-  - LAVA
-  - POWDER_SNOW
-  - STRING
-  - TRIPWIRE_HOOK
-  - LEVER
-  - LADDER
-  - BIG_DRIPLEAF
-  - COBWEB
-  - MAGMA_BLOCK
-  - IRON_TRAPDOOR
-  - OAK_TRAPDOOR
-  - SPRUCE_TRAPDOOR
-  - BIRCH_TRAPDOOR
-  - JUNGLE_TRAPDOOR
-  - ACACIA_TRAPDOOR
-  - CHERRY_TRAPDOOR
-  - DARK_OAK_TRAPDOOR
-  - PALE_OAK_TRAPDOOR
-  - MANGROVE_TRAPDOOR
-  - BAMBOO_TRAPDOOR
-  - CRIMSON_TRAPDOOR
-  - WARPED_TRAPDOOR
-  - COPPER_TRAPDOOR
-  - EXPOSED_COPPER_TRAPDOOR
-  - WEATHERED_COPPER_TRAPDOOR
-  - OXIDIZED_COPPER_TRAPDOOR
-  - WAXED_COPPER_TRAPDOOR
-  - WAXED_EXPOSED_COPPER_TRAPDOOR
-  - WAXED_WEATHERED_COPPER_TRAPDOOR
-  - WAXED_OXIDIZED_COPPER_TRAPDOOR
-  - OAK_SIGN
-  - SPRUCE_SIGN
-  - BIRCH_SIGN
-  - JUNGLE_SIGN
-  - ACACIA_SIGN
-  - CHERRY_SIGN
-  - DARK_OAK_SIGN
-  - PALE_OAK_SIGN
-  - MANGROVE_SIGN
-  - BAMBOO_SIGN
-  - CRIMSON_SIGN
-  - WARPED_SIGN
-  - OAK_WALL_SIGN
-  - SPRUCE_WALL_SIGN
-  - BIRCH_WALL_SIGN
-  - ACACIA_WALL_SIGN
-  - CHERRY_WALL_SIGN
-  - JUNGLE_WALL_SIGN
-  - DARK_OAK_WALL_SIGN
-  - PALE_OAK_WALL_SIGN
-  - MANGROVE_WALL_SIGN
-  - BAMBOO_WALL_SIGN
-  - OAK_HANGING_SIGN
-  - SPRUCE_HANGING_SIGN
-  - BIRCH_HANGING_SIGN
-  - JUNGLE_HANGING_SIGN
-  - ACACIA_HANGING_SIGN
-  - CHERRY_HANGING_SIGN
-  - DARK_OAK_HANGING_SIGN
-  - PALE_OAK_HANGING_SIGN
-  - MANGROVE_HANGING_SIGN
-  - BAMBOO_HANGING_SIGN
-  - CRIMSON_HANGING_SIGN
-  - WARPED_HANGING_SIGN
-  - OAK_WALL_HANGING_SIGN
-  - SPRUCE_WALL_HANGING_SIGN
-  - BIRCH_WALL_HANGING_SIGN
-  - ACACIA_WALL_HANGING_SIGN
-  - CHERRY_WALL_HANGING_SIGN
-  - JUNGLE_WALL_HANGING_SIGN
-  - DARK_OAK_WALL_HANGING_SIGN
-  - PALE_OAK_WALL_HANGING_SIGN
-  - MANGROVE_WALL_HANGING_SIGN
-  - CRIMSON_WALL_HANGING_SIGN
-  - WARPED_WALL_HANGING_SIGN
-  - BAMBOO_WALL_HANGING_SIGN
-  - TORCH
-  - WALL_TORCH
-  - SOUL_TORCH
-  - SOUL_WALL_TORCH
-  - REDSTONE_TORCH
-  - REDSTONE_WALL_TORCH
-  - CAMPFIRE
-  - SOUL_CAMPFIRE
-  - WHITE_BANNER
-  - ORANGE_BANNER
-  - MAGENTA_BANNER
-  - LIGHT_BLUE_BANNER
-  - YELLOW_BANNER
-  - LIME_BANNER
-  - PINK_BANNER
-  - GRAY_BANNER
-  - LIGHT_GRAY_BANNER
-  - CYAN_BANNER
-  - PURPLE_BANNER
-  - BLUE_BANNER
-  - BROWN_BANNER
-  - GREEN_BANNER
-  - RED_BANNER
-  - BLACK_BANNER
-  - WHITE_WALL_BANNER
-  - ORANGE_WALL_BANNER
-  - MAGENTA_WALL_BANNER
-  - LIGHT_BLUE_WALL_BANNER
-  - YELLOW_WALL_BANNER
-  - LIME_WALL_BANNER
-  - PINK_WALL_BANNER
-  - GRAY_WALL_BANNER
-  - LIGHT_GRAY_WALL_BANNER
-  - CYAN_WALL_BANNER
-  - PURPLE_WALL_BANNER
-  - BLUE_WALL_BANNER
-  - BROWN_WALL_BANNER
-  - GREEN_WALL_BANNER
-  - RED_WALL_BANNER
-  - BLACK_WALL_BANNER
-  - OAK_FENCE_GATE
-  - SPRUCE_FENCE_GATE
-  - BIRCH_FENCE_GATE
-  - JUNGLE_FENCE_GATE
-  - ACACIA_FENCE_GATE
-  - CHERRY_FENCE_GATE
-  - DARK_OAK_FENCE_GATE
-  - PALE_OAK_FENCE_GATE
-  - MANGROVE_FENCE_GATE
-  - BAMBOO_FENCE_GATE
-  - CRIMSON_FENCE_GATE
-  - WARPED_FENCE_GATE
-  - STONE_BUTTON
-  - POLISHED_BLACKSTONE_BUTTON
-  - OAK_BUTTON
-  - SPRUCE_BUTTON
-  - BIRCH_BUTTON
-  - JUNGLE_BUTTON
-  - ACACIA_BUTTON
-  - CHERRY_BUTTON
-  - DARK_OAK_BUTTON
-  - PALE_OAK_BUTTON
-  - MANGROVE_BUTTON
-  - BAMBOO_BUTTON
-  - CRIMSON_BUTTON
-  - WARPED_BUTTON
+# Blocks swapped for a solid platform when someone teleports in. The list lives in its own file to keep this one
+# short: a path inside the plugin folder, written the first time if missing. Edit the file, then /ww reload.
+# (A list written directly here, as older versions had it, still works.)
+platform_replace_blocks: "overrides/platform_replace_blocks.yml"
