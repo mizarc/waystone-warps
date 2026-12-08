@@ -135,7 +135,7 @@ class ConfigDefaultsTest {
     @Test
     fun theOtherIntegrationsAreOnByDefault() {
         assertEquals("true", integrationValue("bedrock", "forms_enabled"))
-        for (name in listOf("vault", "towny", "multiverse_inventories")) assertEquals("true", integrationValue(name, "enabled"), name)
+        for (name in listOf("vault", "towny", "multiverse_inventories", "worldguard")) assertEquals("true", integrationValue(name, "enabled"), name)
     }
 
     @Test
@@ -143,7 +143,7 @@ class ConfigDefaultsTest {
         for (old in listOf("bluemap", "dynmap", "squaremap", "pl3xmap", "bedrock")) {
             assertTrue(lines.none { it == "$old:" }, "$old: should live under integrations: now")
         }
-        assertEquals(20, top("config_version").toInt())
+        assertEquals(22, top("config_version").toInt())
     }
 
     // 1.6.0 menu click limit
@@ -172,6 +172,21 @@ class ConfigDefaultsTest {
     fun usageStatisticsAreOnAndSavedEveryFiveMinutes() {
         assertEquals("true", top("usage_stats"))
         assertEquals(300, top("usage_flush_seconds").toInt())
+    }
+
+    @Test
+    fun newCoOwnersStartWithEveryPermissionAndMetricsAreOn() {
+        assertEquals(
+            listOf("ACCESS", "PLAYERS", "RENAME", "ICON", "SKIN", "GROUP", "MOVE"),
+            lines.dropWhile { !it.startsWith("coowner_default_permissions:") }.drop(1)
+                .takeWhile { it.trim().startsWith("- ") }.map { it.trim().removePrefix("- ").trim() }
+        )
+        assertEquals("true", nested("metrics", "enabled"))
+    }
+
+    @Test
+    fun ownersMayTransferTheirWaystones() {
+        assertEquals("true", top("owner_transfer"))
     }
 
     @Test

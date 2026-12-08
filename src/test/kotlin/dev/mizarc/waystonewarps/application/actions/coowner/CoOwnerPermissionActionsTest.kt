@@ -189,4 +189,52 @@ class CoOwnerPermissionActionsTest {
         assertFalse(UpdateWarpIcon(repo, effects, coOwners).execute(helper, warp.id, "DIAMOND").isSuccess)
         assertFalse(ToggleWhitelist(TestWhitelists(), repo, coOwners).execute(helper, warp.id, target).isSuccess)
     }
+
+    // ---- what a new co-owner starts with (coowner_default_permissions)
+
+    private fun appoint(start: CoOwnerPermissions?): CoOwnerResult {
+        val discoveries = dev.mizarc.waystonewarps.application.TestDiscoveries()
+        discoveries.add(dev.mizarc.waystonewarps.domain.discoveries.Discovery(warp.id, helper, java.time.Instant.now()))
+        val add = if (start == null) AddCoOwner(coOwners, repo, discoveries)
+        else AddCoOwner(coOwners, repo, discoveries, defaultPermissions = { start })
+        return add.execute(owner, warp.id, helper)
+    }
+
+    @Test
+    fun withoutTheOptionANewCoOwnerHasEverything() {
+        assertEquals(CoOwnerResult.SUCCESS, appoint(null))
+        assertEquals(CoOwnerPermissions.ALL, get.execute(warp.id, helper))
+    }
+
+    @Test
+    fun aNewCoOwnerStartsWithTheConfiguredPermissions() {
+        val start = CoOwnerPermissions.of(CoOwnerPermission.RENAME, CoOwnerPermission.ICON)
+        assertEquals(CoOwnerResult.SUCCESS, appoint(start))
+        assertEquals(start, get.execute(warp.id, helper))
+        assertTrue(coOwners.hasPermission(warp.id, helper, CoOwnerPermission.RENAME))
+        assertFalse(coOwners.hasPermission(warp.id, helper, CoOwnerPermission.MOVE))
+    }
+
+    @Test
+    fun anEmptyConfiguredListStartsWithNothing() {
+        assertEquals(CoOwnerResult.SUCCESS, appoint(CoOwnerPermissions.NONE))
+        assertEquals(CoOwnerPermissions.NONE, get.execute(warp.id, helper))
+        assertTrue(coOwners.isCoOwner(warp.id, helper))
+    }
+
+    @Test
+    fun reappointingGivesTheCurrentDefaultsNotTheOldOnes() {
+        assertEquals(CoOwnerResult.SUCCESS, appoint(CoOwnerPermissions.of(CoOwnerPermission.ICON)))
+        coOwners.revoke(warp.id, helper)
+        assertEquals(CoOwnerResult.SUCCESS, appoint(CoOwnerPermissions.of(CoOwnerPermission.GROUP)))
+        assertEquals(CoOwnerPermissions.of(CoOwnerPermission.GROUP), get.execute(warp.id, helper))
+    }
+
+    @Test
+    fun changingTheDefaultsLeavesExistingCoOwnersAlone() {
+        val existing = UUID.randomUUID()
+        coOwners.grant(warp.id, existing)
+        appoint(CoOwnerPermissions.NONE)
+        assertEquals(CoOwnerPermissions.ALL, get.execute(warp.id, existing))
+    }
 }

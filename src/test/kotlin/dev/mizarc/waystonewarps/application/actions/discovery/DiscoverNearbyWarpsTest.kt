@@ -25,8 +25,10 @@ class DiscoverNearbyWarpsTest {
     private val whitelists = TestWhitelists()
     private val coOwners = TestCoOwners()
     private val effects = TestWorldEffects()
+    private var regionAllows = true
     private val action = DiscoverNearbyWarps(
-        warps, discoveries, whitelists, coOwners, DiscoverWarp(discoveries, effects)
+        warps, discoveries, whitelists, coOwners, DiscoverWarp(discoveries, effects),
+        canDiscover = { _, _ -> regionAllows }
     )
 
     private fun waystone(x: Int, access: WarpAccess = WarpAccess.PUBLIC, inWorld: UUID = world, by: UUID = owner) =
@@ -49,6 +51,16 @@ class DiscoverNearbyWarpsTest {
         waystone(2, inWorld = UUID.randomUUID())
         assertTrue(walk().isEmpty())
         assertTrue(discoveries.discoveries.isEmpty())
+    }
+
+    @Test
+    fun aRegionThatForbidsDiscoveryKeepsTheWaystoneUndiscoveredUntilItAllowsIt() {
+        val near = waystone(5)
+        regionAllows = false
+        assertTrue(walk().isEmpty())
+        assertTrue(discoveries.discoveries.isEmpty())
+        regionAllows = true
+        assertEquals(listOf(near), walk())
     }
 
     @Test

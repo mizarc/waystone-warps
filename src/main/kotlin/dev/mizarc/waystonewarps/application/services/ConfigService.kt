@@ -77,6 +77,16 @@ interface ConfigService {
      */
     fun isUsageStatsEnabled(): Boolean = true
 
+    /**
+     * What a co-owner may do right after the owner appoints them (`coowner_default_permissions`). Existing co-owners
+     * are never changed by it. Everything when the option is missing, which is how co-owners worked before it existed.
+     */
+    fun getCoOwnerDefaultPermissions(): dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions =
+        dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions.ALL
+
+    /** Whether an owner may give a waystone to another player from the menu (`owner_transfer`). */
+    fun isOwnerTransferEnabled(): Boolean = true
+
     /** Seconds between saves of the usage counters (`usage_flush_seconds`, 30 to 3600). Read once at startup. */
     fun getUsageFlushSeconds(): Int = 300
 

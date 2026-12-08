@@ -1,5 +1,7 @@
 package dev.mizarc.waystonewarps.infrastructure.config
 
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
+import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions
 import java.util.Locale
 
 /**
@@ -83,6 +85,20 @@ object ConfigValidator {
         checkEnum("database.type", databaseTypes, "SQLITE")
         for (world in input.childKeys("teleport_cost_worlds")) {
             checkEnum("teleport_cost_worlds.$world.type", costTypes, "the default cost type")
+        }
+
+        // Co-owner starting permissions
+        val startNames = input.get("coowner_default_permissions")
+        if (startNames != null) {
+            if (startNames !is List<*>) {
+                problems += "coowner_default_permissions must be a list of permission names, so all permissions are used"
+            } else {
+                val unknown = CoOwnerPermissions.fromNames(startNames.map { it.toString() }).unknown
+                if (unknown.isNotEmpty()) {
+                    problems += "coowner_default_permissions has unknown names (${unknown.joinToString(", ")}) that are ignored; " +
+                        "use ${CoOwnerPermission.entries.joinToString(", ") { it.name }}"
+                }
+            }
         }
 
         // Numbers that get clamped

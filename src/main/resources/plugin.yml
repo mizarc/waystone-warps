@@ -3,7 +3,7 @@ version: 0.0.0-PLACEHOLDER
 api-version: '1.21'
 folia-supported: true
 main: dev.mizarc.waystonewarps.WaystoneWarps
-softdepend: [Towny, BlueMap, dynmap, squaremap, Pl3xMap, Geyser-Spigot, floodgate, Vault, Multiverse-Inventories]
+softdepend: [Towny, BlueMap, dynmap, squaremap, Pl3xMap, Geyser-Spigot, floodgate, Vault, Multiverse-Inventories, WorldGuard]
 libraries:
   - org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0
   - org.jetbrains.kotlin:kotlin-stdlib:2.3.0
@@ -32,6 +32,7 @@ permissions:
       waystonewarps.bypass.break: true
       waystonewarps.bypass.private_access: true
       waystonewarps.bypass.cost: true
+      waystonewarps.bypass.region: true
       waystonewarps.create: true
 
   waystonewarps.create:
@@ -76,6 +77,10 @@ permissions:
 
   waystonewarps.bypass.cost:
     description: Can teleport without paying waystone costs
+    default: op
+
+  waystonewarps.bypass.region:
+    description: Ignores the WorldGuard waystone flags (waystone-create, waystone-use, waystone-discover)
     default: op
 
   waystonewarps.admin.global_warp:

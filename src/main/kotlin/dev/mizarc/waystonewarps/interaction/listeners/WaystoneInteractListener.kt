@@ -34,12 +34,15 @@ import org.bukkit.event.block.BlockPlaceEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.ItemStack
+import dev.mizarc.waystonewarps.application.services.RegionFlag
+import dev.mizarc.waystonewarps.application.services.RegionRules
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 class WaystoneInteractListener(private val configService: ConfigService): Listener, KoinComponent {
     private val getWarpAtPosition: GetWarpAtPosition by inject()
     private val discoverWarp: DiscoverWarp by inject()
+    private val regionRules: RegionRules by inject()
     private val getWhitelistedPlayers: GetWhitelistedPlayers by inject()
     private val listCoOwners: ListCoOwners by inject()
     private val isValidWarpBase: IsValidWarpBase by inject()
@@ -125,6 +128,15 @@ class WaystoneInteractListener(private val configService: ConfigService): Listen
                 // Check if player has permission to discover warps
                 if (!player.hasPermission("waystonewarps.discover")) {
                     player.sendActionBar(Component.text("You don't have permission to discover warps").color(PrimaryColourPalette.FAILED.color))
+                    return
+                }
+
+                // A region (WorldGuard flag waystone-discover) can forbid discovering waystones inside it
+                if (!regionRules.allows(RegionFlag.DISCOVER, player.uniqueId, warp.worldId, warp.position.x, warp.position.y, warp.position.z)) {
+                    player.sendActionBar(
+                        Component.text(localizationProvider.get(player.uniqueId, LocalizationKeys.CONDITION_REGION_DENIED))
+                            .color(PrimaryColourPalette.FAILED.color)
+                    )
                     return
                 }
 

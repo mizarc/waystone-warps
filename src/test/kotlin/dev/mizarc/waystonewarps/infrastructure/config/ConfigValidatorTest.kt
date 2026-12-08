@@ -134,4 +134,16 @@ class ConfigValidatorTest {
         assertTrue(problems.any { "teleport_cost_worlds" in it && "Venus" in it })
         assertTrue(run(values, sections, worlds = null).isEmpty())
     }
+
+    @Test
+    fun coOwnerStartingPermissionsAreCheckedByName() {
+        assertTrue(run(mapOf("coowner_default_permissions" to listOf("rename", "ICON"))).isEmpty())
+        assertTrue(run(mapOf("coowner_default_permissions" to emptyList<String>())).isEmpty())
+        val unknown = run(mapOf("coowner_default_permissions" to listOf("RENAME", "FLY")))
+        assertEquals(1, unknown.size)
+        assertTrue("FLY" in unknown[0] && "MOVE" in unknown[0])
+        val notAList = run(mapOf("coowner_default_permissions" to "RENAME"))
+        assertEquals(1, notAList.size)
+        assertTrue("list" in notAList[0])
+    }
 }

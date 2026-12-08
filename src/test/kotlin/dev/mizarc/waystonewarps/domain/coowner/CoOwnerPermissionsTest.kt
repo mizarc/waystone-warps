@@ -86,4 +86,18 @@ class CoOwnerPermissionsTest {
         assertEquals(CoOwnerPermissions.NONE, CoOwnerPermissions.fromStored(128))
         assertEquals(CoOwnerPermissions.NONE, CoOwnerPermissions.fromStored(0), "a stored 0 is a real choice: nothing allowed")
     }
+
+    @Test
+    fun namesFromTheConfigAreMatchedWithoutCaseAndUnknownOnesAreReturned() {
+        val parsed = CoOwnerPermissions.fromNames(listOf("rename", " Icon ", "FLY", "", "move"))
+        assertEquals(CoOwnerPermissions.of(CoOwnerPermission.RENAME, CoOwnerPermission.ICON, CoOwnerPermission.MOVE), parsed.permissions)
+        assertEquals(listOf("FLY"), parsed.unknown)
+    }
+
+    @Test
+    fun anEmptyListOfNamesIsNoPermissionsAndAllMeansEverything() {
+        assertEquals(CoOwnerPermissions.NONE, CoOwnerPermissions.fromNames(emptyList()).permissions)
+        assertEquals(CoOwnerPermissions.ALL, CoOwnerPermissions.fromNames(listOf("all")).permissions)
+        assertEquals(CoOwnerPermissions.ALL, CoOwnerPermissions.fromNames(CoOwnerPermission.entries.map { it.name }).permissions)
+    }
 }

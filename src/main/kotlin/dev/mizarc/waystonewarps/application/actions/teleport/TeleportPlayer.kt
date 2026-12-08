@@ -120,7 +120,8 @@ class TeleportPlayer(private val teleportationService: TeleportationService,
             TeleportResult.WORLD_NOT_FOUND -> onWorldNotFound()
             TeleportResult.LOCKED -> onLocked()
             TeleportResult.FAILED -> onFailure()
-            TeleportResult.PERMISSION_DENIED -> onPermissionDenied()
+            // Reported with the permission message: from the player's side the region says no
+            TeleportResult.PERMISSION_DENIED, TeleportResult.REGION_DENIED -> onPermissionDenied()
             TeleportResult.INTERWORLD_PERMISSION_DENIED -> onInterworldPermissionDenied()
             TeleportResult.ON_COOLDOWN -> {
                 val cooldownSeconds = playerAttributeService.getTeleportCooldown(playerId)

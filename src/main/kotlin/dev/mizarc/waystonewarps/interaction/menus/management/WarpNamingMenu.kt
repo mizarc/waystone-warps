@@ -149,6 +149,7 @@ class WarpNamingMenu(
             }
             is CreateWarpResult.LimitExceeded -> onProblem(text(LocalizationKeys.CONDITION_NAMING_LIMIT), false)
             is CreateWarpResult.WorldDisabled -> onProblem(text(LocalizationKeys.CONDITION_NAMING_WORLD_DISABLED), false)
+            is CreateWarpResult.RegionDenied -> onProblem(text(LocalizationKeys.CONDITION_REGION_DENIED), false)
             is CreateWarpResult.NameAlreadyExists -> onProblem(text(LocalizationKeys.CONDITION_NAMING_EXISTING, typedName), true)
             is CreateWarpResult.NameCannotBeBlank -> onProblem(text(LocalizationKeys.CONDITION_NAMING_BLANK), true)
             is CreateWarpResult.CannotAfford -> onProblem(text(

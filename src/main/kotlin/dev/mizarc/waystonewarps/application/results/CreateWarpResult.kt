@@ -14,6 +14,9 @@ sealed class CreateWarpResult {
     /** Waystones are switched off in this world (config `disabled_worlds`). Nothing was created or charged. */
     data object WorldDisabled : CreateWarpResult()
 
+    /** A region rule (WorldGuard flag `waystone-create`) forbids waystones here. Nothing was created or charged. */
+    data object RegionDenied : CreateWarpResult()
+
     /** The waystone costs items, and the player has to hand them over first. Nothing was created. */
     data class PaymentRequired(val cost: PaymentCost) : CreateWarpResult()
 

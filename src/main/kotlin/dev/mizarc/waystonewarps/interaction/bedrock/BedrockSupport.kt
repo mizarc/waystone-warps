@@ -27,6 +27,9 @@ object BedrockSupport {
     @Volatile
     private var floodgateAvailable = false
 
+    /** True when Geyser or Floodgate was found and forms are on. Plain memory read, safe from any thread. */
+    val formsActive: Boolean get() = geyserAvailable || floodgateAvailable
+
     /**
      * Works out which Bedrock APIs are available. Call once while the plugin enables.
      */

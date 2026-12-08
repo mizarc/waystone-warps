@@ -20,7 +20,9 @@ class DiscoverNearbyWarps(
     private val discoveryRepository: DiscoveryRepository,
     private val whitelistRepository: WhitelistRepository,
     private val coOwnerRepository: CoOwnerRepository,
-    private val discoverWarp: DiscoverWarp
+    private val discoverWarp: DiscoverWarp,
+    /** A region rule (WorldGuard `waystone-discover`) can forbid it for a waystone. Pass by name. */
+    private val canDiscover: (playerId: UUID, warp: Warp) -> Boolean = { _, _ -> true }
 ) {
     /** The waystones discovered by this call (not ones the player already knew). Empty when [radius] is 0 or less. */
     fun execute(playerId: UUID, point: WorldPoint, radius: Int, hasPrivateBypass: Boolean): List<Warp> {
@@ -45,6 +47,7 @@ class DiscoverNearbyWarps(
             if (warp.accessLevel == WarpAccess.PRIVATE && !hasPrivateBypass &&
                 !whitelistRepository.isWhitelisted(warp.id, playerId)) continue
             if (discoveryRepository.getByWarpAndPlayer(warp.id, playerId) != null) continue
+            if (!canDiscover(playerId, warp)) continue
             if (discoverWarp.execute(playerId, warp.id)) found += warp
         }
         return found

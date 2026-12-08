@@ -69,7 +69,7 @@ class TeleportPlayerTest {
             TeleportResult.WORLD_NOT_FOUND to "worldNotFound", TeleportResult.LOCKED to "locked",
             TeleportResult.FAILED to "failure", TeleportResult.PERMISSION_DENIED to "permissionDenied",
             TeleportResult.INTERWORLD_PERMISSION_DENIED to "interworldPermissionDenied",
-            TeleportResult.ON_COOLDOWN to "cooldown:0"
+            TeleportResult.ON_COOLDOWN to "cooldown:0", TeleportResult.REGION_DENIED to "permissionDenied"
         )
         // A new TeleportResult must be given a row here, so it cannot be added without deciding what it does.
         assertEquals(TeleportResult.values().toSet(), expected.keys)

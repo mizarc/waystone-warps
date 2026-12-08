@@ -10,10 +10,13 @@ import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import dev.mizarc.waystonewarps.application.actions.coowner.AddCoOwner
 import dev.mizarc.waystonewarps.application.actions.coowner.GetCoOwnerPermissions
 import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
+import dev.mizarc.waystonewarps.application.actions.coowner.OwnerTransferWarp
 import dev.mizarc.waystonewarps.application.actions.coowner.RemoveCoOwner
 import dev.mizarc.waystonewarps.application.actions.coowner.SetCoOwnerPermission
 import dev.mizarc.waystonewarps.application.actions.discovery.GetWarpPlayerAccess
 import dev.mizarc.waystonewarps.application.results.CoOwnerResult
+import dev.mizarc.waystonewarps.application.results.OwnerTransferResult
+import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions
 import dev.mizarc.waystonewarps.domain.warps.Warp
@@ -106,6 +109,16 @@ class WarpCoOwnerMenu(
             menuNavigator.openMenu(WarpCoOwnerAddMenu(player, menuNavigator, warp, localizationProvider, editor))
         }, 1, 0)
 
+        // Giving the waystone away (owner only, `owner_transfer`)
+        if (editor.canTransfer()) {
+            val transferItem = MenuIcons.item("config.coowners.button")
+                .name(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_COOWNER_ITEM_TRANSFER_NAME))
+                .lore(wrapText(localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_COOWNER_ITEM_TRANSFER_LORE), 32))
+            controlsPane.addItem(GuiItem(transferItem) {
+                menuNavigator.openMenu(WarpTransferMenu(player, menuNavigator, localizationProvider, editor))
+            }, 8, 0)
+        }
+
         // Current co-owners, click one to choose what they may do (or remove them). Only the first 21 fit on screen.
         val coOwners = listCoOwners.execute(warp.id)
             .map { Bukkit.getOfflinePlayer(it) }
@@ -143,6 +156,8 @@ class CoOwnerEditor(
     private val getCoOwnerPermissions: GetCoOwnerPermissions by inject()
     private val listCoOwners: ListCoOwners by inject()
     private val getWarpPlayerAccess: GetWarpPlayerAccess by inject()
+    private val ownerTransferWarp: OwnerTransferWarp by inject()
+    private val configService: ConfigService by inject()
 
     private fun text(key: String, vararg args: Any?): String = localizationProvider.get(player.uniqueId, key, *args)
 
@@ -178,6 +193,41 @@ class CoOwnerEditor(
             CoOwnerResult.NOT_AUTHORIZED -> fail(LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)
             else -> fail(LocalizationKeys.FEEDBACK_WAYSTONE_INVALID)
         }
+    }
+
+    /** Giving the waystone away is for the owner only (admins use `/ww waystones transfer`) and needs `owner_transfer`. */
+    fun canTransfer(): Boolean = player.uniqueId == warp.playerId && configService.isOwnerTransferEnabled()
+
+    /** Co-owners and players who discovered the waystone, sorted by name. */
+    fun transferCandidates(): List<OfflinePlayer> = ownerTransferWarp.candidates(warp.id)
+        .map { Bukkit.getOfflinePlayer(it) }
+        .sortedBy { it.name ?: "" }
+
+    /** The question the confirmation shows. */
+    fun transferQuestion(target: OfflinePlayer): String =
+        text(LocalizationKeys.MENU_WARP_TRANSFER_CONFIRM, warp.name, target.name ?: "?")
+
+    /** Gives the waystone away. Returns true when it is no longer the player's, so the menus must close. */
+    fun transfer(target: OfflinePlayer): Boolean {
+        val targetName = target.name ?: "?"
+        val waystoneName = warp.name
+        when (ownerTransferWarp.execute(player.uniqueId, warp.id, target.uniqueId)) {
+            is OwnerTransferResult.Success -> {
+                player.sendMessage(Component.text(text(LocalizationKeys.FEEDBACK_TRANSFER_DONE, waystoneName, targetName))
+                    .color(PrimaryColourPalette.SUCCESS.color))
+                Bukkit.getPlayer(target.uniqueId)?.sendMessage(
+                    Component.text(localizationProvider.get(target.uniqueId, LocalizationKeys.FEEDBACK_TRANSFER_RECEIVED,
+                        player.name, waystoneName)).color(PrimaryColourPalette.INFO.color)
+                )
+                return true
+            }
+            OwnerTransferResult.NameTaken -> fail(LocalizationKeys.FEEDBACK_TRANSFER_NAME_TAKEN, targetName, waystoneName)
+            OwnerTransferResult.NotEligible -> fail(LocalizationKeys.FEEDBACK_TRANSFER_NOT_ELIGIBLE, targetName)
+            OwnerTransferResult.Disabled -> fail(LocalizationKeys.FEEDBACK_TRANSFER_DISABLED)
+            OwnerTransferResult.NotOwner -> fail(LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)
+            OwnerTransferResult.SameOwner, OwnerTransferResult.WarpNotFound -> fail(LocalizationKeys.FEEDBACK_WAYSTONE_INVALID)
+        }
+        return false
     }
 
     fun remove(targetId: UUID) {

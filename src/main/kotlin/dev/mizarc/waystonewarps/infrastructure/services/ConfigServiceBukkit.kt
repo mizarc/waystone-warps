@@ -196,6 +196,12 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
         return configFile.getBoolean("usage_stats", true)
     }
 
+    override fun getCoOwnerDefaultPermissions(): dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions {
+        // Missing or not a list: everything (the config check reports a value that isn't a list)
+        val names = configFile.getList("coowner_default_permissions") ?: return dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions.ALL
+        return dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions.fromNames(names.map { it.toString() }).permissions
+    }
+
     override fun getUsageFlushSeconds(): Int {
         return configFile.getInt("usage_flush_seconds", 300).coerceIn(30, 3600)
     }
@@ -231,6 +237,8 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
     override fun bossBarEnabled(): Boolean {
         return configFile.getBoolean("boss_bar_enabled", false)
     }
+
+    override fun isOwnerTransferEnabled(): Boolean = configFile.getBoolean("owner_transfer", true)
 
     override fun warpGroupsEnabled(): Boolean {
         return configFile.getBoolean("warp_groups_enabled", false)

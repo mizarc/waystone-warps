@@ -12,6 +12,7 @@ import dev.mizarc.waystonewarps.application.actions.administration.DeleteWarp
 import dev.mizarc.waystonewarps.application.actions.administration.FindWarps
 import dev.mizarc.waystonewarps.application.actions.administration.ListInvalidWarps
 import dev.mizarc.waystonewarps.application.actions.administration.TransferWarp
+import dev.mizarc.waystonewarps.application.actions.coowner.OwnerTransferWarp
 import dev.mizarc.waystonewarps.application.actions.administration.RemoveAllInvalidWarps
 import dev.mizarc.waystonewarps.application.actions.administration.RemoveInvalidWarpsForWorld
 import dev.mizarc.waystonewarps.application.actions.discovery.DiscoverNearbyWarps
@@ -88,6 +89,7 @@ import dev.mizarc.waystonewarps.infrastructure.config.ConfigMigrator
 import dev.mizarc.waystonewarps.infrastructure.services.DisplayTags
 import dev.mizarc.waystonewarps.infrastructure.services.SkinEffectPlayer
 import dev.mizarc.waystonewarps.infrastructure.config.ConfigValidatorBukkit
+import dev.mizarc.waystonewarps.infrastructure.services.Metrics
 import dev.mizarc.waystonewarps.infrastructure.services.SkinService
 import dev.mizarc.waystonewarps.infrastructure.localization.PropertiesLocalizationProvider
 import net.milkbowl.vault.chat.Chat
@@ -117,6 +119,10 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.whitelist.WhitelistRe
 import dev.mizarc.waystonewarps.infrastructure.services.*
 import dev.mizarc.waystonewarps.infrastructure.integrations.IntegrationManager
 import dev.mizarc.waystonewarps.infrastructure.integrations.IntegrationRegistry
+import dev.mizarc.waystonewarps.infrastructure.integrations.worldguard.WorldGuardSupport
+import dev.mizarc.waystonewarps.application.services.RegionFlag
+import dev.mizarc.waystonewarps.application.services.RegionRules
+import dev.mizarc.waystonewarps.application.services.SwitchableRegionRules
 import dev.mizarc.waystonewarps.infrastructure.services.teleportation.TeleportationServiceBukkit
 import dev.mizarc.waystonewarps.infrastructure.services.TownyServiceBukkit
 import dev.mizarc.waystonewarps.infrastructure.services.scheduling.PlatformScheduler
@@ -206,6 +212,15 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var trashNotice: TrashNotice
     private lateinit var usageStats: UsageStatsService
     private var usageSaveTask: Task? = null
+    private var metrics: Metrics? = null
+
+    /** What region plugins (WorldGuard) say about waystones. Allows everything until that integration starts. */
+    private val regionRules = SwitchableRegionRules()
+
+    /** WorldGuard locks its flag registry when it enables, so the flags have to be registered this early. */
+    override fun onLoad() {
+        WorldGuardSupport.registerFlags { logger.warning(it) }
+    }
 
     override fun onEnable() {
         // Runs the same way on Paper and Folia. On Folia, work is handed to the thread that owns what it touches
@@ -268,6 +283,7 @@ class WaystoneWarps: JavaPlugin() {
         registerEvents()
         initialiseIntegrations()
         initialiseUpdateChecker()
+        initialiseMetrics()
         addAllDisplays.execute()
         scheduleMaintenance()
         scheduleUsageSaves()
@@ -362,6 +378,7 @@ class WaystoneWarps: JavaPlugin() {
     }
 
     override fun onDisable() {
+        metrics?.shutdown()
         integrationManager?.disableAll()
         updateChecker?.disable()
         // Folia can't edit blocks and entities from the shutdown thread. Leftover displays are cleared when the
@@ -487,7 +504,7 @@ class WaystoneWarps: JavaPlugin() {
         teleportationService = TeleportationServiceBukkit(
             playerAttributeService, configService, movementMonitorService, whitelistRepository,
             playerStateRepository, scheduler, paymentService, townyService, worldGroupService, platformScheduler,
-            SkinEffectPlayer(skinService)
+            SkinEffectPlayer(skinService), regionRules
         )
         structureParticleService = StructureParticleServiceBukkit(platformScheduler, discoveryRepository, whitelistRepository)
         playerParticleService = PlayerParticleServiceBukkit(platformScheduler, playerAttributeService)
@@ -519,12 +536,34 @@ class WaystoneWarps: JavaPlugin() {
      */
     private fun initialiseIntegrations() {
         integrationManager = IntegrationManager(
-            IntegrationRegistry.entries(this, warpRepository),
+            IntegrationRegistry.entries(this, warpRepository, regionRules),
             isPluginInstalled = { name -> Bukkit.getPluginManager().getPlugin(name) != null },
             isEnabledInConfig = { key -> config.getBoolean("integrations.$key.enabled", true) },
             info = { logger.info(it) },
             warning = { logger.warning(it) }
         ).also { it.enableAll() }
+    }
+
+    /**
+     * Anonymous usage numbers for bStats (plugin id 35925), off with `metrics.enabled: false` or the global bStats
+     * switch. Read once at startup. Never runs for a development build, and a failure only logs.
+     */
+    private fun initialiseMetrics() {
+        if (!config.getBoolean("metrics.enabled", true)) return
+        if (pluginMeta.version.startsWith("0.0.0")) return
+        metrics = try {
+            Metrics(
+                this,
+                databaseType = { if (config.getString("database.type")?.trim()?.uppercase() == "SQLITE") "SQLite" else "MySQL" },
+                language = { configService.getPluginLanguage() },
+                integrations = { integrationManager?.activeNames().orEmpty() },
+                bedrockFormsActive = { BedrockSupport.formsActive },
+                waystoneCount = { warpRepository.getAll().size }
+            ).takeIf { it.start() }
+        } catch (e: Throwable) {
+            logger.warning("Usage statistics (bStats) could not start: ${e.message}")
+            null
+        }
     }
 
     private fun initialiseUpdateChecker() {
@@ -598,6 +637,7 @@ class WaystoneWarps: JavaPlugin() {
             single<WarpGroupRepository> { warpGroupRepository }
             single<AuditLog> { auditLog }
             single<UsageStats> { usageStats }
+            single<RegionRules> { regionRules }
             single<ServerStatus> {
                 ServerStatusService(
                     databaseType = if (storage is SQLiteStorage) "SQLite" else "MySQL",
@@ -637,7 +677,10 @@ class WaystoneWarps: JavaPlugin() {
                     if (!configService.warpGroupsEnabled()) null
                     else DefaultWarpGroup.resolve(configService.getDefaultGroupName(), warpGroupRepository.getAll())?.id
                 },
-                auditLog, isWorldDisabled = worldDisabled) }
+                auditLog, isWorldDisabled = worldDisabled,
+                regionAllows = { playerId, worldId, position ->
+                    regionRules.allows(RegionFlag.CREATE, playerId, worldId, position.x, position.y, position.z)
+                }) }
             single { GetWarpPlayerAccess(discoveryRepository) }
             single { GetPlayerWarpAccess(discoveryRepository, warpRepository, isHidden = { worldDisabled(it.worldId) }) }
             single { UpdateWarpIcon(warpRepository, warpEventPublisher, coOwnerRepository) }
@@ -652,12 +695,16 @@ class WaystoneWarps: JavaPlugin() {
             single { LogPlayerMovement(movementMonitorService) }
             single { ReleasePlayerState(playerStateRepository, playerAttributeService) }
             single { DiscoverWarp(discoveryRepository, warpEventPublisher) }
-            single { DiscoverNearbyWarps(warpRepository, discoveryRepository, whitelistRepository, coOwnerRepository, get<DiscoverWarp>()) }
+            single { DiscoverNearbyWarps(warpRepository, discoveryRepository, whitelistRepository, coOwnerRepository, get<DiscoverWarp>(),
+                canDiscover = { playerId, warp ->
+                    regionRules.allows(RegionFlag.DISCOVER, playerId, warp.worldId, warp.position.x, warp.position.y, warp.position.z)
+                }) }
             single { MoveWarp(warpRepository, structureBuilderService, structureParticleService, hologramService, warpEventPublisher, configService, coOwnerRepository, auditLog) }
             single { ToggleLock(warpRepository, warpEventPublisher, coOwnerRepository, hologramService, auditLog) }
             single { GetWhitelistedPlayers(whitelistRepository) }
             single { ToggleWhitelist(whitelistRepository, warpRepository, coOwnerRepository) }
-            single { AddCoOwner(coOwnerRepository, warpRepository, discoveryRepository, auditLog) }
+            single { AddCoOwner(coOwnerRepository, warpRepository, discoveryRepository, auditLog,
+                defaultPermissions = { configService.getCoOwnerDefaultPermissions() }) }
             single { GetCoOwnerPermissions(coOwnerRepository) }
             single { SetCoOwnerPermission(coOwnerRepository, warpRepository) }
             single { RemoveCoOwner(coOwnerRepository, warpRepository, discoveryNotificationRepository, auditLog) }
@@ -700,6 +747,8 @@ class WaystoneWarps: JavaPlugin() {
                 discoveryRepository, warpGroupRepository, structureBuilderService, structureParticleService, hologramService,
                 warpEventPublisher, auditLog) }
             single { TransferWarp(warpRepository, coOwnerRepository, discoveryRepository, warpEventPublisher, auditLog) }
+            single { OwnerTransferWarp(warpRepository, coOwnerRepository, discoveryRepository, get<TransferWarp>(),
+                enabled = { configService.isOwnerTransferEnabled() }) }
             single { RemoveAllInvalidWarps(warpRepository, worldService, discoveryRepository, whitelistRepository, coOwnerRepository, discoveryNotificationRepository, warpEventPublisher, auditLog) }
             single { RemoveInvalidWarpsForWorld(warpRepository, worldService, discoveryRepository, whitelistRepository, coOwnerRepository, discoveryNotificationRepository, warpEventPublisher, auditLog) }
 

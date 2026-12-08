@@ -23,7 +23,9 @@ object TeleportChecks {
         val isWhitelisted: Boolean,
         val hasPrivateBypass: Boolean,
         /** The waystone stands in a world listed in `disabled_worlds`. */
-        val worldDisabled: Boolean = false
+        val worldDisabled: Boolean = false,
+        /** No region rule forbids using the destination (computed by the caller; true without WorldGuard). */
+        val regionAllows: Boolean = true
     )
 
     /** SUCCESS when every rule passes. */
@@ -31,6 +33,7 @@ object TeleportChecks {
         if (!input.hasTeleportPermission) return TeleportResult.PERMISSION_DENIED
         // Reported as WORLD_NOT_FOUND: from the player's side the destination world is not available
         if (input.worldDisabled) return TeleportResult.WORLD_NOT_FOUND
+        if (!input.regionAllows) return TeleportResult.REGION_DENIED
         if (cooldownRemainingSeconds(input.cooldownSeconds, input.lastTeleportMillis, input.nowMillis) > 0) {
             return TeleportResult.ON_COOLDOWN
         }

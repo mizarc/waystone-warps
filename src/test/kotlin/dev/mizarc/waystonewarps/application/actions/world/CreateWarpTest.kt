@@ -37,15 +37,27 @@ class CreateWarpTest {
     private val action = CreateWarp(
         repo, effects, discoveries, effects, effects, effects,
         CalculateExtraWarpCost(repo, attributes, config), payments, { "LODESTONE" }, { defaultGroup },
-        isWorldDisabled = { it in disabledWorlds }
+        isWorldDisabled = { it in disabledWorlds },
+        regionAllows = { _, _, _ -> regionOk }
     )
     private var disabledWorlds: Set<UUID> = emptySet()
+    private var regionOk = true
 
     @Test
     fun aDisabledWorldRefusesCreationBeforeAnythingIsChargedOrBuilt() {
         alreadyAtLimit()
         disabledWorlds = setOf(world)
         assertEquals(CreateWarpResult.WorldDisabled, create())
+        assertEquals(1, repo.warps.size)
+        assertTrue(effects.calls.isEmpty() && payments.charged.isEmpty())
+    }
+
+    @Test
+    fun aRegionThatForbidsCreationRefusesBeforeAnythingIsChargedOrBuilt() {
+        alreadyAtLimit()
+        config.extraCostType = CostType.MONEY
+        regionOk = false
+        assertEquals(CreateWarpResult.RegionDenied, create())
         assertEquals(1, repo.warps.size)
         assertTrue(effects.calls.isEmpty() && payments.charged.isEmpty())
     }

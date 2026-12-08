@@ -1,7 +1,9 @@
 package dev.mizarc.waystonewarps.infrastructure.integrations
 
 import dev.mizarc.waystonewarps.WaystoneWarps
+import dev.mizarc.waystonewarps.application.services.SwitchableRegionRules
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
+import dev.mizarc.waystonewarps.infrastructure.integrations.worldguard.WorldGuardIntegration
 import dev.mizarc.waystonewarps.infrastructure.integrations.maps.BlueMapIntegration
 import dev.mizarc.waystonewarps.infrastructure.integrations.maps.DynmapIntegration
 import dev.mizarc.waystonewarps.infrastructure.integrations.maps.Pl3xMapIntegration
@@ -20,10 +22,17 @@ import dev.mizarc.waystonewarps.infrastructure.integrations.maps.SquaremapIntegr
  * so `WaystoneWarps` reads their `integrations.<key>.enabled` switch itself.
  */
 object IntegrationRegistry {
-    fun entries(plugin: WaystoneWarps, warpRepository: WarpRepository): List<IntegrationEntry> = listOf(
+    fun entries(
+        plugin: WaystoneWarps,
+        warpRepository: WarpRepository,
+        regionRules: SwitchableRegionRules = SwitchableRegionRules()
+    ): List<IntegrationEntry> = listOf(
         IntegrationEntry("BlueMap", "maps.bluemap", "BlueMap", "waystone markers") { BlueMapIntegration(plugin, warpRepository) },
         IntegrationEntry("dynmap", "maps.dynmap", "Dynmap", "waystone markers") { DynmapIntegration(plugin, warpRepository) },
         IntegrationEntry("squaremap", "maps.squaremap", "squaremap", "waystone markers") { SquaremapIntegration(plugin, warpRepository) },
-        IntegrationEntry("Pl3xMap", "maps.pl3xmap", "Pl3xMap", "waystone markers") { Pl3xMapIntegration(plugin, warpRepository) }
+        IntegrationEntry("Pl3xMap", "maps.pl3xmap", "Pl3xMap", "waystone markers") { Pl3xMapIntegration(plugin, warpRepository) },
+        IntegrationEntry("WorldGuard", "worldguard", "WorldGuard", "region flags") {
+            WorldGuardIntegration(regionRules) { plugin.logger.warning(it) }
+        }
     )
 }

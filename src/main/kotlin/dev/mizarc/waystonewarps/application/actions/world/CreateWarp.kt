@@ -30,6 +30,7 @@ import java.util.*
  * @property warpRepository Repository for accessing warp data.
  * @property isWorldDisabled Says whether waystones are switched off in a world. Pass it by name, since a trailing
  * lambda would bind to the last parameter.
+ * @property regionAllows Says whether a region rule lets the player place a waystone at a spot (by name too).
  */
 class CreateWarp(private val warpRepository: WarpRepository,
                  private val structureBuilderService: StructureBuilderService,
@@ -42,7 +43,8 @@ class CreateWarp(private val warpRepository: WarpRepository,
                  private val defaultIcon: () -> String,
                  private val defaultGroupId: () -> UUID? = { null },
                  private val audit: AuditLog? = null,
-                 private val isWorldDisabled: (UUID) -> Boolean = { false }
+                 private val isWorldDisabled: (UUID) -> Boolean = { false },
+                 private val regionAllows: (playerId: UUID, worldId: UUID, position: Position3D) -> Boolean = { _, _, _ -> true }
 ) {
     /** How the items of an extra waystone's cost are handled when the cost is paid in items. */
     enum class ItemPayment {
@@ -76,6 +78,7 @@ class CreateWarp(private val warpRepository: WarpRepository,
                 baseBlock: String, icon: String? = null, iconMeta: IconMeta = IconMeta(),
                 itemPayment: ItemPayment = ItemPayment.MENU_REQUIRED, creative: Boolean = false): CreateWarpResult {
         if (isWorldDisabled(worldId)) return CreateWarpResult.WorldDisabled
+        if (!regionAllows(playerId, worldId, position3D)) return CreateWarpResult.RegionDenied
 
         // Past the free limit, waystones cost something (if the server allows them at all)
         val extraCost = when (val extra = calculateExtraWarpCost.execute(playerId)) {

@@ -4,6 +4,7 @@ import dev.mizarc.waystonewarps.application.actions.coowner.ListCoOwners
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions
 import dev.mizarc.waystonewarps.domain.warps.Warp
+import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
@@ -44,6 +45,12 @@ internal class BedrockWarpCoOwnerMenu(
             val coOwnerName = Bukkit.getOfflinePlayer(coOwnerId).name ?: "?"
             buttons.add(BedrockForms.Button(coOwnerName, MenuIcons.texture("bedrock.player")) {
                 openCoOwner(coOwnerId, coOwnerName)
+            })
+        }
+
+        if (editor.canTransfer()) {
+            buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_WARP_COOWNER_ITEM_TRANSFER_NAME), MenuIcons.texture("config.coowners.button")) {
+                openTransferForm()
             })
         }
 
@@ -125,5 +132,36 @@ internal class BedrockWarpCoOwnerMenu(
 
         val content = if (candidates.isEmpty()) text(LocalizationKeys.MENU_WARP_COOWNER_ADD_EMPTY) else ""
         BedrockForms.menu(player, text(LocalizationKeys.MENU_WARP_COOWNER_ADD_TITLE), content, buttons)
+    }
+
+    /** Who can receive the waystone (co-owners and players who discovered it), then a confirmation. */
+    private fun openTransferForm() {
+        val candidates = editor.transferCandidates()
+        val buttons = mutableListOf<BedrockForms.Button>()
+        for (candidate in candidates) {
+            buttons.add(BedrockForms.Button(candidate.name ?: "?", MenuIcons.texture("bedrock.player")) {
+                BedrockForms.confirm(
+                    player = player,
+                    title = text(LocalizationKeys.MENU_WARP_TRANSFER_TITLE),
+                    content = WarpNames.forBedrock(editor.transferQuestion(candidate)),
+                    yesText = text(LocalizationKeys.MENU_CONFIRMATION_ITEM_YES_NAME),
+                    noText = text(LocalizationKeys.MENU_CONFIRMATION_ITEM_NO_NAME),
+                    onNo = { openTransferForm() }
+                ) {
+                    if (editor.transfer(candidate)) {
+                        // No longer the player's waystone: nothing to go back to
+                        menuNavigator.clearMenuStack()
+                    } else {
+                        open()
+                    }
+                }
+            })
+        }
+        buttons.add(BedrockForms.Button(text(LocalizationKeys.MENU_COMMON_ITEM_BACK_NAME), MenuIcons.texture("generic.back")) {
+            open()
+        })
+
+        val content = if (candidates.isEmpty()) text(LocalizationKeys.MENU_WARP_TRANSFER_EMPTY) else ""
+        BedrockForms.menu(player, text(LocalizationKeys.MENU_WARP_TRANSFER_TITLE), content, buttons)
     }
 }

@@ -49,6 +49,27 @@ data class CoOwnerPermissions(val mask: Int) {
         /** Everything. This is what every co-owner had before permissions existed, and what a new co-owner starts with. */
         val ALL = CoOwnerPermissions(CoOwnerPermission.entries.fold(0) { bits, permission -> bits or permission.bit })
 
+        /**
+         * Reads permission names from the config (`coowner_default_permissions`). Names are matched without regard to
+         * case, and `ALL` means everything. Names that match nothing are left out of the result and returned in
+         * [NamedPermissions.unknown] so the config check can report them. An empty list gives [NONE].
+         */
+        fun fromNames(names: Collection<String>): NamedPermissions {
+            var result = NONE
+            val unknown = ArrayList<String>()
+            for (raw in names) {
+                val name = raw.trim()
+                if (name.isEmpty()) continue
+                val permission = CoOwnerPermission.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                when {
+                    permission != null -> result = result.with(permission)
+                    name.equals("ALL", ignoreCase = true) -> result = ALL
+                    else -> unknown += name
+                }
+            }
+            return NamedPermissions(result, unknown)
+        }
+
         fun of(vararg permissions: CoOwnerPermission): CoOwnerPermissions =
             CoOwnerPermissions(permissions.fold(0) { bits, permission -> bits or permission.bit })
 
@@ -56,3 +77,6 @@ data class CoOwnerPermissions(val mask: Int) {
         fun fromStored(value: Int?): CoOwnerPermissions = if (value == null) ALL else CoOwnerPermissions(value and ALL.mask)
     }
 }
+
+/** What [CoOwnerPermissions.fromNames] found: the permissions that were named and the names that matched nothing. */
+class NamedPermissions(val permissions: CoOwnerPermissions, val unknown: List<String>)

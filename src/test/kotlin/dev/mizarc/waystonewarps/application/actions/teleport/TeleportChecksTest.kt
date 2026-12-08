@@ -12,9 +12,9 @@ class TeleportChecksTest {
         permission: Boolean = true, cooldown: Long = 0, last: Long = 0, sameWorld: Boolean = true,
         sameGroup: Boolean = false, groupPermission: Boolean = false, worldPermission: Boolean = false,
         affordable: Boolean = true, isPrivate: Boolean = false, owner: Boolean = false, whitelisted: Boolean = false,
-        bypass: Boolean = false, worldDisabled: Boolean = false
+        bypass: Boolean = false, worldDisabled: Boolean = false, regionAllows: Boolean = true
     ) = TeleportChecks.Input(permission, cooldown, last, now, sameWorld, sameGroup, groupPermission, worldPermission,
-        affordable, isPrivate, owner, whitelisted, bypass, worldDisabled)
+        affordable, isPrivate, owner, whitelisted, bypass, worldDisabled, regionAllows)
 
     @Test
     fun aDisabledWorldRefusesTheTeleportEvenForTheOwnerButPermissionComesFirst() {
@@ -71,5 +71,20 @@ class TeleportChecksTest {
         assertEquals(TeleportResult.SUCCESS, TeleportChecks.check(input(isPrivate = true, owner = true)))
         assertEquals(TeleportResult.SUCCESS, TeleportChecks.check(input(isPrivate = true, whitelisted = true)))
         assertEquals(TeleportResult.SUCCESS, TeleportChecks.check(input(isPrivate = true, bypass = true)))
+    }
+
+    @Test
+    fun aRegionThatForbidsUseRefusesEvenTheOwner() {
+        assertEquals(TeleportResult.REGION_DENIED, TeleportChecks.check(input(regionAllows = false)))
+        assertEquals(TeleportResult.REGION_DENIED, TeleportChecks.check(input(regionAllows = false, owner = true)))
+        assertEquals(TeleportResult.SUCCESS, TeleportChecks.check(input(regionAllows = true)))
+    }
+
+    @Test
+    fun theRegionRuleComesAfterPermissionAndTheDisabledWorldButBeforeTheCooldownAndCost() {
+        assertEquals(TeleportResult.PERMISSION_DENIED, TeleportChecks.check(input(permission = false, regionAllows = false)))
+        assertEquals(TeleportResult.WORLD_NOT_FOUND, TeleportChecks.check(input(worldDisabled = true, regionAllows = false)))
+        assertEquals(TeleportResult.REGION_DENIED,
+            TeleportChecks.check(input(regionAllows = false, cooldown = 30, last = now, affordable = false)))
     }
 }

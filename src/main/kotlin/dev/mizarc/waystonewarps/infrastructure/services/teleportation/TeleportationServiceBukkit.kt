@@ -8,7 +8,10 @@ import dev.mizarc.waystonewarps.application.actions.teleport.TeleportChecks
 import dev.mizarc.waystonewarps.application.results.TeleportResult
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.MovementMonitorService
+import dev.mizarc.waystonewarps.application.services.AllowAllRegionRules
 import dev.mizarc.waystonewarps.application.services.PlayerAttributeService
+import dev.mizarc.waystonewarps.application.services.RegionFlag
+import dev.mizarc.waystonewarps.application.services.RegionRules
 import dev.mizarc.waystonewarps.application.services.TeleportationService
 import dev.mizarc.waystonewarps.application.services.TownyService
 import dev.mizarc.waystonewarps.application.services.WorldGroupService
@@ -57,7 +60,8 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
                                  private val townyService: TownyService?,
                                  private val worldGroupService: WorldGroupService?,
                                  private val platform: PlatformScheduler,
-                                 private val skinEffects: SkinEffectPlayer): TeleportationService {
+                                 private val skinEffects: SkinEffectPlayer,
+                                 private val regionRules: RegionRules = AllowAllRegionRules): TeleportationService {
     private val activeTeleportations = ConcurrentHashMap<UUID, PendingTeleport>()
 
     override fun teleportPlayer(playerId: UUID, warp: Warp): TeleportResult {
@@ -306,7 +310,9 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
             isOwner = warp.playerId == playerId,
             isWhitelisted = whitelistRepository.isWhitelisted(warp.id, playerId),
             hasPrivateBypass = player.hasPermission("waystonewarps.bypass.private_access"),
-            worldDisabled = Bukkit.getWorld(warp.worldId)?.name?.let { configService.isWorldDisabled(it) } == true
+            worldDisabled = Bukkit.getWorld(warp.worldId)?.name?.let { configService.isWorldDisabled(it) } == true,
+            // The destination's region decides, like the teleport cost
+            regionAllows = regionRules.allows(RegionFlag.USE, playerId, warp.worldId, warp.position.x, warp.position.y, warp.position.z)
         ))
     }
 
@@ -337,7 +343,7 @@ class TeleportationServiceBukkit(private val playerAttributeService: PlayerAttri
                 TeleportResult.WORLD_NOT_FOUND -> onWorldNotFound()
                 TeleportResult.LOCKED -> onLocked()
                 TeleportResult.FAILED -> onFailure()
-                TeleportResult.PERMISSION_DENIED -> onPermissionDenied()
+                TeleportResult.PERMISSION_DENIED, TeleportResult.REGION_DENIED -> onPermissionDenied()
                 TeleportResult.INTERWORLD_PERMISSION_DENIED -> onInterworldPermissionDenied()
                 TeleportResult.ON_COOLDOWN -> onCooldown(cooldownRemainingSeconds(playerId).coerceAtLeast(1))
             }

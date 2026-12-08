@@ -119,6 +119,11 @@ class WarpCreateCommand : BaseCommand(), KoinComponent {
                     localization.get(playerId, LocalizationKeys.CONDITION_NAMING_WORLD_DISABLED)
                 )
             }
+            CreateWarpResult.RegionDenied -> {
+                player.sendMessage(
+                    localization.get(playerId, LocalizationKeys.CONDITION_REGION_DENIED)
+                )
+            }
             CreateWarpResult.NameCannotBeBlank -> {
                 player.sendMessage(
                     localization.get(playerId, LocalizationKeys.CONDITION_NAMING_BLANK)

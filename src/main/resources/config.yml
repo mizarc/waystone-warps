@@ -2,7 +2,7 @@
 # Menu icons are in icons.yml. To change any text, copy a file from lang/defaults to lang/overrides.
 
 # Used to update this file between versions. Leave it alone.
-config_version: 20
+config_version: 22
 
 # Language file to use: EN or ZH_CN.
 plugin_language: EN
@@ -196,6 +196,29 @@ usage_stats: true
 # Seconds between saves of the counters (30 to 3600). They are also saved on world save and when the server stops.
 usage_flush_seconds: 300
 
+# Co-owners: what a co-owner may do right after the owner appoints them. Any of ACCESS, PLAYERS, RENAME, ICON, SKIN,
+# GROUP, MOVE. The owner can still change each co-owner in the waystone's menu. Only applies to new co-owners.
+# An empty list [] means no permissions at first. Leave the full list to keep how it always worked.
+coowner_default_permissions:
+  - ACCESS
+  - PLAYERS
+  - RENAME
+  - ICON
+  - SKIN
+  - GROUP
+  - MOVE
+
+# Anonymous usage numbers sent to bStats (https://bstats.org/plugin/bukkit/Waystones/35925): database type, language,
+# which integrations are active, whether Bedrock forms are active and how many waystones exist. No player data.
+# Servers can also switch bStats off for every plugin in plugins/bStats/config.yml. Needs a restart to change.
+metrics:
+  enabled: true
+
+# Lets the owner of a waystone give it to a co-owner or to a player who has discovered it, from the waystone's
+# co-owner menu. The new owner keeps nothing paid by the old one (no refund later), and the new owner's limits are not
+# checked. Set to false to keep transfers an admin-only action (/ww waystones transfer).
+owner_transfer: true
+
 # ---------- Integrations ----------
 # Every plugin this one can work with has an entry here. An integration is used when its plugin is installed and
 # does nothing when it isn't. Set enabled: false to switch one off even when its plugin is there.
@@ -281,6 +304,13 @@ integrations:
 
   # Multiverse-Inventories: limit cross-world waystones to world groups. Read at startup only.
   multiverse_inventories:
+    enabled: true
+
+  # WorldGuard: three region flags, all allowed unless a region sets them to deny. waystone-create (placing a
+  # waystone), waystone-use (teleporting to a waystone inside the region) and waystone-discover (discovering one).
+  # Example: /rg flag spawn waystone-use deny. Players with waystonewarps.bypass.region ignore the flags.
+  # The flags are registered at startup, so a restart is needed to turn this on; /ww reload applies the rest.
+  worldguard:
     enabled: true
 
 # ---------- Database ----------
