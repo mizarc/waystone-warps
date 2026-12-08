@@ -187,10 +187,10 @@ class ConfigDefaultsTest {
 
     @Test
     fun skinsCostWhatTheirPacksSayByDefault() {
-        assertEquals("false", nested("skins_all_price", "enabled"))
-        assertEquals("ITEM", nested("skins_all_price", "cost_type"))
-        assertEquals("DIAMOND", nested("skins_all_price", "cost"))
-        assertEquals("1", nested("skins_all_price", "amount"))
+        assertEquals("false", nested("skins_global_price", "enabled"))
+        assertEquals("ITEM", nested("skins_global_price", "cost_type"))
+        assertEquals("DIAMOND", nested("skins_global_price", "cost"))
+        assertEquals("1", nested("skins_global_price", "amount"))
     }
 
     @Test

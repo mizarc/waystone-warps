@@ -155,7 +155,7 @@ default_waystone_skin: SMOOTH_STONE
 # still refunded when they change it, whatever the price is today. While it is on (and not FREE) skins are paid for in
 # the menu: shift-right-clicking the slab with a block does nothing. If the values below are wrong, the skin packs'
 # own prices stay and the startup check says so.
-skins_all_price:
+skins_global_price:
   enabled: false
   # FREE (every skin is free), ITEM, XP or MONEY. The same as cost_type in a skin pack, except SELF.
   cost_type: ITEM

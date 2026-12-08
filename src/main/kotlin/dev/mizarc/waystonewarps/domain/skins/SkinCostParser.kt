@@ -6,7 +6,7 @@ package dev.mizarc.waystonewarps.domain.skins
  */
 object SkinCostParser {
     /**
-     * @param ownBlock material name of the skin's own block, used by SELF.
+     * @param ownBlock material name of the skin's main block (the 2nd block), used by SELF when [cost] names no block.
      * @param amount raw YAML value (Number or String) or null.
      * @param warn receives a human readable problem; the caller adds the skin/pack context.
      */
@@ -18,7 +18,11 @@ object SkinCostParser {
         warn: (String) -> Unit = {}
     ): SkinCost {
         val type = costType?.trim()?.uppercase().orEmpty()
-        if (type.isEmpty() || type == "SELF") return SkinCost.self(ownBlock)
+        if (type.isEmpty() || type == "SELF") {
+            // SELF costs the skin's main block (the 2nd block), unless `cost` names another block (`OAK_LOG` / `minecraft:oak_log`)
+            val named = cost?.trim()?.removePrefix("minecraft:")?.uppercase().orEmpty()
+            return SkinCost.self(named.ifEmpty { ownBlock })
+        }
         if (type == "FREE") return SkinCost.FREE
 
         val known = setOf("ITEM", "XP", "MONEY")
@@ -59,7 +63,7 @@ object SkinCostParser {
     }
 
     /**
-     * The one price of `skins_all_price`, or null when the option is off or its values are unusable. Unusable values
+     * The one price of `skins_global_price`, or null when the option is off or its values are unusable. Unusable values
      * keep the packs' own prices on (a typo must never make every skin free); `warn` says why. SELF is not allowed
      * (there is no own block to take); FREE is, and makes every skin free.
      * @param isItem whether a material name is a real item the server knows.
@@ -76,18 +80,18 @@ object SkinCostParser {
         val type = costType?.trim()?.uppercase().orEmpty()
         if (type == "FREE") return SkinCost.FREE
         if (type !in setOf("ITEM", "XP", "MONEY")) {
-            warn("skins_all_price.cost_type '${costType.orEmpty()}' is not one of FREE, ITEM, XP or MONEY, so the skin packs' own prices are used")
+            warn("skins_global_price.cost_type '${costType.orEmpty()}' is not one of FREE, ITEM, XP or MONEY, so the skin packs' own prices are used")
             return null
         }
         val parsed = parse(type, cost, amount, "")
         if (parsed.isFree) {
-            warn("skins_all_price needs an amount above 0 (and a cost item for ITEM, level or experience for XP), so the skin packs' own prices are used")
+            warn("skins_global_price needs an amount above 0 (and a cost item for ITEM, level or experience for XP), so the skin packs' own prices are used")
             return null
         }
         if (parsed.type == SkinCostType.ITEM) {
             val material = materialOf(parsed.item)
             if (material == null || !isItem(material)) {
-                warn("skins_all_price.cost '${parsed.item}' is not an item the server knows, so the skin packs' own prices are used")
+                warn("skins_global_price.cost '${parsed.item}' is not an item the server knows, so the skin packs' own prices are used")
                 return null
             }
         }

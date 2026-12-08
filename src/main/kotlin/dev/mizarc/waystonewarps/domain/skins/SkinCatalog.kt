@@ -12,14 +12,13 @@ class SkinCatalog(val packs: List<SkinPack>) {
         skins.firstOrNull { it.cost.type == SkinCostType.SELF && it.cost.item.equals(block, ignoreCase = true) }
 
     /**
-     * The skin a newly built waystone gets, found by the block under the lodestone (the skin's main block when it has
-     * a `main_slot`, otherwise index 2 of its blocks).
+     * The skin a newly built waystone gets, found by the block under the lodestone (index 2 of its blocks).
      * Skins that need a payment from the menu are never picked this way, so building cannot dodge their cost.
      */
     fun creationSkinForBase(block: String): Skin? =
         skins.firstOrNull { !it.cost.menuOnly && it.creationBlock.equals(block, ignoreCase = true) }
 
-    /** The same skins all with [cost] (`skins_all_price`). Keys, blocks and icons are untouched. */
+    /** The same skins all with [cost] (`skins_global_price`). Keys, blocks and icons are untouched. */
     fun withCost(cost: SkinCost): SkinCatalog =
         SkinCatalog(packs.map { pack -> pack.copy(skins = pack.skins.map { it.copy(cost = cost) }) })
 

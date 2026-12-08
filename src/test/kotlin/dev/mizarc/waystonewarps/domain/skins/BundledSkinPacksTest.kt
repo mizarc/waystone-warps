@@ -61,16 +61,15 @@ class BundledSkinPacksTest {
     }
 
     @Test
-    fun packsWithAMainSlotKnowTheirSkinsByTheMainBlock() {
-        // The 2nd block is the full block at the lodestone spot; it is the icon, the name and the SELF payment
-        val withSlot = packs().filter { pack -> pack.skins.any { it.mainSlot != null } }
-        assertTrue(withSlot.map { it.id }.containsAll(listOf("wood", "wool", "ores", "unique")), "found ${withSlot.map { it.id }}")
-        for (pack in withSlot) for (skin in pack.skins) {
-            assertEquals(1, skin.mainSlot, "${pack.id}/${skin.key}")
-            assertEquals(skin.key, skin.blocks[1], "${pack.id}/${skin.key}: the key is the main block")
+    fun everyBundledSkinIsIconedAndPricedAsItsKeyBlock() {
+        // The key is the main block: the 2nd block in the extra packs; the default pack names it with icon and cost
+        for (pack in packs()) for (skin in pack.skins) {
             assertEquals(skin.key, skin.icon, "${pack.id}/${skin.key}")
             assertEquals(SkinCost.self(skin.key), skin.cost, "${pack.id}/${skin.key}")
-            assertEquals(skin.blocks[0], skin.blocks[2], "${pack.id}/${skin.key}: the two slivers match")
+        }
+        for (pack in packs().filter { it.id in setOf("wood", "wool", "ores", "unique") }) for (skin in pack.skins) {
+            assertEquals(skin.key, skin.blocks[1], "${pack.id}/${skin.key}: the key is the main block")
+            assertEquals(skin.blocks[0], skin.blocks[2], "${pack.id}/${skin.key}: the accents match")
         }
     }
 

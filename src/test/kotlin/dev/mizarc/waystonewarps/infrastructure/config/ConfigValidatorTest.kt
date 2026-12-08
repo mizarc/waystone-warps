@@ -149,27 +149,27 @@ class ConfigValidatorTest {
 
     @Test
     fun theSkinPriceIsOnlyCheckedWhenItIsOn() {
-        assertTrue(run(mapOf("skins_all_price.enabled" to false, "skins_all_price.cost_type" to "NOPE")).isEmpty())
+        assertTrue(run(mapOf("skins_global_price.enabled" to false, "skins_global_price.cost_type" to "NOPE")).isEmpty())
         assertTrue(run(mapOf(
-            "skins_all_price.enabled" to true, "skins_all_price.cost_type" to "ITEM",
-            "skins_all_price.cost" to "DIAMOND", "skins_all_price.amount" to 2
+            "skins_global_price.enabled" to true, "skins_global_price.cost_type" to "ITEM",
+            "skins_global_price.cost" to "DIAMOND", "skins_global_price.amount" to 2
         )).isEmpty())
-        assertTrue(run(mapOf("skins_all_price.enabled" to true, "skins_all_price.cost_type" to "FREE")).isEmpty())
+        assertTrue(run(mapOf("skins_global_price.enabled" to true, "skins_global_price.cost_type" to "FREE")).isEmpty())
     }
 
     @Test
     fun aBadSkinPriceSaysThePackPricesStay() {
-        val badType = run(mapOf("skins_all_price.enabled" to true, "skins_all_price.cost_type" to "GOLD"))
+        val badType = run(mapOf("skins_global_price.enabled" to true, "skins_global_price.cost_type" to "GOLD"))
         assertEquals(1, badType.size)
         assertTrue("cost_type 'GOLD'" in badType[0] && "own prices are used" in badType[0])
         val noAmount = run(mapOf(
-            "skins_all_price.enabled" to true, "skins_all_price.cost_type" to "ITEM", "skins_all_price.cost" to "DIAMOND",
-            "skins_all_price.amount" to 0
+            "skins_global_price.enabled" to true, "skins_global_price.cost_type" to "ITEM", "skins_global_price.cost" to "DIAMOND",
+            "skins_global_price.amount" to 0
         ))
         assertEquals(1, noAmount.size)
         val badItem = run(mapOf(
-            "skins_all_price.enabled" to true, "skins_all_price.cost_type" to "ITEM", "skins_all_price.cost" to "DIAMON",
-            "skins_all_price.amount" to 1
+            "skins_global_price.enabled" to true, "skins_global_price.cost_type" to "ITEM", "skins_global_price.cost" to "DIAMON",
+            "skins_global_price.amount" to 1
         ))
         assertEquals(1, badItem.size)
         assertTrue("minecraft:diamon" in badItem[0])

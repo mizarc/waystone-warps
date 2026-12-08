@@ -254,10 +254,10 @@ class UpdateWarpSkinTest {
         assertEquals("OAK_LOG", pay.refunded.single().item)
     }
 
-    // ----- skins_all_price -----
+    // ----- skins_global_price -----
 
     private class ToggleSource(private val base: SkinCatalog) : SkinCatalogSource {
-        /** null = the option is off; FREE or a real price = `skins_all_price` is on with it. */
+        /** null = the option is off; FREE or a real price = `skins_global_price` is on with it. */
         var price: SkinCost? = null
         override val catalog: SkinCatalog get() = price?.let { base.withCost(it) } ?: base
         override val baseCatalog: SkinCatalog get() = base

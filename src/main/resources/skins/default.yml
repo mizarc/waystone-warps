@@ -5,13 +5,17 @@ description: "The standard waystone looks."
 icon: LODESTONE
 
 # Per skin: blocks (5, in structure order) is required. Optional: name, icon, tags (comma separated),
-# cost_type (SELF default | FREE | ITEM | XP | MONEY), cost (ITEM: item id, XP: level|experience), amount.
+# cost_type (SELF default | FREE | ITEM | XP | MONEY), cost (SELF: the block it costs, the 2nd block if left out; ITEM: item id, XP: level|experience), amount.
+# The skins below name their name, icon and cost (their key) themselves, because their 2nd block is a lodestone or chiseled block.
 # Optional effects, played when somebody teleports to a waystone wearing the skin, on top of the normal teleport effects:
 # departure_sound / departure_particle where the player stood, arrival_sound / arrival_particle where they land.
 # A sound is a sound key with a dot (block.amethyst_block.chime) or a resource pack key (mypack:teleport). A particle is
 # a name that needs no extra data (END_ROD, ENCHANT). A value that is not valid is warned about and ignored.
 skins:
   SMOOTH_STONE:
+    name: "Smooth Stone"
+    icon: SMOOTH_STONE
+    cost: SMOOTH_STONE
     blocks:
       - SMOOTH_STONE
       - LODESTONE
@@ -19,6 +23,9 @@ skins:
       - SMOOTH_STONE
       - SMOOTH_STONE_SLAB
   STONE_BRICKS:
+    name: "Stone Bricks"
+    icon: STONE_BRICKS
+    cost: STONE_BRICKS
     blocks:
       - STONE_BRICKS
       - CHISELED_STONE_BRICKS
@@ -26,6 +33,9 @@ skins:
       - STONE_BRICKS
       - STONE_BRICK_SLAB
   DEEPSLATE_TILES:
+    name: "Deepslate Tiles"
+    icon: DEEPSLATE_TILES
+    cost: DEEPSLATE_TILES
     blocks:
       - DEEPSLATE_TILES
       - CHISELED_DEEPSLATE
@@ -33,6 +43,9 @@ skins:
       - DEEPSLATE_TILES
       - DEEPSLATE_TILE_SLAB
   POLISHED_TUFF:
+    name: "Polished Tuff"
+    icon: POLISHED_TUFF
+    cost: POLISHED_TUFF
     blocks:
       - POLISHED_TUFF
       - CHISELED_TUFF
@@ -40,6 +53,9 @@ skins:
       - POLISHED_TUFF
       - POLISHED_TUFF_SLAB
   TUFF_BRICKS:
+    name: "Tuff Bricks"
+    icon: TUFF_BRICKS
+    cost: TUFF_BRICKS
     blocks:
       - TUFF_BRICKS
       - CHISELED_TUFF_BRICKS
@@ -47,6 +63,9 @@ skins:
       - TUFF_BRICKS
       - TUFF_BRICK_SLAB
   RESIN_BRICKS:
+    name: "Resin Bricks"
+    icon: RESIN_BRICKS
+    cost: RESIN_BRICKS
     blocks:
       - RESIN_BRICKS
       - CHISELED_RESIN_BRICKS
@@ -54,6 +73,9 @@ skins:
       - RESIN_BRICKS
       - RESIN_BRICK_SLAB
   CUT_SANDSTONE:
+    name: "Cut Sandstone"
+    icon: CUT_SANDSTONE
+    cost: CUT_SANDSTONE
     blocks:
       - CUT_SANDSTONE
       - CHISELED_SANDSTONE
@@ -61,6 +83,9 @@ skins:
       - CUT_SANDSTONE
       - CUT_SANDSTONE_SLAB
   CUT_RED_SANDSTONE:
+    name: "Cut Red Sandstone"
+    icon: CUT_RED_SANDSTONE
+    cost: CUT_RED_SANDSTONE
     blocks:
       - CUT_RED_SANDSTONE
       - CHISELED_RED_SANDSTONE
@@ -68,6 +93,9 @@ skins:
       - CUT_RED_SANDSTONE
       - CUT_RED_SANDSTONE_SLAB
   NETHER_BRICKS:
+    name: "Nether Bricks"
+    icon: NETHER_BRICKS
+    cost: NETHER_BRICKS
     blocks:
       - NETHER_BRICKS
       - CHISELED_NETHER_BRICKS
@@ -75,6 +103,9 @@ skins:
       - NETHER_BRICKS
       - NETHER_BRICK_SLAB
   POLISHED_BLACKSTONE:
+    name: "Polished Blackstone"
+    icon: POLISHED_BLACKSTONE
+    cost: POLISHED_BLACKSTONE
     blocks:
       - POLISHED_BLACKSTONE
       - CHISELED_POLISHED_BLACKSTONE
@@ -82,6 +113,9 @@ skins:
       - POLISHED_BLACKSTONE
       - POLISHED_BLACKSTONE_SLAB
   QUARTZ_BLOCK:
+    name: "Quartz Block"
+    icon: QUARTZ_BLOCK
+    cost: QUARTZ_BLOCK
     blocks:
       - QUARTZ_BLOCK
       - CHISELED_QUARTZ_BLOCK
@@ -89,6 +123,9 @@ skins:
       - QUARTZ_BLOCK
       - QUARTZ_SLAB
   WAXED_CUT_COPPER:
+    name: "Waxed Cut Copper"
+    icon: WAXED_CUT_COPPER
+    cost: WAXED_CUT_COPPER
     blocks:
       - WAXED_CUT_COPPER
       - WAXED_CHISELED_COPPER
@@ -96,6 +133,9 @@ skins:
       - WAXED_CUT_COPPER
       - WAXED_CUT_COPPER_SLAB
   WAXED_EXPOSED_CUT_COPPER:
+    name: "Waxed Exposed Cut Copper"
+    icon: WAXED_EXPOSED_CUT_COPPER
+    cost: WAXED_EXPOSED_CUT_COPPER
     blocks:
       - WAXED_EXPOSED_CUT_COPPER
       - WAXED_EXPOSED_CHISELED_COPPER
@@ -103,6 +143,9 @@ skins:
       - WAXED_EXPOSED_CUT_COPPER
       - WAXED_EXPOSED_CUT_COPPER_SLAB
   WAXED_WEATHERED_CUT_COPPER:
+    name: "Waxed Weathered Cut Copper"
+    icon: WAXED_WEATHERED_CUT_COPPER
+    cost: WAXED_WEATHERED_CUT_COPPER
     blocks:
       - WAXED_WEATHERED_CUT_COPPER
       - WAXED_WEATHERED_CHISELED_COPPER
@@ -110,6 +153,9 @@ skins:
       - WAXED_WEATHERED_CUT_COPPER
       - WAXED_WEATHERED_CUT_COPPER_SLAB
   WAXED_OXIDIZED_CUT_COPPER:
+    name: "Waxed Oxidized Cut Copper"
+    icon: WAXED_OXIDIZED_CUT_COPPER
+    cost: WAXED_OXIDIZED_CUT_COPPER
     blocks:
       - WAXED_OXIDIZED_CUT_COPPER
       - WAXED_OXIDIZED_CHISELED_COPPER

@@ -17,6 +17,13 @@ class SkinCostParserTest {
     }
 
     @Test
+    fun selfCanNameAnotherBlockInCost() {
+        assertEquals(SkinCost.self("OAK_LOG"), parse("SELF", "oak_log"))
+        assertEquals(SkinCost.self("OAK_LOG"), parse(null, "minecraft:oak_log"))
+        assertEquals(SkinCost.self("STONE_BRICKS"), parse("SELF", " "))
+    }
+
+    @Test
     fun materialOfNamespacedItem() {
         assertEquals("OAK_LOG", SkinCostParser.materialOf("minecraft:oak_log"))
         assertNull(SkinCostParser.materialOf("other:oak_log"))
@@ -90,7 +97,7 @@ class SkinCostParserTest {
         assertEquals(1, w.size)
     }
 
-    // ----- skins_all_price -----
+    // ----- skins_global_price -----
 
     private fun price(enabled: Boolean = true, type: String? = null, cost: String? = null, amount: Any? = null,
                       known: Set<String> = setOf("DIAMOND"), warns: MutableList<String> = mutableListOf()) =

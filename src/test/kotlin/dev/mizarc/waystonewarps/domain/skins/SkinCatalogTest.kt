@@ -59,14 +59,11 @@ class SkinCatalogTest {
     }
 
     @Test
-    fun creationUsesTheMainBlockOnlyWhenTheSkinHasAMainSlot() {
-        val old = Skin("OLD", "a", null, listOf("A", "B", "C", "D", "E"), "A", SkinCost.self("A"))
-        val main = Skin("MAIN", "a", null, listOf("A", "B", "C", "D", "E"), "B", SkinCost.self("B"), mainSlot = 1)
-        val c = SkinCatalog(listOf(pack("a", old, main)))
-        assertEquals("OLD", c.creationSkinForBase("C")!!.key) // third block, as before
-        assertEquals("MAIN", c.creationSkinForBase("b")!!.key)
+    fun creationUsesTheThirdBlock() {
+        val skin = Skin("S", "a", null, listOf("A", "B", "C", "D", "E"), "A", SkinCost.self("A"))
+        val c = SkinCatalog(listOf(pack("a", skin)))
+        assertEquals("S", c.creationSkinForBase("c")!!.key)
         assertNull(c.creationSkinForBase("A"))
-        assertEquals("A", old.ownBlock)
-        assertEquals("B", main.ownBlock)
+        assertNull(c.creationSkinForBase("B"))
     }
 }

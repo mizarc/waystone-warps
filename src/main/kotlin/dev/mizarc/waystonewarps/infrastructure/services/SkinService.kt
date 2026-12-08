@@ -8,7 +8,7 @@ import org.bukkit.plugin.java.JavaPlugin
 /**
  * Holds the loaded skin catalog. Call [reload] after config.yml is up to date (on enable and on `/ww reload`).
  *
- * [allPrice] is asked on every read of [catalog] (`skins_all_price`, null while it is off), so switching it needs no
+ * [allPrice] is asked on every read of [catalog] (`skins_global_price`, null while it is off), so switching it needs no
  * restart and every menu and the skin change see the same prices. Pass it by name: a trailing lambda would bind to
  * the wrong parameter.
  */

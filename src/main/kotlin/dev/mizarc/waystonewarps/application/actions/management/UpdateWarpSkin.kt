@@ -28,7 +28,7 @@ import java.util.UUID
  * of that skin's block to the player changing it, which is the original swap behaviour. A change made for free in
  * creative mode records [PaidCosts.NOTHING], so a later swap refunds nothing.
  *
- * `skins_all_price` (see [SkinCatalogSource.catalog]): while it is on every skin costs that one price, charged
+ * `skins_global_price` (see [SkinCatalogSource.catalog]): while it is on every skin costs that one price, charged
  * and recorded like any other payment, so it is refunded when the skin is changed whether or not the option has been
  * switched off since. When the price is FREE, a skin that would have cost something is recorded as [PaidCosts.NOTHING],
  * never as "nothing recorded", so it is not refunded later (not even as a SELF skin). What was really paid for the
@@ -55,7 +55,7 @@ class UpdateWarpSkin(
         if (skin.key == warp.block) return UpdateWarpSkinResult.Unchanged
         if (viaSlab && skin.cost.menuOnly) return UpdateWarpSkinResult.MenuOnly
 
-        // The skin as written in its pack, to know whether a FREE `skins_all_price` waived a price here
+        // The skin as written in its pack, to know whether a FREE `skins_global_price` waived a price here
         val waived = skin.cost.isFree && skinCatalogSource.baseCatalog.get(skinKey)?.cost?.isFree == false
         val price = if (free) null else SkinCosts.toPayment(skin.cost)
         var paid: PaymentCost? = null
@@ -109,7 +109,7 @@ class UpdateWarpSkin(
     private fun previousPayment(old: Warp): PaymentCost? {
         if (old.skinPaidCost == PaidCosts.NOTHING) return null
         PaidCosts.decode(old.skinPaidCost)?.let { return it }
-        // The pack's own cost: with `skins_all_price` on, today's catalog shows every skin at one price, which says nothing
+        // The pack's own cost: with `skins_global_price` on, today's catalog shows every skin at one price, which says nothing
         // about what a waystone with no record was set up with
         val oldSkin = skinCatalogSource.baseCatalog.get(old.block) ?: return null
         return if (oldSkin.cost.type == SkinCostType.SELF) SkinCosts.toPayment(oldSkin.cost) else null

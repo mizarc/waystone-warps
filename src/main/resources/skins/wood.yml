@@ -1,12 +1,10 @@
 # Wood skin pack (bundled; written to skins/ the first time it is listed under skin_packs in config.yml).
-# Every skin uses the default cost_type SELF: it costs one of its own main block.
-# Block order: top sliver, MAIN block (the full block at the lodestone spot), bottom sliver, pillar, base slab.
-# main_slot: 2 means the 2nd block is the main block: it is the skin's icon and name and what a SELF skin costs, and
-# the block under a lodestone that builds the skin by hand. Each skin's key is its main block, so keys stay unique.
+# Every skin uses the default cost_type SELF: it costs 1 of its main block, the 2nd block (the full block at the lodestone
+# spot, also the skin's key), and that block is its default icon. Players pay it in the menu or by shift-right-clicking
+# the slab with that block. Block order: accent block, MAIN block, accent block, pillar, base slab.
 displayname: "&6Wood"
 description: "Every wood type: a log trunk with a themed heart."
 icon: OAK_LOG
-main_slot: 2
 
 skins:
   OAK_LOG:

@@ -89,12 +89,12 @@ object ConfigValidator {
         }
 
         // The one price for every skin (only when it is switched on; the problem text says what is used instead)
-        if (input.get("skins_all_price.enabled")?.toString()?.trim().equals("true", ignoreCase = true)) {
+        if (input.get("skins_global_price.enabled")?.toString()?.trim().equals("true", ignoreCase = true)) {
             SkinCostParser.parseAllPrice(
                 enabled = true,
-                costType = input.get("skins_all_price.cost_type")?.toString(),
-                cost = input.get("skins_all_price.cost")?.toString(),
-                amount = input.get("skins_all_price.amount"),
+                costType = input.get("skins_global_price.cost_type")?.toString(),
+                cost = input.get("skins_global_price.cost")?.toString(),
+                amount = input.get("skins_global_price.amount"),
                 isItem = { input.materialExists(it) },
                 warn = { problems += it }
             )

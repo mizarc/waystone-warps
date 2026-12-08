@@ -85,7 +85,7 @@ interface ConfigService {
         dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions.ALL
 
     /**
-     * The one price every skin costs instead of what its pack says (`skins_all_price`), or null while the option is off
+     * The one price every skin costs instead of what its pack says (`skins_global_price`), or null while the option is off
      * (or its values are unusable). A FREE cost makes every skin free. Read each time, so a reload switches it.
      */
     fun getAllSkinsPrice(): dev.mizarc.waystonewarps.domain.skins.SkinCost? = null

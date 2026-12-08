@@ -250,7 +250,7 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
     }
 
     override fun getAllSkinsPrice(): SkinCost? {
-        val section = configFile.getConfigurationSection("skins_all_price") ?: return null
+        val section = configFile.getConfigurationSection("skins_global_price") ?: return null
         return SkinCostParser.parseAllPrice(
             enabled = section.getBoolean("enabled", false),
             costType = section.getString("cost_type"),
