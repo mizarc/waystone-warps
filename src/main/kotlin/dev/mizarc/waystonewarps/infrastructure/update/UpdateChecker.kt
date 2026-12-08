@@ -1,6 +1,7 @@
 package dev.mizarc.waystonewarps.infrastructure.update
 
 import dev.mizarc.waystonewarps.WaystoneWarps
+import dev.mizarc.waystonewarps.application.services.UpdateStatus
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
@@ -70,7 +71,7 @@ class UpdateChecker(
     @Volatile private var pending: Result.Available? = null
     @Volatile private var stagedTag: String? = null
     private var announcedTag: String? = null
-    private var lastFailure: String? = null
+    @Volatile private var lastFailure: String? = null
     private var task: ScheduledTask? = null
 
     /** Starts the periodic check and the join notice. Does nothing when `update.enabled` is false. */
@@ -86,6 +87,12 @@ class UpdateChecker(
         task?.cancel()
         task = null
         HandlerList.unregisterAll(this)
+    }
+
+    /** What the admin status view shows: is checking on, the newer release if one is known, the last failed check. */
+    fun status(): UpdateStatus {
+        val available = pending
+        return UpdateStatus(enabled, available?.release?.version, available?.staged == true, lastFailure)
     }
 
     /** `/ww update`: checks now (whatever `update.enabled` says) and tells [sender] what it found. */

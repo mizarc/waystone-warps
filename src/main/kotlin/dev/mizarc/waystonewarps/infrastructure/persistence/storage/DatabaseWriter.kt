@@ -7,12 +7,30 @@ import java.sql.SQLTransientException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.logging.Level
 import java.util.logging.Logger
 
-/** Runs one INSERT, UPDATE or DELETE. Throws when the statement fails. */
+/** One INSERT, UPDATE or DELETE with its parameters. */
+class WriteStatement(val sql: String, val params: Array<out Any?>)
+
+/** Runs INSERT, UPDATE or DELETE statements. Throws when a statement fails. */
 fun interface StatementRunner {
     fun run(sql: String, params: Array<out Any?>)
+
+    /**
+     * True when [runBatch] is all-or-nothing. The writer groups waiting statements into one transaction only when
+     * this is true; otherwise it saves them one at a time, exactly as it did before batching existed.
+     */
+    fun supportsTransactions(): Boolean = false
+
+    /**
+     * Runs [statements] in order as ONE transaction: all of them are saved, or, when this throws, none of them (the
+     * transaction is rolled back). Only called when [supportsTransactions] is true. This default is NOT atomic.
+     */
+    fun runBatch(statements: List<WriteStatement>) {
+        for (statement in statements) run(statement.sql, statement.params)
+    }
 }
 
 /**
@@ -32,12 +50,20 @@ fun interface StatementRunner {
  * - Permanent ones (a constraint, a bad statement) are logged at SEVERE with the statement and skipped, so one bad
  *   statement can never block the ones behind it.
  *
+ * Batching: when the [runner] supports transactions, everything that piled up in the queue while the previous write
+ * ran (at most [batchMax] statements) is saved as ONE transaction, which is one disk sync instead of one per statement.
+ * Nothing waits for a batch to fill: an idle server still saves each write on its own, straight away. If a batch
+ * fails, it was rolled back as a whole, and its statements are saved again one by one with the retry and skip rules
+ * above, so a bad statement still only skips itself and the order stays the same.
+ *
  * [shutdown] waits for the queue to empty. Writes issued after it run on the calling thread.
  */
 class DatabaseWriter(
     private val runner: StatementRunner,
     val async: Boolean,
     private val logger: Logger = Logger.getLogger("WaystoneWarps"),
+    private val batchMax: Int = DEFAULT_BATCH_MAX,
+    // Keep this LAST: tests pass it as a trailing lambda
     private val retryDelayMillis: (Int) -> Long = { attempt -> defaultRetryDelayMillis(attempt) },
 ) {
     private class Task(val description: String, val sql: String, val params: Array<out Any?>)
@@ -46,12 +72,45 @@ class DatabaseWriter(
     private val pending = AtomicInteger(0)
     @Volatile private var stopRequested = false
     @Volatile private var closed = false
-    @Volatile private var unfinished: Task? = null
+    /** The task a retry was interrupted on, plus the tasks of its batch that had not run yet, in order. */
+    @Volatile private var unfinished: List<Task> = emptyList()
+    /** How long the last save took (one batch, or one statement on its own), in milliseconds. */
+    @Volatile var lastBatchMillis: Long = 0
+        private set
+
+    /** When the last failed statement happened (epoch milliseconds, temporary or permanent), 0 if none. */
+    @Volatile var lastErrorAt: Long = 0
+        private set
+
+    /** The message of that failure. */
+    @Volatile var lastErrorMessage: String? = null
+        private set
+
+    private val batching = async && batchMax > 1 && runner.supportsTransactions()
+
+    /**
+     * Asked right before the writer runs, when it batches: returns extra statements to save together with what is
+     * queued (the usage counters use this to ride along in a transaction that happens anyway). They run AFTER the
+     * queued statements, in one transaction with them. It runs on the writer thread, so it must be quick and must not
+     * call [write]. A hook that throws is ignored: it can never stop the writer. Never called when the writer does not
+     * batch.
+     */
+    @Volatile var beforeBatch: (() -> List<WriteStatement>)? = null
+    @Volatile private var hookFailureLogged = false
+    private val batches = AtomicLong(0)
+    private val statements = AtomicLong(0)
+    // Everything the worker thread reads must be declared above this line: the thread starts right here
     private val worker: Thread? =
         if (async) Thread(Runnable { runWorker() }, "Waystones-DB-Writer").also { it.isDaemon = true; it.start() } else null
 
     /** Writes still waiting or running. */
     val pendingCount: Int get() = pending.get()
+
+    /** Batches (transactions of two or more statements) saved so far. */
+    val batchesRun: Long get() = batches.get()
+
+    /** Statements saved so far by the writer thread, inside a batch or on their own. */
+    val statementsRun: Long get() = statements.get()
 
     /**
      * Saves one statement and applies [updateCache] to the in-memory copy.
@@ -114,7 +173,7 @@ class DatabaseWriter(
         closed = true
 
         val left = ArrayList<Task>()
-        unfinished?.let { left.add(it) }
+        left.addAll(unfinished)
         queue.drainTo(left)
         if (left.isEmpty()) return
         if (drained) {
@@ -135,36 +194,97 @@ class DatabaseWriter(
 
     private fun runWorker() {
         while (!stopRequested) {
-            val task: Task? = try {
+            val first: Task? = try {
                 queue.poll(POLL_MILLIS, TimeUnit.MILLISECONDS)
             } catch (e: InterruptedException) {
                 null
             }
-            if (task == null) continue
+            if (first == null) continue
+            val tasks = ArrayList<Task>(1)
+            tasks.add(first)
+            if (batching) {
+                // Whatever piled up while the previous write ran goes into the same transaction, in queue order
+                queue.drainTo(tasks, batchMax - 1)
+                addHookTasks(tasks)
+            }
+            if (!process(tasks)) return
+        }
+    }
+
+    /**
+     * Adds what [beforeBatch] returns to [tasks]. They are counted as pending BEFORE they run, so [pendingCount],
+     * [flush], the shutdown message and [unfinished] account for them like for any queued statement.
+     */
+    private fun addHookTasks(tasks: MutableList<Task>) {
+        val hook = beforeBatch ?: return
+        val extra = try {
+            hook()
+        } catch (e: Throwable) {
+            // Once is enough: a hook that fails fails every time
+            if (!hookFailureLogged) {
+                hookFailureLogged = true
+                logger.log(Level.WARNING, "A database writer hook failed and is ignored: ${e.message}", e)
+            }
+            return
+        }
+        if (extra.isEmpty()) return
+        pending.addAndGet(extra.size)
+        for (statement in extra) tasks.add(Task("batch hook", statement.sql, statement.params))
+    }
+
+    /** True when every task is done. False when shutdown stopped a retry; the rest is then kept in [unfinished]. */
+    private fun process(tasks: List<Task>): Boolean {
+        if (tasks.size > 1 && saveAsBatch(tasks)) return true
+        for ((index, task) in tasks.withIndex()) {
             val finished = try {
                 execute(task)
             } catch (e: Throwable) {
                 logger.log(Level.SEVERE, "Database write failed unexpectedly and was skipped (${task.description}).", e)
+                recordError(e.message)
                 true
             }
             if (finished) {
                 pending.decrementAndGet()
             } else {
-                unfinished = task
-                return
+                unfinished = tasks.subList(index, tasks.size).toList()
+                return false
             }
         }
+        return true
+    }
+
+    /**
+     * Saves [tasks] as one transaction. True when it was committed. False when it failed: the runner rolled it back,
+     * so nothing was kept and the caller saves the same tasks one by one (which logs, retries or skips each as usual).
+     */
+    private fun saveAsBatch(tasks: List<Task>): Boolean {
+        val started = System.nanoTime()
+        try {
+            runner.runBatch(tasks.map { WriteStatement(it.sql, it.params) })
+        } catch (e: Throwable) {
+            logger.log(Level.FINE, "A batch of ${tasks.size} database writes failed (${e.message}); saving them one by one.")
+            return false
+        }
+        lastBatchMillis = (System.nanoTime() - started) / 1_000_000L
+        batches.incrementAndGet()
+        statements.addAndGet(tasks.size.toLong())
+        pending.addAndGet(-tasks.size)
+        return true
     }
 
     /** True when the task is done (saved, or skipped for good). False when shutdown stopped it during a retry. */
     private fun execute(task: Task): Boolean {
         var attempt = 0
         while (true) {
+            val started = System.nanoTime()
             try {
                 runner.run(task.sql, task.params)
+                lastBatchMillis = (System.nanoTime() - started) / 1_000_000L
+                statements.incrementAndGet()
                 if (attempt > 0) logger.info("Database write succeeded after $attempt retries (${task.description}).")
                 return true
             } catch (e: Exception) {
+                recordError(e.message)
                 if (!isTransient(e)) {
                     logger.log(Level.SEVERE, "Database write failed and was skipped (${task.description}): ${e.message}", e)
                     return true
@@ -183,6 +303,11 @@ class DatabaseWriter(
         }
     }
 
+    private fun recordError(message: String?) {
+        lastErrorMessage = message
+        lastErrorAt = System.currentTimeMillis()
+    }
+
     private fun logLost(task: Task, cause: Throwable?) {
         val reason = if (cause != null) " (${cause.message})" else ""
         logger.severe("Lost database write${reason}: ${task.description} | ${task.sql} | ${task.params.contentToString()}")
@@ -193,6 +318,9 @@ class DatabaseWriter(
         private const val JOIN_MILLIS = 2000L
         private const val LOST_LOG_LIMIT = 200
         const val DEFAULT_SHUTDOWN_WAIT_MILLIS = 15_000L
+
+        /** The most statements saved in one transaction. */
+        const val DEFAULT_BATCH_MAX = 200
 
         /**
          * True for failures that can pass by themselves: busy or locked database, dropped connection, timeout,

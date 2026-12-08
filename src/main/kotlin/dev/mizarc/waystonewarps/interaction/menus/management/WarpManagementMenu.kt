@@ -15,6 +15,7 @@ import dev.mizarc.waystonewarps.application.actions.management.ToggleLock
 import dev.mizarc.waystonewarps.application.actions.notifications.IsDiscoveryNotificationEnabled
 import dev.mizarc.waystonewarps.application.actions.notifications.ToggleDiscoveryNotification
 import dev.mizarc.waystonewarps.application.services.ConfigService
+import dev.mizarc.waystonewarps.application.services.UsageStats
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockSupport
@@ -28,6 +29,7 @@ import dev.mizarc.waystonewarps.interaction.utils.applyIconMeta
 import dev.mizarc.waystonewarps.interaction.utils.iconItem
 import dev.mizarc.waystonewarps.interaction.utils.iconMaterial
 import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
+import dev.mizarc.waystonewarps.interaction.utils.UsageText
 import dev.mizarc.waystonewarps.interaction.utils.wrapText
 import dev.mizarc.waystonewarps.interaction.utils.getWarpMoveTool
 import dev.mizarc.waystonewarps.interaction.utils.lore
@@ -39,6 +41,7 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.ItemStack
+import java.time.Instant
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -54,6 +57,7 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
     private val getCoOwnerPermissions: GetCoOwnerPermissions by inject()
     private val isDiscoveryNotificationEnabled: IsDiscoveryNotificationEnabled by inject()
     private val toggleDiscoveryNotification: ToggleDiscoveryNotification by inject()
+    private val usageStats: UsageStats by inject()
 
     // Bedrock players get a native form instead of the inventory menu
     private val bedrockMenu by lazy {
@@ -215,6 +219,13 @@ class WarpManagementMenu(private val player: Player, private val menuNavigator: 
                 localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_ICON_LORE),
                 localizationProvider.get(player.uniqueId, LocalizationKeys.MENU_WARP_MANAGEMENT_COMMON_NO_PERMISSION)
             )
+        }
+        // This item shows the waystone itself, so it also carries how often it is used (owner and co-owners only)
+        if (player.uniqueId == warp.playerId || coOwnerIds.contains(player.uniqueId)) {
+            val usageLines = UsageText.lines(usageStats, warp.id, Instant.now()) { key, args ->
+                localizationProvider.get(player.uniqueId, key, *args.toTypedArray())
+            }
+            for (line in usageLines) iconEditorItem.lore(line)
         }
         val guiIconEditorItem = GuiItem(iconEditorItem) {
             if (canChangeIcon) {

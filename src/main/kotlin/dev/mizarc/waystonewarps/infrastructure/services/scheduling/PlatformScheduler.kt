@@ -6,6 +6,7 @@ import org.bukkit.Location
 import org.bukkit.entity.Entity
 import org.bukkit.plugin.IllegalPluginAccessException
 import org.bukkit.plugin.Plugin
+import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
 
 /**
@@ -33,6 +34,19 @@ class PlatformScheduler(private val plugin: Plugin) {
     /** Runs [task] on an async thread, off the server threads. For slow work (files, network) that touches nothing in the world. */
     fun runAsync(task: () -> Unit) {
         guard { Bukkit.getAsyncScheduler().runNow(plugin, Consumer { task() }) }
+    }
+
+    /**
+     * Repeats [task] on an async thread every [periodSeconds], first after [initialDelaySeconds]. For slow work that
+     * touches nothing in the world (saving counters). The same call on Paper and Folia.
+     */
+    fun runAsyncTimer(initialDelaySeconds: Long, periodSeconds: Long, task: () -> Unit): Task {
+        return TaskBukkit(guard {
+            Bukkit.getAsyncScheduler().runAtFixedRate(
+                plugin, Consumer { task() }, initialDelaySeconds.coerceAtLeast(1L), periodSeconds.coerceAtLeast(1L),
+                TimeUnit.SECONDS
+            )
+        })
     }
 
     fun runGlobalLater(delayTicks: Long, task: () -> Unit): Task {

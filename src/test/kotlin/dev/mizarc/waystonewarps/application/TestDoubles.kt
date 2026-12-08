@@ -134,6 +134,7 @@ class TestDiscoveries : DiscoveryRepository {
     override fun remove(warpId: UUID, playerId: UUID) {
         discoveries.removeAll { it.warpId == warpId && it.playerId == playerId }
     }
+    override fun count() = discoveries.size
 }
 
 /** Records every structure, particle, hologram and event call, and can be told to fail one of them. */

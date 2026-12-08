@@ -20,4 +20,7 @@ interface DeletedWarpRepository {
 
     /** Deletes the entries deleted before [cutoff]. Returns how many there were. */
     fun purgeOlderThan(cutoff: Instant): Int
+
+    /** How many waystones are in the trash, for the admin status view. */
+    fun count(): Int = getAll().size
 }

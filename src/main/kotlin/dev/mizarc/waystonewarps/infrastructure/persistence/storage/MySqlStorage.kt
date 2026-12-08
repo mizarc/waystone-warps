@@ -23,7 +23,7 @@ class MySqlStorage private constructor(
 ) : Storage {
     override val connection: SqlDatabase get() = database
     override val writer: DatabaseWriter =
-        DatabaseWriter(StatementRunner { sql, params -> database.executeUpdate(sql, *params) }, asyncWrites, logger)
+        DatabaseWriter(JdbcStatementRunner(database), asyncWrites, logger)
 
     override fun sanitizeOrphans() = OrphanCleaner.run(database, logger)
 

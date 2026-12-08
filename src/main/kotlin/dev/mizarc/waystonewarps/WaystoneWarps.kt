@@ -60,14 +60,18 @@ import dev.mizarc.waystonewarps.application.services.*
 import dev.mizarc.waystonewarps.application.services.TeleportationService
 import dev.mizarc.waystonewarps.application.services.TownyService
 import dev.mizarc.waystonewarps.application.services.scheduling.SchedulerService
+import dev.mizarc.waystonewarps.application.services.scheduling.Task
 import dev.mizarc.waystonewarps.domain.inactive.InactiveExemptions
 import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
 import dev.mizarc.waystonewarps.domain.audit.AuditLogRepository
 import dev.mizarc.waystonewarps.domain.trash.DeletedWarpRepository
 import dev.mizarc.waystonewarps.infrastructure.persistence.trash.DeletedWarpRepositorySQLite
+import dev.mizarc.waystonewarps.infrastructure.persistence.usage.UsageRepositorySQLite
 import dev.mizarc.waystonewarps.application.actions.administration.FindDeletedWarps
 import dev.mizarc.waystonewarps.application.actions.administration.RestoreWarp
 import dev.mizarc.waystonewarps.application.actions.administration.InactiveWarpCleanup
+import dev.mizarc.waystonewarps.infrastructure.services.AuditSearchRunner
+import dev.mizarc.waystonewarps.infrastructure.services.ServerStatusService
 import dev.mizarc.waystonewarps.infrastructure.services.InactiveCleanupRunner
 import dev.mizarc.waystonewarps.infrastructure.services.PlayerActivityBukkit
 import dev.mizarc.waystonewarps.application.services.WarpArchive
@@ -175,6 +179,7 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var warpGroupRepository: WarpGroupRepository
     private lateinit var auditLogRepository: AuditLogRepository
     private lateinit var deletedWarpRepository: DeletedWarpRepository
+    private lateinit var usageRepository: UsageRepositorySQLite
 
     // Services
     private lateinit var movementMonitorService: MovementMonitorService
@@ -199,6 +204,8 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var auditLog: AuditLog
     private lateinit var warpArchive: WarpArchive
     private lateinit var trashNotice: TrashNotice
+    private lateinit var usageStats: UsageStatsService
+    private var usageSaveTask: Task? = null
 
     override fun onEnable() {
         // Runs the same way on Paper and Folia. On Folia, work is handed to the thread that owns what it touches
@@ -263,6 +270,7 @@ class WaystoneWarps: JavaPlugin() {
         initialiseUpdateChecker()
         addAllDisplays.execute()
         scheduleMaintenance()
+        scheduleUsageSaves()
         // Worlds from other plugins may not exist yet, so the config is checked a couple of seconds after startup
         platformScheduler.runGlobalLater(40L) { validateConfig() }
 
@@ -300,12 +308,37 @@ class WaystoneWarps: JavaPlugin() {
         }
     }
 
+    /**
+     * Saves the usage counters in the background (the counting itself never touches the database): on a repeating
+     * async timer (`usage_flush_seconds`, the guarantee on both Paper and Folia), when the database writer runs a batch
+     * anyway, and on world save. The last save happens in [onDisable]. Nothing is scheduled when the statistics are off.
+     */
+    private fun scheduleUsageSaves() {
+        if (!usageStats.enabled) return
+        val seconds = configService.getUsageFlushSeconds().toLong()
+        usageSaveTask = platformScheduler.runAsyncTimer(seconds, seconds) {
+            try {
+                usageStats.flush()
+            } catch (e: Exception) {
+                logger.warning("Saving the usage statistics failed: ${e.message}")
+            }
+        }
+        usageRepository.attachToWriter { usageStats.takeChangesIfDue() }
+        server.pluginManager.registerEvents(UsageSaveListener(usageStats, platformScheduler), this)
+    }
+
     /** The SQLite file in the plugin folder, migrated to the latest schema. */
     private fun openSqliteStorage(asyncWrites: Boolean): Storage {
-        val sqliteStorage = SQLiteStorage(this.dataFolder, this.logger, asyncWrites)
+        val migrations = SQLiteMigrations.all()
+        val sqliteStorage = SQLiteStorage(
+            this.dataFolder, this.logger, asyncWrites,
+            backupMinHours = config.getInt("database.backup_min_hours", 6).coerceIn(0, 168),
+            latestSchemaVersion = migrations.maxOf { it.toVersion }
+        )
         // Assigned before migrating so onDisable still saves and closes it if a migration fails
         storage = sqliteStorage
-        SchemaMigrator(db = sqliteStorage.idb, migrations = SQLiteMigrations.all()).migrateToLatest()
+        SchemaMigrator(db = sqliteStorage.idb, migrations = migrations).migrateToLatest()
+        sqliteStorage.afterMigration()
         return sqliteStorage
     }
 
@@ -337,6 +370,15 @@ class WaystoneWarps: JavaPlugin() {
         if (!platformScheduler.isFolia && ::warpRepository.isInitialized &&
             ::structureBuilderService.isInitialized && ::hologramService.isInitialized) {
             RemoveAllDisplays(warpRepository, structureBuilderService, hologramService).execute()
+        }
+        // The counters are saved first, so they are part of what the database writer saves before it stops
+        usageSaveTask?.cancel()
+        if (::usageStats.isInitialized) {
+            try {
+                usageStats.flushAll()
+            } catch (e: Exception) {
+                logger.warning("The usage statistics could not be saved: ${e.message}")
+            }
         }
         // Saves any database writes that are still queued
         if (::storage.isInitialized) storage.shutdown()
@@ -413,6 +455,7 @@ class WaystoneWarps: JavaPlugin() {
         auditLogRepository = AuditLogRepositorySQLite(storage, auditMemory)
         pruneAuditLog()
         deletedWarpRepository = DeletedWarpRepositorySQLite(storage)
+        usageRepository = UsageRepositorySQLite(storage)
     }
 
     /** Deletes audit entries past `audit_log_retention_days` and beyond `audit_log_max_entries`. Runs once at startup. */
@@ -463,6 +506,8 @@ class WaystoneWarps: JavaPlugin() {
             { configService.getSoftDeleteDays() })
         trashNotice = TrashNotice(deletedWarpRepository, TrashNoticeFile(File(dataFolder, "trash-notice.properties")),
             { configService.isTrashStartupNoticeEnabled() })
+        // Read once: switching the option on later would count from zero and save totals over the stored ones
+        usageStats = UsageStatsService(usageRepository, configService.isUsageStatsEnabled(), logger)
         playerLocaleService = PlayerLocaleServicePaper()
         localizationProvider = PropertiesLocalizationProvider(configService, dataFolder, PlayerLocaleServicePaper())
         playerCountdownService = PlayerCountdownServiceBukkit(platformScheduler, localizationProvider, playerAttributeService, configService)
@@ -552,6 +597,24 @@ class WaystoneWarps: JavaPlugin() {
             single<DiscoveryNotificationRepository> { discoveryNotificationRepository }
             single<WarpGroupRepository> { warpGroupRepository }
             single<AuditLog> { auditLog }
+            single<UsageStats> { usageStats }
+            single<ServerStatus> {
+                ServerStatusService(
+                    databaseType = if (storage is SQLiteStorage) "SQLite" else "MySQL",
+                    warps = warpRepository,
+                    discoveries = discoveryRepository,
+                    audit = auditLogRepository,
+                    trash = deletedWarpRepository,
+                    usage = usageStats,
+                    writer = { ServerStatusService.writerStatus(storage.writer) },
+                    backup = {
+                        val newest = storage.lastBackup()
+                        BackupStatus(storage is SQLiteStorage, newest?.name, newest?.time)
+                    },
+                    integrations = { integrationManager?.activeNames().orEmpty() },
+                    update = { updateChecker?.status() ?: UpdateStatus(false, null, false, null) }
+                )
+            }
             single<ConfigService> { configService }
             single { skinService }
             single<SkinCatalogSource> { skinService }
@@ -585,7 +648,7 @@ class WaystoneWarps: JavaPlugin() {
                 coOwnerRepository, discoveryNotificationRepository, audit = auditLog, archive = warpArchive) }
             single { TeleportPlayerImmediately(teleportationService) }
             single { TeleportPlayer(teleportationService, playerAttributeService, playerParticleService, playerCountdownService,
-                discoveryRepository, warpEventPublisher, get(), playerStateRepository)}
+                discoveryRepository, warpEventPublisher, get(), playerStateRepository, usageStats = usageStats)}
             single { LogPlayerMovement(movementMonitorService) }
             single { ReleasePlayerState(playerStateRepository, playerAttributeService) }
             single { DiscoverWarp(discoveryRepository, warpEventPublisher) }
@@ -632,6 +695,7 @@ class WaystoneWarps: JavaPlugin() {
                 },
                 maxRemovals = { configService.getInactiveOwnerMaxRemovals() }) }
             single { InactiveCleanupRunner(platformScheduler, get(), PlayerActivityBukkit(), configService, pluginLogger) }
+            single { AuditSearchRunner(platformScheduler, auditLog, pluginLogger) }
             single { RestoreWarp(deletedWarpRepository, warpRepository, worldService, coOwnerRepository, whitelistRepository,
                 discoveryRepository, warpGroupRepository, structureBuilderService, structureParticleService, hologramService,
                 warpEventPublisher, auditLog) }

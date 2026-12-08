@@ -4,7 +4,9 @@ import dev.mizarc.waystonewarps.application.results.TeleportResult
 import dev.mizarc.waystonewarps.application.services.PlayerAttributeService
 import dev.mizarc.waystonewarps.application.services.PlayerCountdownService
 import dev.mizarc.waystonewarps.application.services.PlayerParticleService
+import dev.mizarc.waystonewarps.application.services.NoUsageStats
 import dev.mizarc.waystonewarps.application.services.TeleportationService
+import dev.mizarc.waystonewarps.application.services.UsageStats
 import dev.mizarc.waystonewarps.application.services.WarpEventPublisher
 import dev.mizarc.waystonewarps.domain.discoveries.DiscoveryRepository
 import dev.mizarc.waystonewarps.domain.playerstate.PlayerState
@@ -20,7 +22,9 @@ class TeleportPlayer(private val teleportationService: TeleportationService,
                      private val discoveryRepository: DiscoveryRepository,
                      private val warpEventPublisher: WarpEventPublisher,
                      private val teleportPlayerImmediately: TeleportPlayerImmediately,
-                     private val playerStateRepository: PlayerStateRepository) {
+                     private val playerStateRepository: PlayerStateRepository,
+                     // Pass by name (usageStats = ...). Counts each successful teleport, in memory only
+                     private val usageStats: UsageStats = NoUsageStats) {
 
     fun execute(playerId: UUID, warp: Warp, onSuccess: () -> Unit, onPending: () -> Unit,
                 onInsufficientFunds: () -> Unit, onCanceled: () -> Unit, onWorldNotFound: () -> Unit,
@@ -38,6 +42,7 @@ class TeleportPlayer(private val teleportationService: TeleportationService,
                 onSuccess = {
                     onSuccess()
                     warpEventPublisher.warpTeleported(playerId, warp)
+                    usageStats.record(playerId, warp.id, Instant.now())
                     val discovery = discoveryRepository.getByWarpAndPlayer(warp.id, playerId)
                     if (discovery != null) {
                         discovery.lastVisitedTime = Instant.now()
@@ -102,6 +107,7 @@ class TeleportPlayer(private val teleportationService: TeleportationService,
             TeleportResult.SUCCESS -> {
                 onSuccess()
                 warpEventPublisher.warpTeleported(playerId, warp)
+                usageStats.record(playerId, warp.id, Instant.now())
                 // A global waystone may never have been discovered: there is no visit time to keep, but the effects still play
                 val discovery = discoveryRepository.getByWarpAndPlayer(warp.id, playerId)
                 if (discovery != null) {

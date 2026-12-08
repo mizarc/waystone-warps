@@ -18,5 +18,6 @@ object SQLiteMigrations {
         Migration9_AddCoOwnerPermissions(),
         Migration10_CreateAuditLog(),
         Migration11_CreateDeletedWarps(),
+        Migration12_CreateUsageStats(),
     )
 }

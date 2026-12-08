@@ -70,7 +70,8 @@ class MySqlSchemaParityTest {
         }.connection
         val tables = listOf(
             "schema_version", "warps", "discoveries", "whitelist", "warp_groups", "warp_coowners",
-            "discovery_notification_warps", "discovery_notification_modes", "warp_audit_log", "deleted_warps"
+            "discovery_notification_warps", "discovery_notification_modes", "warp_audit_log", "deleted_warps",
+            "warp_usage", "player_usage"
         )
         for (table in tables) {
             val mine = layoutOf(mysql, table)

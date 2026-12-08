@@ -69,6 +69,14 @@ internal class SqliteImporter(
                     row.getString("deletedAt"), row.getString("deletedBy"), row.getString("reason"),
                     row.getString("coOwners"), row.getString("whitelist"), row.getString("discoveries"))
             }
+            copy(source, target, "waystone usage counters", s.warpUsage,
+                "INSERT INTO ${t.warpUsage} (warpId, teleports, lastUsed) VALUES (?, ?, ?)") { row ->
+                listOf(row.getString("warpId"), row.getLong("teleports") ?: 0L, row.getLong("lastUsed") ?: 0L)
+            }
+            copy(source, target, "player usage counters", s.playerUsage,
+                "INSERT INTO ${t.playerUsage} (playerId, teleports, lastUsed) VALUES (?, ?, ?)") { row ->
+                listOf(row.getString("playerId"), row.getLong("teleports") ?: 0L, row.getLong("lastUsed") ?: 0L)
+            }
         }
         logger.info("Import finished. ${sqliteFile.name} was not changed and is not used while the database type is MYSQL.")
     }

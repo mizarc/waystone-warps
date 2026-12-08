@@ -5,6 +5,7 @@ import com.github.stefvanschie.inventoryframework.gui.type.ChestGui
 import com.github.stefvanschie.inventoryframework.pane.StaticPane
 import com.github.stefvanschie.inventoryframework.pane.util.Slot
 import dev.mizarc.waystonewarps.application.actions.administration.FindWarps
+import dev.mizarc.waystonewarps.application.services.UsageStats
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import dev.mizarc.waystonewarps.interaction.bedrock.BedrockForms
@@ -17,6 +18,7 @@ import dev.mizarc.waystonewarps.interaction.menus.common.ConfirmationMenu
 import dev.mizarc.waystonewarps.interaction.menus.management.PlayerSearchMenu
 import dev.mizarc.waystonewarps.interaction.messaging.PrimaryColourPalette
 import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
+import dev.mizarc.waystonewarps.interaction.utils.UsageText
 import dev.mizarc.waystonewarps.interaction.utils.applyIconMeta
 import dev.mizarc.waystonewarps.interaction.utils.iconMaterial
 import dev.mizarc.waystonewarps.interaction.utils.lore
@@ -28,6 +30,7 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.ItemStack
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import java.time.Instant
 
 /**
  * What an admin can do to one waystone: teleport to it, give it to another player, delete it. Each button checks its
@@ -41,6 +44,7 @@ class AdminWaystoneMenu(
 ) : Menu, KoinComponent {
     private val ops = AdminWaystoneOps()
     private val findWarps: FindWarps by inject()
+    private val usageStats: UsageStats by inject()
 
     /** The player name the admin typed for a transfer, handed back by the search prompt. */
     private var typedName: String? = null
@@ -77,7 +81,7 @@ class AdminWaystoneMenu(
         text(LocalizationKeys.MENU_ADMIN_WAYSTONES_ITEM_OWNER, ops.ownerName(warp.playerId)),
         text(LocalizationKeys.MENU_ADMIN_WAYSTONES_ITEM_LOCATION, ops.worldName(warp),
             warp.position.x.toString(), warp.position.y.toString(), warp.position.z.toString())
-    )
+    ) + UsageText.lines(usageStats, warp.id, Instant.now()) { key, args -> text(key, *args.toTypedArray()) }
 
     private fun show() {
         if (BedrockSupport.isBedrock(player)) {

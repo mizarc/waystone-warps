@@ -8,6 +8,7 @@ import dev.mizarc.waystonewarps.application.actions.management.ToggleLock
 import dev.mizarc.waystonewarps.application.actions.notifications.IsDiscoveryNotificationEnabled
 import dev.mizarc.waystonewarps.application.actions.notifications.ToggleDiscoveryNotification
 import dev.mizarc.waystonewarps.application.services.ConfigService
+import dev.mizarc.waystonewarps.application.services.UsageStats
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
 import dev.mizarc.waystonewarps.domain.warps.WarpNames
@@ -23,6 +24,7 @@ import dev.mizarc.waystonewarps.application.services.SkinCatalogSource
 import dev.mizarc.waystonewarps.interaction.utils.SkinIcons
 import dev.mizarc.waystonewarps.interaction.menus.management.WarpSkinsMenu
 import dev.mizarc.waystonewarps.interaction.utils.PermissionHelper
+import dev.mizarc.waystonewarps.interaction.utils.UsageText
 import dev.mizarc.waystonewarps.interaction.utils.getWarpMoveTool
 import dev.mizarc.waystonewarps.interaction.utils.MenuIcons
 import dev.mizarc.waystonewarps.interaction.utils.iconTexture
@@ -31,6 +33,7 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import java.time.Instant
 
 /**
  * The Bedrock version of the waystone management menu (see WarpManagementMenu). Only the actions the player is
@@ -51,6 +54,7 @@ internal class BedrockWarpManagementMenu(
     private val isDiscoveryNotificationEnabled: IsDiscoveryNotificationEnabled by inject()
     private val toggleDiscoveryNotification: ToggleDiscoveryNotification by inject()
     private val configService: ConfigService by inject()
+    private val usageStats: UsageStats by inject()
 
     private fun text(key: String, vararg args: Any?): String = localizationProvider.get(player.uniqueId, key, *args)
 
@@ -158,10 +162,17 @@ internal class BedrockWarpManagementMenu(
             menuNavigator.goBack()
         })
 
+        // How often the waystone is used, for the owner and co-owners (nothing when the statistics are off)
+        val usageLines = if (player.uniqueId == warp.playerId || coOwnerIds.contains(player.uniqueId)) {
+            UsageText.lines(usageStats, warp.id, Instant.now()) { key, args -> text(key, *args.toTypedArray()) }
+        } else {
+            emptyList()
+        }
+
         BedrockForms.menu(
             player,
             text(LocalizationKeys.MENU_WARP_MANAGEMENT_TITLE, WarpNames.forBedrock(warp.name)),
-            "",
+            usageLines.joinToString("\n"),
             buttons
         )
     }

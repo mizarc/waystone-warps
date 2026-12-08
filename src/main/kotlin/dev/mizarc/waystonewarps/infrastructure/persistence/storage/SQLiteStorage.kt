@@ -8,6 +8,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.sql.DriverManager
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.logging.Logger
@@ -23,11 +24,17 @@ import java.util.logging.Logger
  * Everything before the pool opens uses plain JDBC, so it does not depend on the pool library.
  *
  * Writes from the repositories go through [writer], which saves them on a separate thread when [asyncWrites] is on.
+ *
+ * The start-up backup is skipped when the newest backup is younger than [backupMinHours] hours (0 = always back up),
+ * which spares a weak disk when the server restarts often. It is never skipped when the file's schema is older than
+ * [latestSchemaVersion] (0 = unknown), because that start is about to migrate the data.
  */
 class SQLiteStorage(
     private val dataFolder: File,
     private val logger: Logger = Logger.getLogger("WaystoneWarps"),
-    asyncWrites: Boolean = true
+    asyncWrites: Boolean = true,
+    private val backupMinHours: Int = 0,
+    private val latestSchemaVersion: Int = 0
 ) : Storage {
     private val dbFile = File(dataFolder, "storage.sqlite")
     private val backupFolder = File(dataFolder, "backups")
@@ -35,6 +42,9 @@ class SQLiteStorage(
     val idb: Database
     override val connection: SqlDatabase
     override val writer: DatabaseWriter
+    private val runner: SqliteStatementRunner
+    /** True once the WAL switch was tried. A brand new file has to wait until its tables exist, see [afterMigration]. */
+    private var walTried = false
 
     init {
         dataFolder.mkdirs()
@@ -42,7 +52,8 @@ class SQLiteStorage(
         val options = DatabaseOptions.builder().sqlite(dbFile.path).build()
         idb = PooledDatabaseOptions.builder().options(options).createHikariDatabase()
         connection = IdbSqlDatabase(idb)
-        writer = DatabaseWriter(StatementRunner { sql, params -> idb.executeUpdate(sql, *params) }, asyncWrites, logger)
+        runner = SqliteStatementRunner(idb, "jdbc:sqlite:${dbFile.path}")
+        writer = DatabaseWriter(runner, asyncWrites, logger)
     }
 
     /** Check, recover if needed, switch to WAL, then back up. Never throws: a failure here must not stop the plugin. */
@@ -58,6 +69,15 @@ class SQLiteStorage(
         } catch (e: Exception) {
             logger.warning("Database preparation was skipped (${e.message}). The database is used as it is.")
         }
+    }
+
+    /**
+     * Call once after the schema migrations. A file that did not exist (or was empty) at start-up is created by the
+     * first migration, so it could not be switched to WAL before; this does it now instead of on the second start.
+     * Does nothing when the switch was already tried.
+     */
+    fun afterMigration() {
+        if (!walTried) enableWal()
     }
 
     // --- Integrity -------------------------------------------------------------------------------------------
@@ -120,6 +140,7 @@ class SQLiteStorage(
 
     /** WAL lets reads and writes overlap, which avoids "database is locked" errors. The setting is stored in the file. */
     private fun enableWal() {
+        walTried = true
         runCatching {
             DriverManager.getConnection("jdbc:sqlite:${dbFile.path}").use { conn ->
                 conn.createStatement().use { it.execute("PRAGMA journal_mode=WAL;") }
@@ -135,8 +156,35 @@ class SQLiteStorage(
             ?.sortedByDescending { it.name } // The name holds the timestamp, so this is also oldest-last
             ?: emptyList()
 
+    override fun lastBackup(): BackupInfo? =
+        listBackups().firstOrNull()?.let { BackupInfo(it.name, Instant.ofEpochMilli(it.lastModified())) }
+
+    /** True when the newest backup is younger than `backupMinHours` and this start does not have to migrate the file. */
+    private fun backupIsFresh(): Boolean {
+        if (backupMinHours <= 0) return false
+        val newest = listBackups().firstOrNull() ?: return false
+        val age = System.currentTimeMillis() - newest.lastModified()
+        // A backup dated in the future (the clock was moved back) proves nothing, so it never counts as fresh
+        if (age !in 0 until backupMinHours * 3_600_000L) return false
+        if (latestSchemaVersion > 0) {
+            val stored = storedSchemaVersion()
+            if (stored == null || stored < latestSchemaVersion) return false
+        }
+        return true
+    }
+
+    /** The schema version written in the file, or null when it cannot be read (no table yet, locked, ...). */
+    private fun storedSchemaVersion(): Int? = runCatching {
+        DriverManager.getConnection("jdbc:sqlite:${dbFile.path}").use { conn ->
+            conn.createStatement().use { stmt ->
+                stmt.executeQuery("SELECT version FROM schema_version LIMIT 1;").use { rs -> if (rs.next()) rs.getInt(1) else null }
+            }
+        }
+    }.getOrNull()
+
     /** A single consistent copy, taken by SQLite itself so pending WAL data is included. */
     private fun createBackup() {
+        if (backupIsFresh()) return
         try {
             backupFolder.mkdirs()
             val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
@@ -163,6 +211,8 @@ class SQLiteStorage(
      */
     override fun shutdown() {
         writer.shutdown()
+        // The batch connection must be closed before the checkpoint, or the checkpoint cannot empty the WAL
+        runner.close()
         runCatching {
             DriverManager.getConnection("jdbc:sqlite:${dbFile.path}").use { conn ->
                 conn.createStatement().use { it.execute("PRAGMA wal_checkpoint(TRUNCATE);") }

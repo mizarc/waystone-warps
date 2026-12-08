@@ -62,6 +62,7 @@ object MySqlMigrations {
         MySqlMigration9_AddCoOwnerPermissions(),
         MySqlMigration10_CreateAuditLog(),
         MySqlMigration11_CreateDeletedWarps(),
+        MySqlMigration12_CreateUsageStats(),
     )
 }
 

@@ -28,5 +28,8 @@ class IdbSqlDatabase(
     private class IdbRow(private val row: DbRow) : SqlRow {
         override fun getString(column: String): String? = row.getString(column)
         override fun getInt(column: String): Int? = row.getInt(column)
+        // The library's own getter first; if it cannot convert the stored number, fall back to its text
+        override fun getLong(column: String): Long? =
+            runCatching { row.getLong(column) }.getOrNull() ?: runCatching { row.getString(column)?.trim()?.toLongOrNull() }.getOrNull()
     }
 }

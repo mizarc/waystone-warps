@@ -30,6 +30,8 @@ class Tables(val prefix: String = "") {
     val notificationModes = "${prefix}discovery_notification_modes"
     val auditLog = "${prefix}warp_audit_log"
     val deletedWarps = "${prefix}deleted_warps"
+    val warpUsage = "${prefix}warp_usage"
+    val playerUsage = "${prefix}player_usage"
 
     companion object {
         private val PREFIX = Regex("[A-Za-z0-9_]{0,32}")

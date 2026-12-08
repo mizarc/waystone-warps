@@ -192,6 +192,14 @@ class ConfigServiceBukkit(private val configSource: () -> FileConfiguration) : C
         return configFile.getInt("soft_delete_days", -1).coerceIn(-1, 3650)
     }
 
+    override fun isUsageStatsEnabled(): Boolean {
+        return configFile.getBoolean("usage_stats", true)
+    }
+
+    override fun getUsageFlushSeconds(): Int {
+        return configFile.getInt("usage_flush_seconds", 300).coerceIn(30, 3600)
+    }
+
     override fun isTrashStartupNoticeEnabled(): Boolean {
         return configFile.getBoolean("trash_startup_notice", true)
     }

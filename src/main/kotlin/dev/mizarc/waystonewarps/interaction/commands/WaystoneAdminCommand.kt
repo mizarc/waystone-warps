@@ -14,15 +14,18 @@ import dev.mizarc.waystonewarps.application.actions.administration.FindWarps
 import dev.mizarc.waystonewarps.application.actions.administration.RestoreWarp
 import dev.mizarc.waystonewarps.application.results.RestoreWarpResult
 import dev.mizarc.waystonewarps.application.services.ConfigService
+import dev.mizarc.waystonewarps.application.services.ServerStatus
 import dev.mizarc.waystonewarps.application.services.TrashNotice
 import dev.mizarc.waystonewarps.application.services.scheduling.SchedulerService
 import dev.mizarc.waystonewarps.domain.inactive.InactiveWarps
+import dev.mizarc.waystonewarps.infrastructure.services.AuditSearchRunner
 import dev.mizarc.waystonewarps.infrastructure.services.InactiveCleanupRunner
 import java.time.Instant
 import dev.mizarc.waystonewarps.domain.trash.DeleteReason
 import dev.mizarc.waystonewarps.domain.trash.DeletedWarp
 import dev.mizarc.waystonewarps.application.services.AuditLog
 import dev.mizarc.waystonewarps.domain.audit.AuditEntry
+import dev.mizarc.waystonewarps.domain.audit.AuditFilter
 import dev.mizarc.waystonewarps.domain.positioning.WorldPoint
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpNames
@@ -31,6 +34,7 @@ import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
 import dev.mizarc.waystonewarps.interaction.menus.MenuNavigator
 import dev.mizarc.waystonewarps.interaction.menus.admin.AdminWaystoneOps
 import dev.mizarc.waystonewarps.interaction.menus.admin.AdminWaystonesMenu
+import dev.mizarc.waystonewarps.interaction.utils.StatusReport
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
@@ -55,6 +59,8 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
     private val configService: ConfigService by inject()
     private val trashNotice: TrashNotice by inject()
     private val inactiveRunner: InactiveCleanupRunner by inject()
+    private val auditSearch: AuditSearchRunner by inject()
+    private val serverStatus: ServerStatus by inject()
     private val schedulerService: SchedulerService by inject()
     private val localizationProvider: LocalizationProvider by inject()
     private val ops = AdminWaystoneOps()
@@ -65,6 +71,15 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
     fun onMenu(player: Player) {
         val menuNavigator = MenuNavigator(player)
         menuNavigator.openMenu(AdminWaystonesMenu(player, menuNavigator, localizationProvider))
+    }
+
+    @Subcommand("waystones status")
+    @CommandPermission("waystonewarps.admin.waystones.list")
+    @Description("Show how the database, the write queue, usage counters, backups and integrations are doing")
+    fun onStatus(sender: CommandSender) {
+        send(sender, NamedTextColor.GOLD, LocalizationKeys.STATUS_TITLE)
+        val lines = StatusReport.lines(serverStatus.snapshot()) { key, args -> ops.text(sender, key, *args.toTypedArray()) }
+        lines.forEach { sender.sendMessage(Component.text(it, NamedTextColor.GRAY)) }
     }
 
     @Subcommand("waystones log")
@@ -82,32 +97,63 @@ class WaystoneAdminCommand : BaseCommand(), KoinComponent {
         }
         limit = limit.coerceIn(1, 200)
 
-        val entries: List<AuditEntry>
+        val filter: AuditFilter
         val label: String
         if (typed.isEmpty()) {
-            entries = auditLog.recent(limit)
+            filter = AuditFilter.ALL
             label = "*"
         } else {
-            val looksLikeId = typed.length >= 4 && typed.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' || it == '-' }
-            val byId = if (looksLikeId) auditLog.byWarpPrefix(typed, limit) else emptyList()
-            if (byId.isNotEmpty()) {
-                entries = byId
+            val idFilter = AuditFilter.byIdPrefix(typed)
+            val player = Bukkit.getOfflinePlayerIfCached(typed)
+            if (idFilter != null && auditLog.search(idFilter, 1).isNotEmpty()) {
+                filter = idFilter
+                label = typed
+            } else if (player != null) {
+                filter = AuditFilter(playerId = player.uniqueId)
+                label = player.name ?: typed
+            } else if (idFilter != null) {
+                // Not a known player either: the id may only appear in entries older than the ones in memory
+                filter = idFilter
                 label = typed
             } else {
-                val player = Bukkit.getOfflinePlayerIfCached(typed)
-                if (player == null) {
-                    send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_PLAYER_UNKNOWN, typed)
-                    return
-                }
-                entries = auditLog.byPlayer(player.uniqueId, limit)
-                label = player.name ?: typed
+                send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_PLAYER_UNKNOWN, typed)
+                return
             }
         }
-        if (entries.isEmpty()) {
-            send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_LOG_NONE)
-            return
+
+        val shown = auditLog.search(filter, limit)
+        if (shown.isNotEmpty()) reportLog(sender, label, shown)
+        if (shown.size >= limit) return
+        // The memory holds fewer entries than asked for, so older ones may be in the database. They are read off the
+        // main thread and the answer arrives later, on the thread of whoever asked
+        auditSearch.older(filter, limit - shown.size) { older ->
+            if (sender is Player) {
+                schedulerService.scheduleForPlayer(sender.uniqueId, 1) { reportOlder(sender, label, shown.isEmpty(), older) }
+            } else {
+                reportOlder(sender, label, shown.isEmpty(), older)
+            }
         }
+    }
+
+    private fun reportLog(sender: CommandSender, label: String, entries: List<AuditEntry>) {
         send(sender, NamedTextColor.GOLD, LocalizationKeys.COMMAND_WAYSTONES_LOG_HEADER, label, entries.size.toString())
+        printEntries(sender, entries)
+    }
+
+    /** The answer to the database read: [older] is null when it failed. [nothingBefore] is true when memory had no hit. */
+    private fun reportOlder(sender: CommandSender, label: String, nothingBefore: Boolean, older: List<AuditEntry>?) {
+        when {
+            older == null -> send(sender, NamedTextColor.RED, LocalizationKeys.COMMAND_WAYSTONES_LOG_OLDER_FAILED)
+            older.isEmpty() -> if (nothingBefore) send(sender, NamedTextColor.YELLOW, LocalizationKeys.COMMAND_WAYSTONES_LOG_NONE)
+            nothingBefore -> reportLog(sender, label, older)
+            else -> {
+                send(sender, NamedTextColor.GOLD, LocalizationKeys.COMMAND_WAYSTONES_LOG_OLDER, older.size.toString())
+                printEntries(sender, older)
+            }
+        }
+    }
+
+    private fun printEntries(sender: CommandSender, entries: List<AuditEntry>) {
         val server = ops.text(sender, LocalizationKeys.COMMAND_WAYSTONES_LOG_SERVER)
         entries.forEach { entry ->
             val actor = entry.actorId?.let { ops.ownerName(it) } ?: server

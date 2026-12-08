@@ -142,6 +142,34 @@ class SchemaMigratorTest {
     }
 
     @Test
+    fun versionElevenDatabaseGainsTheUsageTablesAndKeepsItsTrash() {
+        val db = newDb()
+        val storage = db.open(SQLiteMigrations.all().take(12))
+        assertEquals(11, version(storage))
+        storage.connection.executeUpdate(
+            "INSERT INTO deleted_warps (id, playerId, creationTime, worldId, positionX, positionY, positionZ, deletedAt) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", "w", "p", "2026-01-01T00:00:00Z", "x", 1, 2, 3, "0000000000001")
+
+        db.migrate(storage)
+
+        assertEquals(latest, version(storage))
+        assertEquals(0, storage.connection.getFirstRow("SELECT COUNT(*) AS n FROM warp_usage")?.getInt("n"))
+        assertEquals(0, storage.connection.getFirstRow("SELECT COUNT(*) AS n FROM player_usage")?.getInt("n"))
+        assertEquals(1, storage.connection.getFirstRow("SELECT COUNT(*) AS n FROM deleted_warps")?.getInt("n"))
+    }
+
+    @Test
+    fun usageMigrationCanRunTwice() {
+        val db = newDb()
+        val storage = db.open()
+        storage.connection.executeUpdate("INSERT INTO warp_usage (warpId, teleports, lastUsed) VALUES ('w', 4, 40)")
+        storage.connection.executeUpdate("UPDATE schema_version SET version = 11")
+        db.migrate(storage) // the tables exist already and keep their rows
+        assertEquals(latest, version(storage))
+        assertEquals(4, storage.connection.getFirstRow("SELECT teleports FROM warp_usage")?.getInt("teleports"))
+    }
+
+    @Test
     fun trashMigrationCanRunTwice() {
         val db = newDb()
         val storage = db.open()

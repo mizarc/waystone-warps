@@ -169,6 +169,12 @@ class ConfigDefaultsTest {
     }
 
     @Test
+    fun usageStatisticsAreOnAndSavedEveryFiveMinutes() {
+        assertEquals("true", top("usage_stats"))
+        assertEquals(300, top("usage_flush_seconds").toInt())
+    }
+
+    @Test
     fun theAuditLogIsOnWithNinetyDaysAndFiveThousandEntries() {
         assertEquals("true", top("audit_log_enabled"))
         assertEquals("90", top("audit_log_retention_days"))
@@ -192,6 +198,11 @@ class ConfigDefaultsTest {
     fun theUpdateCheckerOnlyTellsAdminsByDefault() {
         assertEquals("true", nested("update", "enabled"))
         assertEquals("false", nested("update", "download"))
+    }
+
+    @Test
+    fun theStartupBackupIsSkippedWhenTheNewestIsLessThanSixHoursOld() {
+        assertEquals("6", nested("database", "backup_min_hours"))
     }
 
     @Test

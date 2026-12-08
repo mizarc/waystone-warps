@@ -2,6 +2,7 @@ package dev.mizarc.waystonewarps.infrastructure.persistence
 
 import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.domain.audit.AuditEntry
+import dev.mizarc.waystonewarps.domain.audit.AuditFilter
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermission
 import dev.mizarc.waystonewarps.domain.coowner.CoOwnerPermissions
 import dev.mizarc.waystonewarps.domain.discoveries.Discovery
@@ -11,6 +12,8 @@ import dev.mizarc.waystonewarps.domain.trash.ArchivedCoOwner
 import dev.mizarc.waystonewarps.domain.trash.ArchivedDiscovery
 import dev.mizarc.waystonewarps.domain.trash.DeleteReason
 import dev.mizarc.waystonewarps.domain.trash.DeletedWarp
+import dev.mizarc.waystonewarps.domain.usage.UsageCount
+import dev.mizarc.waystonewarps.domain.usage.UsageSnapshot
 import IconMeta
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpAccess
@@ -23,6 +26,7 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.groups.WarpGroupRepos
 import dev.mizarc.waystonewarps.infrastructure.persistence.notifications.DiscoveryNotificationRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.storage.Storage
 import dev.mizarc.waystonewarps.infrastructure.persistence.trash.DeletedWarpRepositorySQLite
+import dev.mizarc.waystonewarps.infrastructure.persistence.usage.UsageRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.warps.WarpRepositorySQLite
 import dev.mizarc.waystonewarps.infrastructure.persistence.whitelist.WhitelistRepositorySQLite
 import java.time.Instant
@@ -607,6 +611,63 @@ abstract class RepositoryContractTest {
     }
 
     @Test
+    fun entriesOlderThanTheMemoryWindowAreFoundInTheDatabaseNewestFirst() {
+        val repo = AuditLogRepositorySQLite(storage, 3)
+        val entries = (1..5).map { auditEntry(it) }
+        entries.forEach { repo.add(it) }
+        // The window holds entries 5, 4 and 3; entries 2 and 1 exist only in the database
+        assertEquals(listOf(entries[1], entries[0]), repo.searchOlder(AuditFilter.ALL, 10))
+        assertEquals(listOf(entries[1]), repo.searchOlder(AuditFilter.ALL, 1), "the count limits the result")
+        assertEquals(listOf(entries[1], entries[0]), AuditLogRepositorySQLite(storage, 3).searchOlder(AuditFilter.ALL, 10),
+            "after a restart with a full window")
+    }
+
+    @Test
+    fun nothingIsOlderWhenTheMemoryWindowHoldsTheWholeLog() {
+        val repo = AuditLogRepositorySQLite(storage, 10)
+        (1..3).forEach { repo.add(auditEntry(it)) }
+        assertTrue(repo.searchOlder(AuditFilter.ALL, 10).isEmpty())
+    }
+
+    @Test
+    fun olderEntriesCanBeFilteredByWaystoneIdPrefixAndPlayer() {
+        val warpA = UUID.randomUUID(); val warpB = UUID.randomUUID()
+        val owner = UUID.randomUUID(); val actor = UUID.randomUUID()
+        val repo = AuditLogRepositorySQLite(storage, 1)
+        val a1 = auditEntry(1, warp = warpA, owner = owner, actor = actor)
+        val b2 = auditEntry(2, warp = warpB, owner = UUID.randomUUID())
+        val a3 = auditEntry(3, warp = warpA, owner = owner)
+        val b4 = auditEntry(4, warp = warpB, owner = UUID.randomUUID())
+        listOf(a1, b2, a3, b4).forEach { repo.add(it) } // the window holds only b4
+
+        assertEquals(listOf(a3, a1), repo.searchOlder(AuditFilter(warpId = warpA), 10))
+        assertEquals(listOf(b2), repo.searchOlder(AuditFilter(warpId = warpB), 10), "b4 is in memory and not repeated")
+        assertEquals(listOf(a3, a1), repo.searchOlder(AuditFilter.byIdPrefix(warpA.toString().take(8))!!, 10))
+        assertEquals(listOf(a3, a1), repo.searchOlder(AuditFilter(playerId = owner), 10), "as the owner")
+        assertEquals(listOf(a1), repo.searchOlder(AuditFilter(playerId = actor), 10), "as the one who acted")
+        assertEquals(listOf(a1), repo.searchOlder(AuditFilter(warpId = warpA, playerId = actor), 10), "both conditions")
+    }
+
+    @Test
+    fun anEntryOfTheWindowsOldestMomentIsNotReturnedAsOlder() {
+        val repo = AuditLogRepositorySQLite(storage, 2)
+        val first = auditEntry(1)
+        val twinA = auditEntry(2)
+        val twinB = auditEntry(2) // the very same millisecond as twinA
+        listOf(first, twinA, twinB).forEach { repo.add(it) } // the window holds both twins
+        assertEquals(listOf(first), repo.searchOlder(AuditFilter.ALL, 10))
+        assertEquals(listOf(first), repo.searchOlder(AuditFilter.ALL, 1))
+    }
+
+    @Test
+    fun anIdPrefixWithAWildcardNeverReachesTheDatabase() {
+        val repo = AuditLogRepositorySQLite(storage, 1)
+        (1..3).forEach { repo.add(auditEntry(it)) }
+        assertTrue(repo.searchOlder(AuditFilter(warpIdPrefix = "%"), 10).isEmpty())
+        assertTrue(repo.searchOlder(AuditFilter(warpIdPrefix = "ab_d"), 10).isEmpty())
+    }
+
+    @Test
     fun anEntryOfANewerVersionWithAnUnknownActionIsSkippedNotFatal() {
         AuditLogRepositorySQLite(storage).add(auditEntry(1))
         storage.connection.executeUpdate(
@@ -710,5 +771,104 @@ abstract class RepositoryContractTest {
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             UUID.randomUUID().toString(), UUID.randomUUID().toString(), "2026-01-01T00:00:00Z", UUID.randomUUID().toString(), 1, 2, 3, "not a number")
         assertEquals(1, DeletedWarpRepositorySQLite(storage).getAll().size)
+    }
+
+    // --- Usage counters --------------------------------------------------------------------------------------
+
+    @Test
+    fun usageCountersSurviveAReloadWithTimesBeyondAnInt() {
+        val warpId = UUID.randomUUID(); val playerId = UUID.randomUUID()
+        val repo = UsageRepositorySQLite(storage)
+        repo.saveWarpUsage(warpId, UsageCount(5, 1_800_000_000_123L))
+        repo.savePlayerUsage(playerId, UsageCount(9, 1_800_000_000_456L))
+
+        val reloaded = UsageRepositorySQLite(storage)
+        assertEquals(mapOf(warpId to UsageCount(5, 1_800_000_000_123L)), reloaded.loadWarpUsage())
+        assertEquals(mapOf(playerId to UsageCount(9, 1_800_000_000_456L)), reloaded.loadPlayerUsage())
+    }
+
+    @Test
+    fun savingUsageAgainReplacesTheRowInsteadOfAddingOne() {
+        val warpId = UUID.randomUUID()
+        val repo = UsageRepositorySQLite(storage)
+        repo.saveWarpUsage(warpId, UsageCount(1, 10))
+        repo.saveWarpUsage(warpId, UsageCount(4, 40))
+        repo.saveWarpUsage(warpId, UsageCount(4, 40)) // a repeated save counts nothing twice
+
+        assertEquals(1, rows(t.warpUsage))
+        assertEquals(UsageCount(4, 40), repo.loadWarpUsage().getValue(warpId))
+    }
+
+    @Test
+    fun aUsageRowWithAnIdThatIsNotAUuidIsSkipped() {
+        val good = UUID.randomUUID()
+        UsageRepositorySQLite(storage).saveWarpUsage(good, UsageCount(2, 20))
+        storage.connection.executeUpdate("INSERT INTO ${t.warpUsage} (warpId, teleports, lastUsed) VALUES (?, ?, ?)", "junk", 7, 70)
+        assertEquals(setOf(good), UsageRepositorySQLite(storage).loadWarpUsage().keys)
+    }
+
+    @Test
+    fun theStatementsForASnapshotSaveTheSameRowsAsTheDirectWrites() {
+        val warpId = UUID.randomUUID(); val playerId = UUID.randomUUID()
+        val repo = UsageRepositorySQLite(storage)
+        val statements = repo.statementsFor(
+            UsageSnapshot(mapOf(warpId to UsageCount(3, 30)), mapOf(playerId to UsageCount(8, 80))))
+        assertEquals(2, statements.size)
+        for (statement in statements) storage.connection.executeUpdate(statement.sql, *statement.params)
+
+        val reloaded = UsageRepositorySQLite(storage)
+        assertEquals(UsageCount(3, 30), reloaded.loadWarpUsage().getValue(warpId))
+        assertEquals(UsageCount(8, 80), reloaded.loadPlayerUsage().getValue(playerId))
+    }
+
+    @Test
+    fun theOrphanCleanerKeepsUsageOfLiveAndTrashedWaystonesAndRemovesTheRest() {
+        val live = savedWarp(simpleWarp("Live"))
+        val trashed = simpleWarp("Trashed", x = 1)
+        DeletedWarpRepositorySQLite(storage).add(deleted(trashed))
+        val vanished = UUID.randomUUID()
+        val player = UUID.randomUUID()
+        val usage = UsageRepositorySQLite(storage)
+        for (id in listOf(live.id, trashed.id, vanished)) usage.saveWarpUsage(id, UsageCount(3, 30))
+        usage.savePlayerUsage(player, UsageCount(9, 90))
+
+        storage.sanitizeOrphans()
+
+        val after = UsageRepositorySQLite(storage)
+        assertEquals(setOf(live.id, trashed.id), after.loadWarpUsage().keys)
+        assertEquals(3, after.loadWarpUsage().getValue(trashed.id).teleports, "a restore must not lose the counter")
+        assertEquals(UsageCount(9, 90), after.loadPlayerUsage().getValue(player), "player counters are never cleaned")
+    }
+
+    // --- Counts for the admin status view ----------------------------------------------------------------------
+
+    @Test
+    fun theRepositoriesCountWhatTheyHoldAlsoAfterAReload() {
+        val discoveries = DiscoveryRepositorySQLite(storage)
+        val warp = UUID.randomUUID(); val first = UUID.randomUUID(); val second = UUID.randomUUID()
+        discoveries.add(Discovery(warp, first, Instant.now()))
+        discoveries.add(Discovery(warp, second, Instant.now()))
+        discoveries.add(Discovery(UUID.randomUUID(), first, Instant.now()))
+        assertEquals(3, discoveries.count())
+        discoveries.remove(warp, second)
+        assertEquals(2, discoveries.count())
+        assertEquals(2, DiscoveryRepositorySQLite(storage).count())
+
+        val audit = AuditLogRepositorySQLite(storage)
+        assertEquals(0, audit.count())
+        audit.add(auditEntry(1))
+        audit.add(auditEntry(2))
+        assertEquals(2, audit.count())
+        assertEquals(2, AuditLogRepositorySQLite(storage).count())
+
+        val trash = DeletedWarpRepositorySQLite(storage)
+        assertEquals(0, trash.count())
+        val firstEntry = deleted()
+        trash.add(firstEntry)
+        trash.add(deleted(second = 2))
+        assertEquals(2, trash.count())
+        trash.remove(firstEntry.id)
+        assertEquals(1, trash.count())
+        assertEquals(1, DeletedWarpRepositorySQLite(storage).count())
     }
 }

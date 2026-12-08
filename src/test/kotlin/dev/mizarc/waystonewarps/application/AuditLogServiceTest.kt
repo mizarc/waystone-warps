@@ -2,6 +2,8 @@ package dev.mizarc.waystonewarps.application
 
 import dev.mizarc.waystonewarps.application.services.AuditLogService
 import dev.mizarc.waystonewarps.domain.audit.AuditAction
+import dev.mizarc.waystonewarps.domain.audit.AuditEntry
+import dev.mizarc.waystonewarps.domain.audit.AuditFilter
 import dev.mizarc.waystonewarps.domain.positioning.Position3D
 import dev.mizarc.waystonewarps.domain.warps.WarpNames
 import java.time.Instant
@@ -70,5 +72,27 @@ class AuditLogServiceTest {
         assertEquals(2, log.byWarpPrefix(warp.id.toString().take(8), 10).size)
         assertEquals(1, log.byWarp(warp.id, 1).size, "the count limits the result")
         assertTrue(log.byWarpPrefix("", 10).isEmpty())
+    }
+
+    private fun entryOf(second: Int, warpId: UUID = warp.id, ownerId: UUID? = owner, actorId: UUID? = null) =
+        AuditEntry(UUID.randomUUID(), now.plusSeconds(second.toLong()), AuditAction.RENAME, warpId, "Home", "w: 0, 0, 0", ownerId, actorId, "")
+
+    @Test
+    fun aSearchFiltersTheEntriesInMemoryNewestFirst() {
+        val other = UUID.randomUUID()
+        val a = entryOf(1); val b = entryOf(2, warpId = other, ownerId = UUID.randomUUID()); val c = entryOf(3)
+        repo.entries += listOf(a, b, c)
+        assertEquals(listOf(c, a), log.search(AuditFilter(warpId = warp.id), 10))
+        assertEquals(listOf(c), log.search(AuditFilter(warpId = warp.id), 1))
+        assertEquals(listOf(c, b, a), log.search(AuditFilter.ALL, 10))
+        assertTrue(log.search(AuditFilter.ALL, 0).isEmpty())
+    }
+
+    @Test
+    fun anOlderSearchIsPassedToTheRepository() {
+        val old = entryOf(1)
+        repo.older = listOf(old)
+        assertEquals(listOf(old), log.searchOlder(AuditFilter(playerId = owner), 5))
+        assertTrue(log.searchOlder(AuditFilter(playerId = actor), 5).isEmpty())
     }
 }

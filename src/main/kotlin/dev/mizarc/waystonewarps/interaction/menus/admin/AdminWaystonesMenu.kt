@@ -81,11 +81,21 @@ class AdminWaystonesMenu(
             "100000001",
             "100000001",
             "100000001",
-            "111111111"
+            "111111110"
         ))
         borderPane.addItem(GuiItem(MenuIcons.item("generic.border").name(" ")) { it.isCancelled = true })
         borderPane.setRepeat(true)
         gui.addPane(Slot.fromXY(0, 1), borderPane)
+
+        // The status button sits in the bottom right corner, where the border has a gap for it
+        val statusPane = StaticPane(1, 1)
+        val statusItem = MenuIcons.item("generic.info")
+            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_STATUS_NAME), PrimaryColourPalette.INFO.color!!)
+            .lore(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_STATUS_LORE))
+        statusPane.addItem(GuiItem(statusItem) {
+            menuNavigator.openMenu(AdminStatusMenu(player, menuNavigator, localizationProvider))
+        }, 0, 0)
+        gui.addPane(Slot.fromXY(8, 5), statusPane)
 
         // Controls: back, scope, search (and clear), page controls
         val controlsPane = StaticPane(9, 1)

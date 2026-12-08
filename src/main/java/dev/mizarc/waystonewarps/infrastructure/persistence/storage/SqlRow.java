@@ -13,4 +13,18 @@ public interface SqlRow {
 
     /** The number in [column], or null for SQL NULL. */
     Integer getInt(String column);
+
+    /**
+     * The whole number in [column] as a 64-bit value (counters and epoch milliseconds do not fit an Int), or null for
+     * SQL NULL or a value that is not a number. The default reads the text of the column; the real rows override it.
+     */
+    default Long getLong(String column) {
+        String text = getString(column);
+        if (text == null) return null;
+        try {
+            return Long.valueOf(text.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
 }

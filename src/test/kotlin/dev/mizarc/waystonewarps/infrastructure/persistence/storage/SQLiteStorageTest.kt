@@ -14,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -32,7 +33,19 @@ class SQLiteStorageTest {
 
     private fun newFolder(): File = Files.createTempDirectory("ww-sqlite-storage").toFile().also { folders += it }
 
-    private fun open(folder: File): SQLiteStorage = SQLiteStorage(folder, quietLogger, false).also { opened += it }
+    private fun open(folder: File, backupMinHours: Int = 0, latestSchemaVersion: Int = 0): SQLiteStorage =
+        SQLiteStorage(folder, quietLogger, false, backupMinHours, latestSchemaVersion).also { opened += it }
+
+    private val latestVersion = SQLiteMigrations.all().maxOf { it.toVersion }
+
+    /** A fake backup (one minute newer than any real one made before it) whose file time is [hoursOld] hours ago. */
+    private fun fakeBackup(folder: File, hoursOld: Long): File {
+        val stamp = java.time.LocalDateTime.now().minusMinutes(1).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
+        val file = File(File(folder, "backups").also { it.mkdirs() }, "storage-$stamp.sqlite")
+        file.writeText("fake backup")
+        file.setLastModified(System.currentTimeMillis() - hoursOld * 3_600_000L)
+        return file
+    }
 
     /** A migrated database in [folder] holding one waystone called [name]. Returns that waystone's id. */
     private fun databaseWith(folder: File, name: String): UUID {
@@ -110,6 +123,65 @@ class SQLiteStorageTest {
         assertEquals(5, names.size, names.toString())
         assertTrue("storage-2020-01-07_00-00-00.sqlite" in names)
         for (day in 1..3) assertFalse("storage-2020-01-0${day}_00-00-00.sqlite" in names, "the oldest backups are deleted")
+    }
+
+    @Test
+    fun aYoungBackupMeansNoNewOneIsTaken() {
+        val folder = newFolder()
+        databaseWith(folder, "x")
+        fakeBackup(folder, hoursOld = 1)
+
+        open(folder, backupMinHours = 6, latestSchemaVersion = latestVersion)
+
+        assertEquals(1, backupsIn(folder).size, "the newest backup is only an hour old")
+    }
+
+    @Test
+    fun anOldBackupOrAZeroSettingMeansANewOneIsTaken() {
+        val folder = newFolder()
+        databaseWith(folder, "x")
+        fakeBackup(folder, hoursOld = 7)
+        open(folder, backupMinHours = 6, latestSchemaVersion = latestVersion)
+        assertEquals(2, backupsIn(folder).size, "7 hours old is past the limit")
+
+        val other = newFolder()
+        databaseWith(other, "y")
+        fakeBackup(other, hoursOld = 0)
+        open(other, backupMinHours = 0, latestSchemaVersion = latestVersion)
+        assertEquals(2, backupsIn(other).size, "0 backs up at every start")
+    }
+
+    @Test
+    fun aStartThatHasToMigrateAlwaysTakesABackup() {
+        val folder = newFolder()
+        databaseWith(folder, "x")
+        // The file looks like it was last used by an older plugin version
+        DriverManager.getConnection("jdbc:sqlite:${File(folder, "storage.sqlite").path}").use { it.createStatement().use { s -> s.executeUpdate("UPDATE schema_version SET version = 3") } }
+        fakeBackup(folder, hoursOld = 1)
+
+        open(folder, backupMinHours = 6, latestSchemaVersion = latestVersion)
+
+        assertEquals(2, backupsIn(folder).size, "a young backup does not count before a migration")
+    }
+
+    @Test
+    fun theNewestBackupIsReportedByNameAndTime() {
+        val folder = newFolder()
+        databaseWith(folder, "x")
+        val storage = open(folder)
+        assertEquals(backupsIn(folder).single().name, storage.lastBackup()?.name)
+        val before = System.currentTimeMillis() - 60_000
+        assertTrue(storage.lastBackup()!!.time.toEpochMilli() > before)
+        assertNull(open(newFolder()).lastBackup(), "a new database has no backup yet")
+    }
+
+    @Test
+    fun aBrandNewFileIsSwitchedToWalRightAfterItsFirstMigration() {
+        val folder = newFolder()
+        val storage = open(folder) // the file does not exist yet, so nothing could be switched at start-up
+        SchemaMigrator(storage.idb, SQLiteMigrations.all()).migrateToLatest()
+        storage.afterMigration()
+        assertEquals("wal", scalar(File(folder, "storage.sqlite"), "PRAGMA journal_mode").lowercase())
     }
 
     @Test

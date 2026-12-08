@@ -71,6 +71,15 @@ interface ConfigService {
      */
     fun getSoftDeleteDays(): Int = -1
 
+    /**
+     * Whether teleports to each waystone, and by each player, are counted (`usage_stats`). Read once at startup:
+     * switching it on needs a restart.
+     */
+    fun isUsageStatsEnabled(): Boolean = true
+
+    /** Seconds between saves of the usage counters (`usage_flush_seconds`, 30 to 3600). Read once at startup. */
+    fun getUsageFlushSeconds(): Int = 300
+
     /** Whether the console prints a reminder after startup when deleted waystones are waiting in the trash. */
     fun isTrashStartupNoticeEnabled(): Boolean = true
 

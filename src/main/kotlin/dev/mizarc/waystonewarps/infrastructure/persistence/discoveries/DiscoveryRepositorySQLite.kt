@@ -27,6 +27,8 @@ class DiscoveryRepositorySQLite(private val storage: Storage): DiscoveryReposito
         return discoverySet
     }
 
+    override fun count(): Int = discoveries.values.sumOf { it.size }
+
     override fun getByPlayer(playerId: UUID): Set<Discovery> {
         return discoveries[playerId] ?: return emptySet()
     }

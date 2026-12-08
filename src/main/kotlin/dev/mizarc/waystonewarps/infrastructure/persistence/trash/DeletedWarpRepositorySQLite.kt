@@ -93,6 +93,8 @@ class DeletedWarpRepositorySQLite(private val storage: Storage) : DeletedWarpRep
 
     override fun getAll(): List<DeletedWarp> = entries.values.sortedByDescending { it.deletedAt }
 
+    override fun count(): Int = entries.size
+
     override fun getByOwner(playerId: UUID): List<DeletedWarp> = getAll().filter { it.warp.playerId == playerId }
 
     override fun remove(id: UUID) {

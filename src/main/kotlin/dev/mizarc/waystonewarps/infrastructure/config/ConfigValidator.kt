@@ -47,6 +47,8 @@ object ConfigValidator {
         Range("audit_log_retention_days", 0.0, null),
         Range("audit_log_max_entries", 0.0, null),
         Range("soft_delete_days", -1.0, 3650.0),
+        Range("usage_flush_seconds", 30.0, 3600.0),
+        Range("database.backup_min_hours", 0.0, 168.0),
         Range("inactive_owner_days", 0.0, 36500.0),
         Range("inactive_owner_max_removals", 0.0, 100000.0),
         Range("integrations.maps.bluemap.icon_size", 8.0, 64.0),

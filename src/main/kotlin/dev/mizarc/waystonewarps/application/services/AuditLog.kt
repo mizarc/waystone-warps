@@ -2,6 +2,7 @@ package dev.mizarc.waystonewarps.application.services
 
 import dev.mizarc.waystonewarps.domain.audit.AuditAction
 import dev.mizarc.waystonewarps.domain.audit.AuditEntry
+import dev.mizarc.waystonewarps.domain.audit.AuditFilter
 import dev.mizarc.waystonewarps.domain.audit.AuditLogRepository
 import dev.mizarc.waystonewarps.domain.warps.Warp
 import dev.mizarc.waystonewarps.domain.warps.WarpNames
@@ -19,6 +20,17 @@ interface AuditLog {
 
     /** Entries of waystones whose id starts with [idPrefix] (also waystones that no longer exist), newest first. */
     fun byWarpPrefix(idPrefix: String, count: Int): List<AuditEntry>
+
+    /** The entries in memory (the newest ones) that match [filter], newest first, at most [count]. */
+    fun search(filter: AuditFilter, count: Int): List<AuditEntry> =
+        if (count <= 0) emptyList() else recent(Int.MAX_VALUE).filter { filter.matches(it) }.take(count)
+
+    /**
+     * Entries that match [filter] and are older than the ones in memory, newest first, at most [count], read from the
+     * database. BLOCKS: call it off the server threads only (see `AuditSearchRunner`). Empty when the memory holds the
+     * whole log.
+     */
+    fun searchOlder(filter: AuditFilter, count: Int): List<AuditEntry> = emptyList()
 }
 
 /**
@@ -56,6 +68,8 @@ class AuditLogService(
     override fun recent(count: Int) = repository.recent(count)
     override fun byWarp(warpId: UUID, count: Int) = repository.byWarp(warpId, count)
     override fun byPlayer(playerId: UUID, count: Int) = repository.byPlayer(playerId, count)
+
+    override fun searchOlder(filter: AuditFilter, count: Int): List<AuditEntry> = repository.searchOlder(filter, count)
 
     override fun byWarpPrefix(idPrefix: String, count: Int): List<AuditEntry> {
         val prefix = idPrefix.trim().lowercase()

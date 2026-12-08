@@ -6,6 +6,8 @@ import dev.mizarc.waystonewarps.application.TestPlayerFx
 import dev.mizarc.waystonewarps.application.TestTeleportation
 import dev.mizarc.waystonewarps.application.TestWorldEffects
 import dev.mizarc.waystonewarps.application.results.TeleportResult
+import dev.mizarc.waystonewarps.application.services.UsageEntry
+import dev.mizarc.waystonewarps.application.services.UsageStats
 import dev.mizarc.waystonewarps.application.testWarp
 import dev.mizarc.waystonewarps.domain.discoveries.Discovery
 import dev.mizarc.waystonewarps.domain.playerstate.PlayerState
@@ -17,6 +19,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
+/** Keeps what was recorded, so a test can see exactly which teleports were counted. */
+private class RecordingUsage : UsageStats {
+    val recorded = mutableListOf<Triple<UUID, UUID, Instant>>()
+    override val enabled: Boolean = true
+    override fun record(warpId: UUID, playerId: UUID, now: Instant) { recorded += Triple(warpId, playerId, now) }
+    override fun teleportsOf(warpId: UUID): Long = 0
+    override fun lastUsedOf(warpId: UUID): Instant? = null
+    override fun playerTeleports(playerId: UUID): Long = 0
+    override fun playerLastUsed(playerId: UUID): Instant? = null
+    override fun topWarps(count: Int): List<UsageEntry> = emptyList()
+    override fun topPlayers(count: Int): List<UsageEntry> = emptyList()
+    override fun totalTeleports(): Long = 0
+}
+
 /** The teleport outcome routing: every result must reach exactly one callback, and the side effects must match. */
 class TeleportPlayerTest {
     private val player = UUID.randomUUID()
@@ -26,8 +42,10 @@ class TeleportPlayerTest {
     private val discoveries = TestDiscoveries()
     private val effects = TestWorldEffects()
     private val states = PlayerStateRepositoryMemory()
+    private val usage = RecordingUsage()
     private val action = TeleportPlayer(
-        teleportation, attributes, fx, fx, discoveries, effects, TeleportPlayerImmediately(teleportation), states
+        teleportation, attributes, fx, fx, discoveries, effects, TeleportPlayerImmediately(teleportation), states,
+        usageStats = usage
     )
     private val warp = testWarp(UUID.randomUUID())
     private val log = mutableListOf<String>()
@@ -154,5 +172,35 @@ class TeleportPlayerTest {
         teleportation.onCooldown(7)
         assertEquals(listOf("cooldown:7"), log)
         assertEquals(listOf("removeParticles", "cancelCountdown"), fx.calls)
+    }
+
+    @Test
+    fun aSuccessfulInstantTeleportCountsOneUseByThatPlayerOfThatWaystone() {
+        run()
+        val counted = usage.recorded.single()
+        assertEquals(warp.id, counted.first)
+        assertEquals(player, counted.second)
+    }
+
+    @Test
+    fun noFailedInstantTeleportIsCounted() {
+        for (result in TeleportResult.values().filter { it != TeleportResult.SUCCESS }) {
+            teleportation.result = result
+            run()
+        }
+        assertTrue(usage.recorded.isEmpty(), "counted ${usage.recorded.size} failed teleports")
+    }
+
+    @Test
+    fun aDelayedTeleportIsCountedOnlyWhenItSucceeds() {
+        attributes.teleportTimer = 5
+        run()
+        teleportation.onPending()
+        assertTrue(usage.recorded.isEmpty(), "a pending teleport is not a use yet")
+        for ((_, fire) in teleportation.failures) fire()
+        assertTrue(usage.recorded.isEmpty(), "a cancelled or refused teleport is not a use")
+        teleportation.onSuccess()
+        assertEquals(1, usage.recorded.size)
+        assertEquals(warp.id, usage.recorded.single().first)
     }
 }

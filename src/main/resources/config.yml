@@ -189,6 +189,13 @@ inactive_owner_max_removals: 0
 #     - Notch
 inactive_owner_exempt: []
 
+# Usage statistics: count how often each waystone is teleported to and how often each player uses waystones. Counting
+# happens in memory and is saved in the background, so it adds nothing to a teleport. A crash loses at most the
+# teleports since the last save. Needs a restart to change.
+usage_stats: true
+# Seconds between saves of the counters (30 to 3600). They are also saved on world save and when the server stops.
+usage_flush_seconds: 300
+
 # ---------- Integrations ----------
 # Every plugin this one can work with has an entry here. An integration is used when its plugin is installed and
 # does nothing when it isn't. Set enabled: false to switch one off even when its plugin is there.
@@ -288,6 +295,11 @@ database:
   # cause is temporary, and anything still queued is saved when the server stops. Strongly recommended for MYSQL.
   # false saves on the thread that made the change. Restart to apply.
   async_writes: true
+
+  # SQLITE only. The backup taken in backups/ at every start is skipped when the newest one is younger than this
+  # many hours, which spares a weak disk when the server restarts often. 0 backs up at every start. A start that
+  # has to upgrade the database always takes a backup. 0 to 168.
+  backup_min_hours: 6
 
   # Only used when type is MYSQL (MySQL 8 or MariaDB 10.x). Don't point two running servers at the same database
   # with the same table_prefix: each keeps its own copy in memory and won't see the other's changes.

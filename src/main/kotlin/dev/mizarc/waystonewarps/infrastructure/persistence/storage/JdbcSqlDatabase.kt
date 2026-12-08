@@ -23,6 +23,13 @@ internal class JdbcRow(private val values: Map<String, Any?>) : SqlRow {
         is Boolean -> if (value) 1 else 0
         else -> value.toString().trim().toIntOrNull()
     }
+
+    override fun getLong(column: String): Long? = when (val value = values[column.lowercase()]) {
+        null -> null
+        is Number -> value.toLong()
+        is Boolean -> if (value) 1L else 0L
+        else -> value.toString().trim().toLongOrNull()
+    }
 }
 
 /** Plain JDBC helpers. They take a connection and never close it. */

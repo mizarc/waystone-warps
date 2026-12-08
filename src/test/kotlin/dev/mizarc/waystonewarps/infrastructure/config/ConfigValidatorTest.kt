@@ -56,6 +56,23 @@ class ConfigValidatorTest {
     }
 
     @Test
+    fun theUsageSaveIntervalIsCheckedAgainstItsRange() {
+        val problems = run(mapOf("usage_flush_seconds" to 5))
+        assertEquals(1, problems.size)
+        assertTrue("usage_flush_seconds 5" in problems[0] && "30 is used" in problems[0], problems[0])
+        assertTrue(run(mapOf("usage_flush_seconds" to 300)).isEmpty())
+        assertTrue(run(mapOf("usage_flush_seconds" to 5000)).single().contains("3600 is used"))
+    }
+
+    @Test
+    fun theBackupAgeIsCheckedAgainstItsRange() {
+        assertTrue(run(mapOf("database.backup_min_hours" to 6)).isEmpty())
+        assertTrue(run(mapOf("database.backup_min_hours" to 0)).isEmpty())
+        assertTrue(run(mapOf("database.backup_min_hours" to 500)).single().contains("168 is used"))
+        assertTrue(run(mapOf("database.backup_min_hours" to -2)).single().contains("0 is used"))
+    }
+
+    @Test
     fun outOfRangeNumbersSayWhichValueIsUsed() {
         val problems = run(mapOf(
             "discovery_proximity_radius" to 100, "soft_delete_days" to -5, "menu_action_cooldown" to -1,

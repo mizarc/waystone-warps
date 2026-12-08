@@ -53,4 +53,10 @@ interface DiscoveryRepository {
      * @param playerId Unique id of the player.
      */
     fun remove(warpId: UUID, playerId: UUID)
+
+    /**
+     * How many discoveries there are in total, for the admin status view. A repository that keeps them all in memory
+     * answers from there; the default knows nothing and says 0.
+     */
+    fun count(): Int = 0
 }

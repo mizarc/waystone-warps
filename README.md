@@ -65,7 +65,7 @@ To teleport to waystones, right click with a compass in hand. This will bring up
 | `waystonewarps.admin.global_warp`        | Allows setting a waystone to global access level. |
 | `waystonewarps.admin.manage_groups`      | Allows managing global warp groups. |
 | `waystonewarps.admin.reload`             | Allows usage of reload command. |
-| `waystonewarps.admin.waystones.list`     | Allows `/ww waystones list`, `near`, `inactive` and `menu` (the admin waystone menu, which also needs the nodes below for its buttons). |
+| `waystonewarps.admin.waystones.list`     | Allows `/ww waystones list`, `near`, `inactive`, `status` and `menu` (the admin waystone menu, which also needs the nodes below for its buttons). |
 | `waystonewarps.admin.waystones.teleport` | Allows `/ww waystones tp` and the Teleport button of the admin menu. |
 | `waystonewarps.admin.waystones.transfer` | Allows `/ww waystones transfer` and the Transfer button of the admin menu. |
 | `waystonewarps.admin.waystones.log` | Allows `/ww waystones log [player\|id] [count]`, the audit log of waystone changes. |
