@@ -159,6 +159,31 @@ class SchemaMigratorTest {
     }
 
     @Test
+    fun versionTwelveDatabaseGainsThePairTableAndKeepsItsUsageRows() {
+        val db = newDb()
+        val storage = db.open(SQLiteMigrations.all().take(13))
+        assertEquals(12, version(storage))
+        storage.connection.executeUpdate("INSERT INTO warp_usage (warpId, teleports, lastUsed) VALUES ('w', 4, 40)")
+
+        db.migrate(storage)
+
+        assertEquals(latest, version(storage))
+        assertEquals(0, storage.connection.getFirstRow("SELECT COUNT(*) AS n FROM warp_player_usage")?.getInt("n"))
+        assertEquals(4, storage.connection.getFirstRow("SELECT teleports FROM warp_usage")?.getInt("teleports"))
+    }
+
+    @Test
+    fun pairMigrationCanRunTwice() {
+        val db = newDb()
+        val storage = db.open()
+        storage.connection.executeUpdate("INSERT INTO warp_player_usage (playerId, warpId, teleports) VALUES ('p', 'w', 5000000000)")
+        storage.connection.executeUpdate("UPDATE schema_version SET version = 12")
+        db.migrate(storage) // the table exists already and keeps its rows
+        assertEquals(latest, version(storage))
+        assertEquals(5_000_000_000L, storage.connection.getFirstRow("SELECT teleports FROM warp_player_usage")?.getLong("teleports"))
+    }
+
+    @Test
     fun usageMigrationCanRunTwice() {
         val db = newDb()
         val storage = db.open()

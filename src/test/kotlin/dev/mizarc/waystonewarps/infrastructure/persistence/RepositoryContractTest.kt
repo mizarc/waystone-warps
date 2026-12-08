@@ -822,6 +822,58 @@ abstract class RepositoryContractTest {
     }
 
     @Test
+    fun pairCountersSurviveAReloadWithTotalsBeyondAnInt() {
+        val player = UUID.randomUUID(); val other = UUID.randomUUID(); val warp = UUID.randomUUID()
+        val repo = UsageRepositorySQLite(storage)
+        repo.saveWarpPlayerUsage(player, warp, 5_000_000_000L)
+        repo.saveWarpPlayerUsage(other, warp, 2)
+
+        assertEquals(mapOf((player to warp) to 5_000_000_000L, (other to warp) to 2L),
+            UsageRepositorySQLite(storage).loadWarpPlayerUsage())
+    }
+
+    @Test
+    fun savingAPairAgainReplacesTheRowAndAJunkIdIsSkipped() {
+        val player = UUID.randomUUID(); val warp = UUID.randomUUID()
+        val repo = UsageRepositorySQLite(storage)
+        repo.saveWarpPlayerUsage(player, warp, 1)
+        repo.saveWarpPlayerUsage(player, warp, 4)
+        repo.saveWarpPlayerUsage(player, warp, 4) // a repeated save counts nothing twice
+        storage.connection.executeUpdate(
+            "INSERT INTO ${t.warpPlayerUsage} (playerId, warpId, teleports) VALUES (?, ?, ?)", "junk", warp.toString(), 7)
+
+        assertEquals(2, rows(t.warpPlayerUsage))
+        assertEquals(mapOf((player to warp) to 4L), repo.loadWarpPlayerUsage())
+    }
+
+    @Test
+    fun pairStatementsOfASnapshotSaveTheSameRowsAsTheDirectWrites() {
+        val player = UUID.randomUUID(); val warp = UUID.randomUUID()
+        val repo = UsageRepositorySQLite(storage)
+        val snapshot = UsageSnapshot(emptyMap(), emptyMap(), mapOf((player to warp) to 6L))
+        assertEquals(1, snapshot.size)
+        val statements = repo.statementsFor(snapshot)
+        assertEquals(1, statements.size)
+        for (statement in statements) storage.connection.executeUpdate(statement.sql, *statement.params)
+        assertEquals(6L, repo.loadWarpPlayerUsage().getValue(player to warp))
+    }
+
+    @Test
+    fun theOrphanCleanerKeepsPairCountersOfLiveAndTrashedWaystonesAndRemovesTheRest() {
+        val live = savedWarp(simpleWarp("Live"))
+        val trashed = simpleWarp("Trashed", x = 1)
+        DeletedWarpRepositorySQLite(storage).add(deleted(trashed))
+        val vanished = UUID.randomUUID()
+        val player = UUID.randomUUID()
+        val usage = UsageRepositorySQLite(storage)
+        for (id in listOf(live.id, trashed.id, vanished)) usage.saveWarpPlayerUsage(player, id, 3)
+
+        storage.sanitizeOrphans()
+
+        assertEquals(setOf(player to live.id, player to trashed.id), UsageRepositorySQLite(storage).loadWarpPlayerUsage().keys)
+    }
+
+    @Test
     fun theOrphanCleanerKeepsUsageOfLiveAndTrashedWaystonesAndRemovesTheRest() {
         val live = savedWarp(simpleWarp("Live"))
         val trashed = simpleWarp("Trashed", x = 1)

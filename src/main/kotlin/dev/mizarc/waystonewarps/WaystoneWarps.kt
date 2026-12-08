@@ -131,7 +131,9 @@ import dev.mizarc.waystonewarps.interaction.commands.InvalidsCommand
 import dev.mizarc.waystonewarps.interaction.commands.WarpCreateCommand
 import dev.mizarc.waystonewarps.interaction.listeners.*
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationKeys
+import dev.mizarc.waystonewarps.interaction.localization.ExternalPlaceholders
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
+import dev.mizarc.waystonewarps.interaction.localization.MessageTemplateResolver
 import net.milkbowl.vault.economy.Economy
 import org.bukkit.Bukkit
 import org.bukkit.configuration.file.YamlConfiguration
@@ -207,6 +209,12 @@ class WaystoneWarps: JavaPlugin() {
     private lateinit var warpEventPublisher: WarpEventPublisher
     private lateinit var playerLocaleService: PlayerLocaleService
     private lateinit var localizationProvider: LocalizationProvider
+    private lateinit var messageProvider: PropertiesLocalizationProvider
+    private lateinit var waystoneStats: WaystoneStatsService
+    private lateinit var messageResolver: MessageTemplateResolver
+
+    /** PlaceholderAPI's lookup for other plugins' placeholders; set while that integration runs, null otherwise. */
+    @Volatile private var externalPlaceholders: ExternalPlaceholders? = null
     private lateinit var auditLog: AuditLog
     private lateinit var warpArchive: WarpArchive
     private lateinit var trashNotice: TrashNotice
@@ -282,6 +290,7 @@ class WaystoneWarps: JavaPlugin() {
         registerCommands()
         registerEvents()
         initialiseIntegrations()
+        applyMessagePlaceholders()
         initialiseUpdateChecker()
         initialiseMetrics()
         addAllDisplays.execute()
@@ -526,7 +535,26 @@ class WaystoneWarps: JavaPlugin() {
         // Read once: switching the option on later would count from zero and save totals over the stored ones
         usageStats = UsageStatsService(usageRepository, configService.isUsageStatsEnabled(), logger)
         playerLocaleService = PlayerLocaleServicePaper()
-        localizationProvider = PropertiesLocalizationProvider(configService, dataFolder, PlayerLocaleServicePaper())
+        // One instance for everything (menus, countdown, listeners): reload and the placeholder resolver reach all of them
+        messageProvider = PropertiesLocalizationProvider(configService, dataFolder, playerLocaleService)
+        localizationProvider = messageProvider
+        waystoneStats = WaystoneStatsService(
+            warps = warpRepository,
+            discoveries = discoveryRepository,
+            usage = usageStats,
+            limitProvider = { playerAttributeService.getWarpLimit(it) },
+            defaultLimit = { configService.getWarpLimit() },
+            nameOf = { Bukkit.getOfflinePlayer(it).name ?: it.toString().take(8) },
+            worldNameOf = { Bukkit.getWorld(it)?.name ?: it.toString().take(8) },
+            isPrimaryThread = { Bukkit.isPrimaryThread() }
+        )
+        // Own %waystones_*% always resolve; PlaceholderAPI's lookup is read when a message is built, so starting or
+        // stopping that integration needs no new resolver
+        messageResolver = MessageTemplateResolver(
+            own = WaystonePlaceholders(waystoneStats),
+            external = ExternalPlaceholders { playerId, token -> externalPlaceholders?.resolve(playerId, token) },
+            isOnline = { Bukkit.getPlayer(it) != null }
+        )
         playerCountdownService = PlayerCountdownServiceBukkit(platformScheduler, localizationProvider, playerAttributeService, configService)
     }
 
@@ -536,7 +564,7 @@ class WaystoneWarps: JavaPlugin() {
      */
     private fun initialiseIntegrations() {
         integrationManager = IntegrationManager(
-            IntegrationRegistry.entries(this, warpRepository, regionRules),
+            IntegrationRegistry.entries(this, warpRepository, regionRules, waystoneStats) { externalPlaceholders = it },
             isPluginInstalled = { name -> Bukkit.getPluginManager().getPlugin(name) != null },
             isEnabledInConfig = { key -> config.getBoolean("integrations.$key.enabled", true) },
             info = { logger.info(it) },
@@ -566,6 +594,15 @@ class WaystoneWarps: JavaPlugin() {
         }
     }
 
+    /**
+     * Switches `%placeholder%` replacement in the plugin's own messages on or off (`integrations.placeholderapi.parse_messages`).
+     * Own `%waystones_*%` work in messages whether or not PlaceholderAPI is installed or enabled.
+     */
+    private fun applyMessagePlaceholders() {
+        val parse = config.getBoolean("integrations.placeholderapi.parse_messages", true)
+        messageProvider.templateResolver = if (parse) messageResolver else null
+    }
+
     private fun initialiseUpdateChecker() {
         updateChecker = try {
             UpdateChecker(this, localizationProvider).also { it.enable() }
@@ -591,6 +628,7 @@ class WaystoneWarps: JavaPlugin() {
             MenuIcons.load(this)
             BedrockSupport.initialize(this)
             integrationManager?.reload()
+            applyMessagePlaceholders()
             updateChecker?.disable()
             initialiseUpdateChecker()
             validateConfig()
@@ -637,6 +675,7 @@ class WaystoneWarps: JavaPlugin() {
             single<WarpGroupRepository> { warpGroupRepository }
             single<AuditLog> { auditLog }
             single<UsageStats> { usageStats }
+            single<WaystoneStats> { waystoneStats }
             single<RegionRules> { regionRules }
             single<ServerStatus> {
                 ServerStatusService(
@@ -761,7 +800,7 @@ class WaystoneWarps: JavaPlugin() {
             single { AssignWarpGroup(warpRepository, warpGroupRepository, coOwnerRepository) }
 
 
-            single<LocalizationProvider> { PropertiesLocalizationProvider(configService, dataFolder, playerLocaleService) }
+            single<LocalizationProvider> { localizationProvider }
         }
 
         startKoin { modules(repositories, actions) }

@@ -2,7 +2,7 @@
 # Menu icons are in icons.yml. To change any text, copy a file from lang/defaults to lang/overrides.
 
 # Used to update this file between versions. Leave it alone.
-config_version: 22
+config_version: 23
 
 # Language file to use: EN or ZH_CN.
 plugin_language: EN
@@ -311,6 +311,19 @@ integrations:
   # Example: /rg flag spawn waystone-use deny. Players with waystonewarps.bypass.region ignore the flags.
   # The flags are registered at startup, so a restart is needed to turn this on; /ww reload applies the rest.
   worldguard:
+    enabled: true
+
+  # PlaceholderAPI: adds %waystones_owned%, _limit, _owned_remaining, _discovered, _teleports, _total,
+  # _total_teleports and _most_used for other plugins. Read at startup only.
+  # parse_messages: also replace %placeholders% written in this plugin's own messages (lang overrides, skin text).
+  # %waystones_*% work in messages even without PlaceholderAPI. Player-typed text is never parsed. Applied on /ww reload.
+  placeholderapi:
+    enabled: true
+    parse_messages: true
+
+  # Plan: adds a Waystones tab (per-player and server data, top lists of PUBLIC/GLOBAL waystones only).
+  # Read at startup only.
+  plan:
     enabled: true
 
 # ---------- Database ----------

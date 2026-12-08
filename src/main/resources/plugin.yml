@@ -3,7 +3,7 @@ version: 0.0.0-PLACEHOLDER
 api-version: '1.21'
 folia-supported: true
 main: dev.mizarc.waystonewarps.WaystoneWarps
-softdepend: [Towny, BlueMap, dynmap, squaremap, Pl3xMap, Geyser-Spigot, floodgate, Vault, Multiverse-Inventories, WorldGuard]
+softdepend: [Towny, BlueMap, dynmap, squaremap, Pl3xMap, Geyser-Spigot, floodgate, Vault, Multiverse-Inventories, WorldGuard, PlaceholderAPI, Plan]
 libraries:
   - org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0
   - org.jetbrains.kotlin:kotlin-stdlib:2.3.0

@@ -3,6 +3,7 @@ package dev.mizarc.waystonewarps.infrastructure.localization
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.PlayerLocaleService
 import dev.mizarc.waystonewarps.interaction.localization.LocalizationProvider
+import dev.mizarc.waystonewarps.interaction.localization.TemplateResolver
 import java.io.File
 import java.text.MessageFormat
 import java.util.Locale
@@ -19,6 +20,10 @@ private val playerLocaleService: PlayerLocaleService
     private val baseDefaultLanguageCode = "en"
     private val logger = Logger.getLogger("WaystoneWarps")
 
+    /** Expands `%placeholders%` in player messages before formatting. Null = off (the default). */
+    @Volatile
+    var templateResolver: TemplateResolver? = null
+
     init {
         loadLayeredProperties()
     }
@@ -29,18 +34,18 @@ private val playerLocaleService: PlayerLocaleService
 
     override fun get(playerId: UUID, key: String, vararg args: Any?): String {
         val locale = playerLocaleService.getLocale(playerId)
-        return fetchMessageString(locale, key, *args)
+        return fetchMessageString(locale, playerId, key, *args)
 
     }
 
     override fun getConsole(key: String, vararg args: Any?): String {
-        return fetchMessageString(config.getPluginLanguage(), key, *args)
+        return fetchMessageString(config.getPluginLanguage(), null, key, *args)
     }
 
-    private fun fetchMessageString(locale: String, key: String, vararg args: Any?): String {
+    private fun fetchMessageString(locale: String, playerId: UUID?, key: String, vararg args: Any?): String {
         // Try to get the string from the exact requested language code first
         languages[locale]?.getProperty(key)?.let { pattern ->
-            return formatPattern(pattern, key, *args)
+            return formatPattern(pattern, key, playerId, *args)
         }
 
         // If not found, try the base language (e.g., "en" from "en_UK")
@@ -49,7 +54,7 @@ private val playerLocaleService: PlayerLocaleService
         
         if (baseLanguage != locale && baseLanguage.isNotEmpty()) {
             languages[baseLanguage]?.getProperty(key)?.let { pattern ->
-                return formatPattern(pattern, key, *args)
+                return formatPattern(pattern, key, playerId, *args)
             }
         }
 
@@ -57,14 +62,14 @@ private val playerLocaleService: PlayerLocaleService
         val defaultLang = config.getPluginLanguage()
         if (defaultLang != locale && defaultLang != baseLanguage) {
             languages[defaultLang]?.getProperty(key)?.let { pattern ->
-                return formatPattern(pattern, key, *args)
+                return formatPattern(pattern, key, playerId, *args)
             }
         }
 
         // If still not found, try the hardcoded base default language ("en")
         if (defaultLang != baseDefaultLanguageCode && baseLanguage != baseDefaultLanguageCode) {
             languages[baseDefaultLanguageCode]?.getProperty(key)?.let { pattern ->
-                return formatPattern(pattern, key, *args)
+                return formatPattern(pattern, key, playerId, *args)
             }
         }
 
@@ -72,14 +77,16 @@ private val playerLocaleService: PlayerLocaleService
         return key
     }
 
-    private fun formatPattern(pattern: String, key: String, vararg args: Any?): String {
+    private fun formatPattern(pattern: String, key: String, playerId: UUID?, vararg args: Any?): String {
+        // Placeholders are expanded BEFORE the args are substituted, so player-typed args are never parsed.
+        val source = expandPlaceholders(pattern, key, playerId, args.isNotEmpty())
         return try {
             if (args.isNotEmpty()) {
                 // If arguments are provided (the args array is not null and not empty), attempt to format the string.
-                MessageFormat.format(pattern, *args)
+                MessageFormat.format(source, *args)
             } else {
                 // If no arguments were provided to the vararg, just return the raw pattern string.
-                pattern
+                source
             }
         } catch (_: IllegalArgumentException) {
             // Handle potential formatting errors (e.g., incorrect number/type of args for placeholders).
@@ -91,6 +98,17 @@ private val playerLocaleService: PlayerLocaleService
                 "An unexpected error occurred while formatting localization with arguments: " +
                         "${args.joinToString()} - ${e.message}"
             )
+            pattern
+        }
+    }
+
+    private fun expandPlaceholders(pattern: String, key: String, playerId: UUID?, hasArgs: Boolean): String {
+        val resolver = templateResolver
+        if (resolver == null || playerId == null || pattern.indexOf('%') < 0) return pattern
+        return try {
+            resolver.resolve(playerId, pattern, hasArgs)
+        } catch (e: Exception) {
+            logger.warning("Failed to expand placeholders in localization key '$key': ${e.message}")
             pattern
         }
     }

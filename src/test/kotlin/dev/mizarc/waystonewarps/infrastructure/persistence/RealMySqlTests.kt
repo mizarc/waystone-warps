@@ -33,7 +33,7 @@ internal object RealMySql {
 
     fun allTables(t: Tables) = listOf(
         t.warps, t.discoveries, t.whitelist, t.warpGroups, t.warpCoOwners, t.notificationWarps, t.notificationModes,
-        t.auditLog, t.deletedWarps, t.warpUsage, t.playerUsage, t.schemaVersion
+        t.auditLog, t.deletedWarps, t.warpUsage, t.playerUsage, t.warpPlayerUsage, t.schemaVersion
     )
 
     fun newPrefix(): String = "wwt" + UUID.randomUUID().toString().replace("-", "").take(12) + "_"
@@ -68,7 +68,7 @@ class RealMySqlSchemaTest {
 
     private fun names(t: Tables) = listOf(
         t.warps, t.discoveries, t.whitelist, t.warpGroups, t.warpCoOwners, t.notificationWarps, t.notificationModes,
-        t.auditLog, t.deletedWarps, t.warpUsage, t.playerUsage
+        t.auditLog, t.deletedWarps, t.warpUsage, t.playerUsage, t.warpPlayerUsage
     )
 
     @Test

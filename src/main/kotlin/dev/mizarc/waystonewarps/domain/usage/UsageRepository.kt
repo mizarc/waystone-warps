@@ -9,9 +9,14 @@ data class UsageCount(val teleports: Long, val lastUsed: Long)
  * The counters that changed since they were last saved, as ABSOLUTE totals (not increments), so saving the same
  * snapshot twice, or late, can never count a teleport twice.
  */
-class UsageSnapshot(val warps: Map<UUID, UsageCount>, val players: Map<UUID, UsageCount>) {
-    val isEmpty: Boolean get() = warps.isEmpty() && players.isEmpty()
-    val size: Int get() = warps.size + players.size
+class UsageSnapshot(
+    val warps: Map<UUID, UsageCount>,
+    val players: Map<UUID, UsageCount>,
+    /** Teleport totals per (player id, waystone id) pair. */
+    val pairs: Map<Pair<UUID, UUID>, Long> = emptyMap()
+) {
+    val isEmpty: Boolean get() = warps.isEmpty() && players.isEmpty() && pairs.isEmpty()
+    val size: Int get() = warps.size + players.size + pairs.size
 }
 
 /**
@@ -30,4 +35,10 @@ interface UsageRepository {
 
     /** Saves the absolute totals of a player, replacing their row. */
     fun savePlayerUsage(playerId: UUID, usage: UsageCount)
+
+    /** Every (player id, waystone id) teleport total. Throws like [loadWarpUsage]. Default: none stored. */
+    fun loadWarpPlayerUsage(): Map<Pair<UUID, UUID>, Long> = emptyMap()
+
+    /** Saves the absolute total of one (player, waystone) pair, replacing its row. Default: nothing is saved. */
+    fun saveWarpPlayerUsage(playerId: UUID, warpId: UUID, teleports: Long) {}
 }
