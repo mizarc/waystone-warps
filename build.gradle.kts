@@ -81,13 +81,6 @@ repositories {
             includeGroupByRegex("org\\.enginehub.*")
         }
     }
-    maven {
-        name = "placeholderapi"
-        url = uri("https://repo.extendedclip.com/content/repositories/placeholderapi/")
-        content {
-            includeGroup("me.clip")
-        }
-    }
 }
 
 dependencies {
@@ -119,9 +112,6 @@ dependencies {
     implementation("org.bstats:bstats-bukkit:3.2.1")
     compileOnly("com.sk89q.worldguard:worldguard-bukkit:7.0.17")
     compileOnly("com.sk89q.worldedit:worldedit-bukkit:7.4.1")
-    compileOnly("me.clip:placeholderapi:2.11.6")
-    compileOnly("com.github.plan-player-analytics:Plan:5.7.3306")
-    compileOnly("maven.modrinth:plan:5.7+build.3306")
 }
 
 java {

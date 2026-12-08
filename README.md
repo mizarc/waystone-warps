@@ -36,6 +36,8 @@ Additionally cross-world warps can be limited to world groups if [Multiverse-Inv
 
 Every link to another plugin (Vault, Towny, Multiverse-Inventories, Geyser/Floodgate and the BlueMap, Dynmap, squaremap and Pl3xMap web maps) has its options in one place: the `integrations:` section of `config.yml`. An integration is used when its plugin is installed and does nothing when it isn't; set `enabled: false` to switch one off. Servers upgrading from 1.8.0 are moved over automatically (the old file is kept as `config.yml.backup-v19`).
 
+**Upgrading:** back up `storage.sqlite` (and your MySQL database, if you use one) before the first start of a new version. The database is now at schema 13 (a new table, `warp_player_usage`, is added on first start; it is safe to run twice). See [CHANGELOG.md](CHANGELOG.md) for details.
+
 ## Getting Started
 
 To establish a waystone, place down a lodestone on top of a smooth stone block, then right click the lodestone. This opens up a creation menu where you are able to 
@@ -44,6 +46,21 @@ name your warp. Once the waystone is established, you will be presented with var
 To discover waystones made by other players, right click a waystone and watch the particles change colours.
 
 To teleport to waystones, right click with a compass in hand. This will bring up a menu listing all your discovered waystons. Click on the waystone of choice to teleport to it.
+
+## Integrations
+
+Every plugin below is optional. A link is used when its plugin is installed and does nothing when it isn't. Each can be switched off in `config.yml` even when the plugin is there. Switches are read at startup, so restart to apply them (the `maps.*` options and `parse_messages` also apply on `/ww reload`).
+
+| Plugin | What it does | Config switch | Notes |
+|--------|--------------|---------------|-------|
+| BlueMap, Dynmap, squaremap, Pl3xMap | Shows waystones as markers in a "Waystones" layer on the web map. | `integrations.maps.bluemap`, `.dynmap`, `.squaremap`, `.pl3xmap` (each has `enabled`) | Private waystones stay hidden by default. Layer name, icon and which access levels show are set per map. |
+| WorldGuard | Region flags `waystone-use`, `waystone-create` and `waystone-discover`. | `integrations.worldguard.enabled` | All allowed unless a region sets a flag to deny, for example `/rg flag <region> waystone-use deny`. Players with `waystonewarps.bypass.region` ignore the flags. The flags are registered at startup. |
+| Vault | Money costs and chat metadata. | `integrations.vault.enabled` | |
+| Towny | Travel between waystones in the same town is free. | `integrations.towny.enabled` | |
+| Multiverse-Inventories | Limits cross-world waystones to world groups. | `integrations.multiverse_inventories.enabled` | |
+| PlaceholderAPI | Adds `%waystones_owned%`, `%waystones_limit%`, `%waystones_owned_remaining%`, `%waystones_discovered%`, `%waystones_teleports%`, `%waystones_total%`, `%waystones_total_teleports%` and `%waystones_most_used%` for other plugins. | `integrations.placeholderapi.enabled` and `integrations.placeholderapi.parse_messages` | With `parse_messages` on, the same `%waystones_*%` placeholders also work in this plugin's own messages (language files, skin text), even without PlaceholderAPI installed. Holograms and console messages get none. Text typed by players is never parsed. |
+| Plan | Adds a "Waystones" tab with per-player and server data. | `integrations.plan.enabled` | The top lists show PUBLIC and GLOBAL waystones only. |
+| Geyser / Floodgate | Bedrock players get touch-friendly forms instead of chest menus. | `integrations.bedrock.forms_enabled` | Floodgate is optional. |
 
 ## Permissions
 
@@ -144,6 +161,8 @@ The compiled .jar binary can be found in the `build/libs` folder.
 ## Disclosures
 
 This fork is AI assisted, but comes with strensive cross-checking to prevent any potential problems in production.
+
+This plugin sends anonymous usage numbers to [bStats](https://bstats.org/plugin/bukkit/Waystones/35925) (plugin id 35925): database type, language, which integrations are active, whether Bedrock forms are active and how many waystones exist. No player data is sent. Switch it off with `metrics.enabled: false` in `config.yml`, or for every plugin at once in `plugins/bStats/config.yml`. A restart is needed to apply the change.
 
 ## Support
 
