@@ -15,9 +15,10 @@ import com.djrapitops.plan.extension.table.Table
 /**
  * Clean-up shim for servers that ran 1.9.0, when the Plan entry was called "Waystone Warps" and its "Most used public
  * waystones" table had 3 columns. Plan keeps that stored table (and its width) forever, and the dashboard then fails
- * with "Invalid card width: 18". Plan replaces a stored table definition when a provider with the SAME plugin name and
+ * with "Invalid card width: 18". [PlanIntegration] registers this only on the start that updates from 1.9.0 and
+ * unregisters it a minute later. Plan replaces a stored table definition when a provider with the SAME plugin name and
  * SAME method name is registered again, so this registers it again with TWO columns and no rows. It shows nothing
- * useful and can be deleted once nobody runs 1.9.0 data any more. The names below must stay exactly as they were.
+ * useful. The names below must stay exactly as they were.
  */
 @PluginInfo(name = "Waystone Warps", iconName = "map", iconFamily = Family.SOLID, color = Color.TEAL)
 @TabInfo(tab = "Waystones", iconName = "map", elementOrder = [ElementOrder.TABLE])

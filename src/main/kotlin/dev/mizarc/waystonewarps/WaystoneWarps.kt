@@ -120,6 +120,7 @@ import dev.mizarc.waystonewarps.infrastructure.persistence.whitelist.WhitelistRe
 import dev.mizarc.waystonewarps.infrastructure.services.*
 import dev.mizarc.waystonewarps.infrastructure.integrations.IntegrationManager
 import dev.mizarc.waystonewarps.infrastructure.integrations.IntegrationRegistry
+import dev.mizarc.waystonewarps.infrastructure.integrations.plan.PlanLegacyEntry
 import dev.mizarc.waystonewarps.infrastructure.integrations.worldguard.WorldGuardSupport
 import dev.mizarc.waystonewarps.application.services.RegionFlag
 import dev.mizarc.waystonewarps.application.services.RegionRules
@@ -174,6 +175,16 @@ class WaystoneWarps: JavaPlugin() {
 
     /** The jar this plugin was loaded from, so the updater can name the new file the same. */
     val jarFile: File get() = file
+
+    /** True for the one start that migrated a 1.9.0 config; the Plan integration takes it once (see [takePlanCleanup]). */
+    private var planCleanupPending = false
+
+    /** Returns true once, on the start that updated from 1.9.0: the old "Waystone Warps" Plan entry needs fixing. */
+    fun takePlanCleanup(): Boolean {
+        val pending = planCleanupPending
+        planCleanupPending = false
+        return pending
+    }
 
     // Storage
     private lateinit var storage: Storage
@@ -458,6 +469,9 @@ class WaystoneWarps: JavaPlugin() {
     }
 
     private fun initialiseConfig() {
+        val configFile = File(dataFolder, "config.yml")
+        val versionBefore = if (configFile.isFile) YamlConfiguration.loadConfiguration(configFile).getInt("config_version", 0) else null
+        planCleanupPending = PlanLegacyEntry.isNeeded(versionBefore)
         saveDefaultConfig()
         ConfigMigrator(this).run()
         getResource("config.yml")?.use { defaultConfigStream ->
