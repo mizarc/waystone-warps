@@ -30,6 +30,9 @@ interface UsageStats {
 
     fun playerLastUsed(playerId: UUID): Instant?
 
+    /** How many teleports the player made to one waystone. 0 when off or never. */
+    fun playerWarpTeleports(playerId: UUID, warpId: UUID): Long = 0
+
     /** The most used waystones, most first, at most [count]. */
     fun topWarps(count: Int): List<UsageEntry>
 

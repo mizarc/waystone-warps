@@ -44,11 +44,15 @@ class UsageStatsService(
 
     private val warps = ConcurrentHashMap<UUID, Counter>()
     private val players = ConcurrentHashMap<UUID, Counter>()
+    // One entry per (player, waystone) pair actually used; not capped
+    private val pairs = ConcurrentHashMap<Pair<UUID, UUID>, LongAdder>()
     private val warpDirty: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
     private val playerDirty: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+    private val pairDirty: MutableSet<Pair<UUID, UUID>> = ConcurrentHashMap.newKeySet()
     // Everything counted this run, so the final save at shutdown can write it all again whatever the order of earlier saves
     private val warpTouched: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
     private val playerTouched: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+    private val pairTouched: MutableSet<Pair<UUID, UUID>> = ConcurrentHashMap.newKeySet()
     @Volatile private var lastSaveAt: Long = 0
     private val active: Boolean
 
@@ -60,10 +64,14 @@ class UsageStatsService(
             try {
                 for ((id, usage) in repository.loadWarpUsage()) warps[id] = Counter(usage.teleports, usage.lastUsed)
                 for ((id, usage) in repository.loadPlayerUsage()) players[id] = Counter(usage.teleports, usage.lastUsed)
+                for ((key, total) in repository.loadWarpPlayerUsage()) {
+                    pairs[key] = LongAdder().also { if (total != 0L) it.add(total) }
+                }
                 loaded = true
             } catch (e: Exception) {
                 warps.clear()
                 players.clear()
+                pairs.clear()
                 logger.warning("The usage statistics could not be read (${e.message}), so they are off until the next start. " +
                     "The stored counters were not changed.")
             }
@@ -77,7 +85,15 @@ class UsageStatsService(
         val millis = now.toEpochMilli()
         bump(warps, warpDirty, warpTouched, warpId, millis)
         bump(players, playerDirty, playerTouched, playerId, millis)
+        val key = playerId to warpId
+        pairs.computeIfAbsent(key) { LongAdder() }.increment()
+        // After the increment, like bump
+        pairTouched.add(key)
+        pairDirty.add(key)
     }
+
+    override fun playerWarpTeleports(playerId: UUID, warpId: UUID): Long =
+        if (!active) 0L else pairs[playerId to warpId]?.sum() ?: 0L
 
     private fun bump(counters: ConcurrentHashMap<UUID, Counter>, dirty: MutableSet<UUID>, touched: MutableSet<UUID>,
                      id: UUID, millis: Long) {
@@ -104,7 +120,7 @@ class UsageStatsService(
     /** Every player's teleports added up: each teleport is counted once, even if its waystone is gone since. */
     override fun totalTeleports(): Long = players.values.sumOf { it.count.sum() }
 
-    override fun dirtyCount(): Int = warpDirty.size + playerDirty.size
+    override fun dirtyCount(): Int = warpDirty.size + playerDirty.size + pairDirty.size
 
     override fun warpRows(): Int = warps.size
 
@@ -127,8 +143,8 @@ class UsageStatsService(
      * caller must save the result (or the counters wait for their next bump or the final save). Empty when off.
      */
     fun takeChanges(): UsageSnapshot {
-        if (!active) return UsageSnapshot(emptyMap(), emptyMap())
-        val snapshot = UsageSnapshot(take(warps, warpDirty), take(players, playerDirty))
+        if (!active) return UsageSnapshot(emptyMap(), emptyMap(), emptyMap())
+        val snapshot = UsageSnapshot(take(warps, warpDirty), take(players, playerDirty), takePairs())
         if (!snapshot.isEmpty) lastSaveAt = clock()
         return snapshot
     }
@@ -140,7 +156,7 @@ class UsageStatsService(
      */
     fun takeChangesIfDue(): UsageSnapshot? {
         if (!active) return null
-        if (warpDirty.isEmpty() && playerDirty.isEmpty()) return null
+        if (warpDirty.isEmpty() && playerDirty.isEmpty() && pairDirty.isEmpty()) return null
         if (clock() - lastSaveAt < piggybackMinMillis) return null
         return takeChanges().takeUnless { it.isEmpty }
     }
@@ -155,7 +171,8 @@ class UsageStatsService(
      */
     fun flushAll(): Int {
         if (!active) return 0
-        val snapshot = UsageSnapshot(takeEvery(warps, warpTouched, warpDirty), takeEvery(players, playerTouched, playerDirty))
+        val snapshot = UsageSnapshot(takeEvery(warps, warpTouched, warpDirty), takeEvery(players, playerTouched, playerDirty),
+            takeEveryPair())
         return save(snapshot)
     }
 
@@ -167,6 +184,27 @@ class UsageStatsService(
             if (!dirty.remove(id)) continue
             val counter = counters[id] ?: continue
             taken[id] = UsageCount(counter.count.sum(), counter.lastUsed.get())
+        }
+        return taken
+    }
+
+    private fun takePairs(): Map<Pair<UUID, UUID>, Long> {
+        if (pairDirty.isEmpty()) return emptyMap()
+        val taken = HashMap<Pair<UUID, UUID>, Long>()
+        for (key in pairDirty.toList()) {
+            if (!pairDirty.remove(key)) continue
+            val adder = pairs[key] ?: continue
+            taken[key] = adder.sum()
+        }
+        return taken
+    }
+
+    private fun takeEveryPair(): Map<Pair<UUID, UUID>, Long> {
+        val taken = HashMap<Pair<UUID, UUID>, Long>()
+        for (key in pairTouched.toList()) {
+            pairDirty.remove(key)
+            val adder = pairs[key] ?: continue
+            taken[key] = adder.sum()
         }
         return taken
     }
@@ -198,6 +236,14 @@ class UsageStatsService(
                 repository.savePlayerUsage(id, usage)
             } catch (e: Exception) {
                 playerDirty.add(id)
+                if (failures++ == 0) logger.warning("Saving the usage statistics failed (${e.message}); it is tried again.")
+            }
+        }
+        for ((key, total) in snapshot.pairs) {
+            try {
+                repository.saveWarpPlayerUsage(key.first, key.second, total)
+            } catch (e: Exception) {
+                pairDirty.add(key)
                 if (failures++ == 0) logger.warning("Saving the usage statistics failed (${e.message}); it is tried again.")
             }
         }
