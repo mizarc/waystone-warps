@@ -28,8 +28,14 @@ class IdbSqlDatabase(
     private class IdbRow(private val row: DbRow) : SqlRow {
         override fun getString(column: String): String? = row.getString(column)
         override fun getInt(column: String): Int? = row.getInt(column)
-        // The library's own getter first; if it cannot convert the stored number, fall back to its text
-        override fun getLong(column: String): Long? =
-            runCatching { row.getLong(column) }.getOrNull() ?: runCatching { row.getString(column)?.trim()?.toLongOrNull() }.getOrNull()
+        // SQLite hands back an Integer for a number that fits in an int and a Long for a larger one, and the library's
+        // own getters do not convert between the two reliably (a small counter came back as null). Read the raw value
+        // through the Map interface and convert it here; a text value is parsed as a last resort.
+        override fun getLong(column: String): Long? = when (val value = (row as Map<*, *>)[column]) {
+            null -> null
+            is Number -> value.toLong()
+            is Boolean -> if (value) 1L else 0L
+            else -> value.toString().trim().toLongOrNull()
+        }
     }
 }
