@@ -72,6 +72,14 @@ repositories {
         name = "opencollab"
         url = uri("https://repo.opencollab.dev/main/")
     }
+    maven {
+        name = "enginehub"
+        url = uri("https://maven.enginehub.org/repo/")
+        content {
+            includeGroup("com.sk89q.worldguard")
+            includeGroup("com.sk89q.worldedit")
+        }
+    }
 }
 
 dependencies {
@@ -100,6 +108,9 @@ dependencies {
     compileOnly("maven.modrinth:pl3xmap:26.2-556")
     compileOnly("org.geysermc.floodgate:api:2.2.2-SNAPSHOT")
     compileOnly("org.geysermc.geyser:api:2.11.2-SNAPSHOT")
+    implementation("org.bstats:bstats-bukkit:3.2.1")
+    compileOnly("com.sk89q.worldguard:worldguard-bukkit:7.0.17")
+    compileOnly("com.sk89q.worldedit:worldedit-bukkit:7.4.1")
 }
 
 java {
@@ -132,7 +143,7 @@ tasks.test {
 tasks.shadowJar {
     archiveClassifier = null
     relocate("com.github.stefvanschie.inventoryframework", "dev.mizarc.waystonewarps.inventoryframework")
-
+    relocate("org.bstats", "dev.mizarc.waystonewarps.libs.bstats")
     manifest {
         attributes("paperweight-mappings-namespace" to "mojang")
     }
