@@ -24,6 +24,8 @@ internal object OrphanCleaner {
                 // A trashed waystone keeps its counter so a restore does not lose it (deleted_warps.id is the original id)
                 "usage counters" to "DELETE FROM ${t.warpUsage} WHERE warpId NOT IN (SELECT id FROM ${t.warps}) " +
                     "AND warpId NOT IN (SELECT id FROM ${t.deletedWarps});",
+                "player usage counters per waystone" to "DELETE FROM ${t.warpPlayerUsage} WHERE warpId NOT IN (SELECT id FROM ${t.warps}) " +
+                    "AND warpId NOT IN (SELECT id FROM ${t.deletedWarps});",
                 "group links" to "UPDATE ${t.warps} SET groupId = NULL WHERE groupId IS NOT NULL AND groupId NOT IN (SELECT id FROM ${t.warpGroups});"
             )
             for ((label, sql) in steps) {

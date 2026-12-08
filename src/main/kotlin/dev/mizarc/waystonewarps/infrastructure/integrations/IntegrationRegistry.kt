@@ -1,7 +1,14 @@
 package dev.mizarc.waystonewarps.infrastructure.integrations
 
 import dev.mizarc.waystonewarps.WaystoneWarps
+import dev.mizarc.waystonewarps.application.services.NoWaystoneStats
 import dev.mizarc.waystonewarps.application.services.SwitchableRegionRules
+import dev.mizarc.waystonewarps.application.services.WaystonePlaceholders
+import dev.mizarc.waystonewarps.application.services.WaystoneStats
+import dev.mizarc.waystonewarps.interaction.localization.ExternalPlaceholders
+import dev.mizarc.waystonewarps.infrastructure.integrations.placeholderapi.PlaceholderApiIntegration
+import dev.mizarc.waystonewarps.infrastructure.integrations.plan.PlanData
+import dev.mizarc.waystonewarps.infrastructure.integrations.plan.PlanIntegration
 import dev.mizarc.waystonewarps.domain.warps.WarpRepository
 import dev.mizarc.waystonewarps.infrastructure.integrations.worldguard.WorldGuardIntegration
 import dev.mizarc.waystonewarps.infrastructure.integrations.maps.BlueMapIntegration
@@ -25,7 +32,9 @@ object IntegrationRegistry {
     fun entries(
         plugin: WaystoneWarps,
         warpRepository: WarpRepository,
-        regionRules: SwitchableRegionRules = SwitchableRegionRules()
+        regionRules: SwitchableRegionRules = SwitchableRegionRules(),
+        stats: WaystoneStats = NoWaystoneStats,
+        onExternalPlaceholders: (ExternalPlaceholders?) -> Unit = {}
     ): List<IntegrationEntry> = listOf(
         IntegrationEntry("BlueMap", "maps.bluemap", "BlueMap", "waystone markers") { BlueMapIntegration(plugin, warpRepository) },
         IntegrationEntry("dynmap", "maps.dynmap", "Dynmap", "waystone markers") { DynmapIntegration(plugin, warpRepository) },
@@ -33,6 +42,10 @@ object IntegrationRegistry {
         IntegrationEntry("Pl3xMap", "maps.pl3xmap", "Pl3xMap", "waystone markers") { Pl3xMapIntegration(plugin, warpRepository) },
         IntegrationEntry("WorldGuard", "worldguard", "WorldGuard", "region flags") {
             WorldGuardIntegration(regionRules) { plugin.logger.warning(it) }
-        }
+        },
+        IntegrationEntry("PlaceholderAPI", "placeholderapi", "PlaceholderAPI", "placeholders") {
+            PlaceholderApiIntegration(plugin, WaystonePlaceholders(stats), onExternalPlaceholders)
+        },
+        IntegrationEntry("Plan", "plan", "Plan", "a Waystones tab") { PlanIntegration(plugin, PlanData(stats)) }
     )
 }

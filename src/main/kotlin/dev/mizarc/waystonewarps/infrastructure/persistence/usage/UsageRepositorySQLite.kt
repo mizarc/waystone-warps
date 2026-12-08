@@ -21,6 +21,8 @@ class UsageRepositorySQLite(private val storage: Storage) : UsageRepository {
     private val replaceWarp = "REPLACE INTO ${t.warpUsage} (warpId, teleports, lastUsed) VALUES (?, ?, ?)"
     private val replacePlayer = "REPLACE INTO ${t.playerUsage} (playerId, teleports, lastUsed) VALUES (?, ?, ?)"
 
+    private val replacePair = "REPLACE INTO ${t.warpPlayerUsage} (playerId, warpId, teleports) VALUES (?, ?, ?)"
+
     override fun loadWarpUsage(): Map<UUID, UsageCount> =
         load("SELECT warpId, teleports, lastUsed FROM ${t.warpUsage}", "warpId")
 
@@ -53,6 +55,24 @@ class UsageRepositorySQLite(private val storage: Storage) : UsageRepository {
             listOf<Any?>(playerId.toString(), usage.teleports, usage.lastUsed)) {}
     }
 
+    /** Rows with an id that is not a UUID are skipped; an unreadable `teleports` throws (see [load]). */
+    override fun loadWarpPlayerUsage(): Map<Pair<UUID, UUID>, Long> {
+        val loaded = HashMap<Pair<UUID, UUID>, Long>()
+        for (row in storage.connection.getResults("SELECT playerId, warpId, teleports FROM ${t.warpPlayerUsage}")) {
+            val playerId = runCatching { UUID.fromString(row.getString("playerId")) }.getOrNull() ?: continue
+            val warpId = runCatching { UUID.fromString(row.getString("warpId")) }.getOrNull() ?: continue
+            val teleports = row.getLong("teleports")
+                ?: throw IllegalStateException("unreadable teleports for $playerId at $warpId")
+            loaded[playerId to warpId] = teleports.coerceAtLeast(0L)
+        }
+        return loaded
+    }
+
+    override fun saveWarpPlayerUsage(playerId: UUID, warpId: UUID, teleports: Long) {
+        storage.writer.write("save usage of player $playerId at waystone $warpId", replacePair,
+            listOf<Any?>(playerId.toString(), warpId.toString(), teleports)) {}
+    }
+
     /** The statements that save [snapshot], for the database writer to add to a batch it runs anyway. */
     fun statementsFor(snapshot: UsageSnapshot): List<WriteStatement> {
         val statements = ArrayList<WriteStatement>(snapshot.size)
@@ -61,6 +81,9 @@ class UsageRepositorySQLite(private val storage: Storage) : UsageRepository {
         }
         for ((id, usage) in snapshot.players) {
             statements += WriteStatement(replacePlayer, arrayOf<Any?>(id.toString(), usage.teleports, usage.lastUsed))
+        }
+        for ((pair, teleports) in snapshot.pairs) {
+            statements += WriteStatement(replacePair, arrayOf<Any?>(pair.first.toString(), pair.second.toString(), teleports))
         }
         return statements
     }

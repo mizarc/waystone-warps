@@ -19,5 +19,6 @@ object SQLiteMigrations {
         Migration10_CreateAuditLog(),
         Migration11_CreateDeletedWarps(),
         Migration12_CreateUsageStats(),
+        Migration13_CreateWarpPlayerUsage(),
     )
 }

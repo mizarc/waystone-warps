@@ -63,6 +63,7 @@ object MySqlMigrations {
         MySqlMigration10_CreateAuditLog(),
         MySqlMigration11_CreateDeletedWarps(),
         MySqlMigration12_CreateUsageStats(),
+        MySqlMigration13_CreateWarpPlayerUsage(),
     )
 }
 
