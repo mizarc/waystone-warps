@@ -107,7 +107,7 @@ class AdminWaystonesMenu(
 
         if (player.hasPermission(RESTORE_PERMISSION)) {
             val trashItem = MenuIcons.item("generic.no")
-                .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_TRASH_NAME), PrimaryColourPalette.INFO.color!!)
+                .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_TRASH_NAME), PrimaryColourPalette.INFO.color)
                 .lore(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_TRASH_LORE))
             controlsPane.addItem(GuiItem(trashItem) {
                 menuNavigator.openMenu(AdminTrashMenu(player, menuNavigator, localizationProvider))
@@ -115,7 +115,7 @@ class AdminWaystonesMenu(
         }
 
         val inactiveItem = MenuIcons.item("generic.info")
-            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_INACTIVE_NAME), PrimaryColourPalette.INFO.color!!)
+            .name(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_INACTIVE_NAME), PrimaryColourPalette.INFO.color)
             .lore(text(LocalizationKeys.MENU_ADMIN_WAYSTONES_INACTIVE_LORE))
         controlsPane.addItem(GuiItem(inactiveItem) {
             menuNavigator.openMenu(AdminInactiveMenu(player, menuNavigator, localizationProvider))

@@ -71,7 +71,7 @@ class AdminStatusMenu(
         pane.addItem(GuiItem(infoItem) { it.isCancelled = true }, 4, 1)
 
         val refreshItem = MenuIcons.item("generic.confirm")
-            .name(text(LocalizationKeys.MENU_ADMIN_STATUS_REFRESH_NAME), PrimaryColourPalette.INFO.color!!)
+            .name(text(LocalizationKeys.MENU_ADMIN_STATUS_REFRESH_NAME), PrimaryColourPalette.INFO.color)
             .lore(text(LocalizationKeys.MENU_ADMIN_STATUS_REFRESH_LORE))
         pane.addItem(GuiItem(refreshItem) { open() }, 8, 0)
 

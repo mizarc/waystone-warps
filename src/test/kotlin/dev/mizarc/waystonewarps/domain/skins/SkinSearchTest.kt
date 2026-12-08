@@ -12,11 +12,11 @@ class SkinSearchTest {
     private val xpLevels = SkinCost(SkinCostType.XP_LEVELS, null, 2.0)
     private val xpPoints = SkinCost(SkinCostType.XP_POINTS, null, 30.0)
 
-    private val smooth = skin("SMOOTH_STONE", blocks = listOf("SMOOTH_STONE", "LODESTONE", "SMOOTH_STONE", "SMOOTH_STONE", "SMOOTH_STONE_SLAB"),
+    private val smooth = skin("SMOOTH_STONE", name = "Smooth Stone", blocks = listOf("SMOOTH_STONE", "LODESTONE", "SMOOTH_STONE", "SMOOTH_STONE", "SMOOTH_STONE_SLAB"),
         cost = SkinCost.self("SMOOTH_STONE"))
     private val bricks = skin("STONE_BRICKS", name = "&6Castle Stone", tags = listOf("medieval", "grey"), cost = SkinCost.self("STONE_BRICKS"))
     private val gold = skin("GOLD", name = "Golden", blocks = listOf("GOLD_BLOCK", "LODESTONE", "GOLD_BLOCK", "GOLD_BLOCK", "GOLD_BLOCK"), cost = diamond)
-    private val magic = skin("AMETHYST", blocks = listOf("AMETHYST_BLOCK", "LODESTONE", "AMETHYST_BLOCK", "AMETHYST_BLOCK", "AMETHYST_BLOCK"),
+    private val magic = skin("AMETHYST", name = "Amethyst", blocks = listOf("AMETHYST_BLOCK", "LODESTONE", "AMETHYST_BLOCK", "AMETHYST_BLOCK", "AMETHYST_BLOCK"),
         tags = listOf("magic", "purple"), cost = xpLevels)
     private val points = skin("COPPER", blocks = List(5) { "COPPER_BLOCK" }, cost = xpPoints)
     private val skins = listOf(smooth, bricks, gold, magic, points)
