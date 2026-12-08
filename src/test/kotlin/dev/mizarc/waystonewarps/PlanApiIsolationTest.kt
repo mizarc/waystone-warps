@@ -30,8 +30,11 @@ class PlanApiIsolationTest {
 
     @Test
     fun planTablesNeverUseMoreThanTwoColumns() {
-        val file = kotlinFiles().first { it.name == "WaystonesDataExtension.kt" }
-        assertTrue(file.readLines().none { it.contains(".columnThree(") || it.contains(".columnFour(") || it.contains(".columnFive(") },
-            "A Plan table with 3+ columns breaks the dashboard tab (Invalid card width: 18)")
+        val files = kotlinFiles().filter { it.name == "WaystonesDataExtension.kt" || it.name == "LegacyWaystoneWarpsExtension.kt" }
+        assertTrue(files.size == 2, "Both Plan extension files must exist")
+        files.forEach { file ->
+            assertTrue(file.readLines().none { it.contains(".columnThree(") || it.contains(".columnFour(") || it.contains(".columnFive(") },
+                "A Plan table with 3+ columns breaks the dashboard tab (Invalid card width: 18): ${file.name}")
+        }
     }
 }

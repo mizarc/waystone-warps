@@ -10,15 +10,31 @@ import dev.mizarc.waystonewarps.infrastructure.integrations.PluginIntegration
  */
 class PlanIntegration(private val plugin: WaystoneWarps, private val data: PlanData) : PluginIntegration {
     private var extension: WaystonesDataExtension? = null
+    private var legacy: LegacyWaystoneWarpsExtension? = null
 
     override fun enable() {
         val created = WaystonesDataExtension(data)
         val caller = ExtensionService.getInstance().register(created)
         check(caller.isPresent) { "Plan did not accept the Waystones extension" }
         extension = created
+        // Best effort: overwrites the 3-column table that 1.9.0 left under the old name (see the class comment).
+        try {
+            val old = LegacyWaystoneWarpsExtension()
+            if (ExtensionService.getInstance().register(old).isPresent) legacy = old
+        } catch (e: Throwable) {
+            plugin.logger.fine("The old Plan entry could not be cleaned up: ${e.message}")
+        }
     }
 
     override fun disable() {
+        legacy?.let { old ->
+            legacy = null
+            try {
+                ExtensionService.getInstance().unregister(old)
+            } catch (e: Throwable) {
+                plugin.logger.fine("The old Plan entry could not be unregistered: ${e.message}")
+            }
+        }
         val old = extension ?: return
         extension = null
         try {

@@ -20,6 +20,7 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 
 ### Fixed
 - Plan: the Waystones tab failed with "Invalid card width: 18". Plan's dashboard breaks when a table has 3 or more columns, so the "Most used public waystones" table now has two columns (waystone with owner and world, teleports). The extension is now listed in Plan as "Waystones" (it was "Waystone Warps"); an old "Waystone Warps" entry may remain in Plan's database until removed.
+- Plan: the Waystones plugin now also registers a tiny "Waystone Warps" entry whose only table has two columns and no rows. This overwrites the old 3-column table that 1.9.0 stored under that name, which kept causing "Invalid card width: 18" after the first fix. The old entry stays listed in Plan but is empty.
 
 ## [1.9.0] - 2026-12-09 - PlaceholderAPI, Plan & Usage Counters
 
