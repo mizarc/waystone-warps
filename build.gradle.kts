@@ -78,6 +78,7 @@ repositories {
         content {
             includeGroup("com.sk89q.worldguard")
             includeGroup("com.sk89q.worldedit")
+            includeGroupByRegex("org\\.enginehub.*")
         }
     }
 }
