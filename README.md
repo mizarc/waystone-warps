@@ -3,10 +3,10 @@
 Changes added by this fork:
 - **Version Updates** - Updated for 26.2 - 26.3.
 - **Bedrock Support** - GeyserMC & Floodgate players can interact with waystones using built-in Bedrock menus.
-- **Web Map Support** - Waystones show up live on BlueMap, Dynmap, squaremap and Pl3xMap, letting players find them organically.
-- **Extensive Integration** - Has PlaceholderAPI, Plan and WorldGuard integration, alongside supporting the maps above.
+- **Web Map Support** - Waystones show up live on BlueMap, Dynmap, squaremap, and Pl3xmap, making discovery organic.
+- **Extensive Integration** - PlaceholderAPI, Plan, WorldGuard, and the aforementioned map plugin support.
 - **Admin Tools** - Admin menu and commands, audit log, a trash with restore, inactive owner cleanup and usage statistics.
-- **Update Checker** - Checks GitHub for new releases, downloads them and installs on the next restart. Set `update.download: false` to only notify admins.
+- **Update Checker** - Checks GitHub for new releases, downloads them and installs on the next restart.
 - **Co-owners** - Let trusted friends manage your waystones with a built-in permissions system, or hand a waystone over to them.
 - **External Database Support** - Optional MySQL / MariaDB storage next to SQLite.
 - **Skin Packs** - Many more waystone customizations by default, and a new system to make creating & sharing new skins easier.
