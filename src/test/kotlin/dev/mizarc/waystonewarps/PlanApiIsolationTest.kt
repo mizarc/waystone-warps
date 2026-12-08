@@ -27,4 +27,11 @@ class PlanApiIsolationTest {
         assertTrue(!file.importsPlan() && file.readLines().none { it.trimStart().startsWith("import org.bukkit.") },
             "PlanData must not import Plan or Bukkit classes")
     }
+
+    @Test
+    fun planTablesNeverUseMoreThanTwoColumns() {
+        val file = kotlinFiles().first { it.name == "WaystonesDataExtension.kt" }
+        assertTrue(file.readLines().none { it.contains(".columnThree(") || it.contains(".columnFour(") || it.contains(".columnFive(") },
+            "A Plan table with 3+ columns breaks the dashboard tab (Invalid card width: 18)")
+    }
 }

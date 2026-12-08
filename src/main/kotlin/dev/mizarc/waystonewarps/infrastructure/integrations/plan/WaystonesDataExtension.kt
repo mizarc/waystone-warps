@@ -18,8 +18,11 @@ import java.util.UUID
 /**
  * The Waystones tab in Plan. Methods with a `UUID` parameter fill the player page, the others the server page. All
  * values come from [PlanData]; Plan calls these on its own threads, so nothing here may touch Bukkit.
+ *
+ * Every table has at most TWO columns. A table with 3+ columns makes Plan treat the extension as "wide", and its
+ * dashboard then computes card width 18 for values + table and fails with "Invalid card width: 18".
  */
-@PluginInfo(name = "Waystone Warps", iconName = "map", iconFamily = Family.SOLID, color = Color.TEAL)
+@PluginInfo(name = "Waystones", iconName = "map", iconFamily = Family.SOLID, color = Color.TEAL)
 @TabInfo(tab = "Waystones", iconName = "map", elementOrder = [ElementOrder.VALUES, ElementOrder.TABLE])
 @TabOrder("Waystones")
 class WaystonesDataExtension(private val data: PlanData) : DataExtension {
@@ -91,10 +94,7 @@ class WaystonesDataExtension(private val data: PlanData) : DataExtension {
     fun mostUsedWaystones(): Table = build(
         Table.builder()
             .columnOne("Most used public waystones", icon("cube"))
-            .columnTwo("Owner", icon("users"))
-            .columnThree("World", icon("map"))
-            .columnFour("Access", icon("lock"))
-            .columnFive("Teleports", icon("globe")),
+            .columnTwo("Teleports", icon("globe")),
         data.topUsedRows())
 
     @TableProvider(tableColor = Color.TEAL)

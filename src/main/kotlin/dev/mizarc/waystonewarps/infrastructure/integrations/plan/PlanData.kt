@@ -48,9 +48,13 @@ class PlanData(private val stats: WaystoneStats, private val topSize: Int = 10) 
     fun publicWaystones(): Long = access("PUBLIC")
     fun globalWaystones(): Long = access("GLOBAL")
 
-    /** Rows of: waystone, owner, world, access, teleports. PUBLIC and GLOBAL waystones only. */
+    /**
+     * Rows of: "waystone (owner, world)", teleports. PUBLIC and GLOBAL waystones only. Exactly TWO columns on purpose:
+     * Plan's dashboard treats an extension with a table of 3+ columns as "wide" and then computes an invalid card
+     * width (18) for a tab with values + table, which breaks the whole tab ("Invalid card width: 18").
+     */
     fun topUsedRows(): List<List<Any>> = stats.topUsed(topSize, publicOnly = true)
-        .map { listOf(it.name, it.owner, it.world, label(it.access), it.teleports) }
+        .map { listOf("${it.name} (${it.owner}, ${it.world})", it.teleports) }
 
     /** Rows of: player, waystones owned. */
     fun topOwnerRows(): List<List<Any>> = stats.topOwners(topSize).map { listOf(it.name, it.count) }
@@ -64,6 +68,4 @@ class PlanData(private val stats: WaystoneStats, private val topSize: Int = 10) 
     }
 
     private fun access(key: String): Long = (stats.countByAccess()[key] ?: 0).toLong()
-
-    private fun label(access: String): String = access.lowercase().replaceFirstChar { it.uppercase() }
 }

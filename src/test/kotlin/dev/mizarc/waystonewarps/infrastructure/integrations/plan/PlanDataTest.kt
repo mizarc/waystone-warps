@@ -65,13 +65,20 @@ class PlanDataTest {
             TopWarp("Spawn", "B", "world", "PUBLIC", 50),
             TopWarp("Mine", "C", "nether", "GLOBAL", 40),
             TopWarp("Farm", "D", "world", "PUBLIC", 30))
-        assertEquals(listOf(listOf<Any>("Spawn", "B", "world", "Public", 50L), listOf<Any>("Mine", "C", "nether", "Global", 40L)),
+        assertEquals(listOf(listOf<Any>("Spawn (B, world)", 50L), listOf<Any>("Mine (C, nether)", 40L)),
             data.topUsedRows())
         val p = UUID.randomUUID()
         stats.owners = listOf(TopPlayer(p, "Ann", 4), TopPlayer(p, "Bob", 3), TopPlayer(p, "Cy", 1))
         stats.users = listOf(TopPlayer(p, "Zed", 10))
         assertEquals(listOf(listOf<Any>("Ann", 4L), listOf<Any>("Bob", 3L)), data.topOwnerRows())
         assertEquals(listOf(listOf<Any>("Zed", 10L)), data.topUserRows())
+    }
+
+    @Test fun tablesHaveAtMostTwoColumns() { // Plan: 3+ columns = "wide" = invalid card width 18
+        stats.topWarps = listOf(TopWarp("Spawn", "B", "world", "PUBLIC", 50))
+        stats.owners = listOf(TopPlayer(UUID.randomUUID(), "Ann", 4))
+        stats.users = listOf(TopPlayer(UUID.randomUUID(), "Zed", 10))
+        (data.topUsedRows() + data.topOwnerRows() + data.topUserRows()).forEach { assertEquals(2, it.size) }
     }
 
     @Test fun perWarpCounterIsNeverShown() {
