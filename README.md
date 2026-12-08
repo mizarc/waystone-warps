@@ -50,16 +50,16 @@ To teleport to waystones, right click with a compass in hand. This will bring up
 
 Every plugin below is optional. A link is used when its plugin is installed and does nothing when it isn't. Each can be switched off in `config.yml` even when the plugin is there. Switches are read at startup, so restart to apply them (the `maps.*` options and `parse_messages` also apply on `/ww reload`).
 
-| Plugin | What it does | Config switch | Notes |
-|--------|--------------|---------------|-------|
-| [BlueMap](https://bluemap.bluecolored.de/), [Dynmap](https://www.spigotmc.org/resources/dynmap%C2%AE.274/), [squaremap](https://github.com/jpenilla/squaremap), [Pl3xMap](https://github.com/granny/Pl3xMap) | Shows waystones as markers in a "Waystones" layer on the web map. | `integrations.maps.bluemap`, `.dynmap`, `.squaremap`, `.pl3xmap` (each has `enabled`) | Private waystones stay hidden by default. Layer name, icon and which access levels show are set per map. |
-| [WorldGuard](https://enginehub.org/worldguard) | Region flags `waystone-use`, `waystone-create` and `waystone-discover`. | `integrations.worldguard.enabled` | All allowed unless a region sets a flag to deny, for example `/rg flag <region> waystone-use deny`. Players with `waystonewarps.bypass.region` ignore the flags. The flags are registered at startup. |
-| [Vault](https://www.spigotmc.org/resources/vault.34315/) | Money costs and chat metadata. | `integrations.vault.enabled` | |
-| [Towny](https://github.com/TownyAdvanced/Towny) | Travel between waystones in the same town is free. | `integrations.towny.enabled` | |
-| [Multiverse-Inventories](https://mvplugins.org/inventories/) | Limits cross-world waystones to world groups. | `integrations.multiverse_inventories.enabled` | |
-| [PlaceholderAPI](https://www.spigotmc.org/resources/placeholderapi.6245/) | Adds `%waystones_owned%`, `%waystones_limit%`, `%waystones_owned_remaining%`, `%waystones_discovered%`, `%waystones_teleports%`, `%waystones_total%`, `%waystones_total_teleports%` and `%waystones_most_used%` for other plugins. | `integrations.placeholderapi.enabled` and `integrations.placeholderapi.parse_messages` | With `parse_messages` on, the same `%waystones_*%` placeholders also work in this plugin's own messages (language files, skin text), even without PlaceholderAPI installed. Holograms and console messages get none. Text typed by players is never parsed. |
-| [Plan](https://www.playeranalytics.net/) | Adds a "Waystones" tab with per-player and server data. | `integrations.plan.enabled` | The top lists show PUBLIC and GLOBAL waystones only. |
-| [GeyserMC](https://geysermc.org/) / Floodgate | Bedrock players get touch-friendly forms instead of chest menus. | `integrations.bedrock.forms_enabled` | Floodgate is optional. |
+| Plugin | What it does | Notes |
+|--------|--------------|-------|
+| [BlueMap](https://bluemap.bluecolored.de/), [Dynmap](https://www.spigotmc.org/resources/dynmap%C2%AE.274/), [squaremap](https://github.com/jpenilla/squaremap), [Pl3xMap](https://github.com/granny/Pl3xMap) | Shows waystones as markers in a "Waystones" layer on the web map. | Private waystones stay hidden by default. Layer name, icon and which access levels show are set per map. |
+| [WorldGuard](https://enginehub.org/worldguard) | Region flags `waystone-use`, `waystone-create` and `waystone-discover`. | All allowed unless a region sets a flag to deny, for example `/rg flag <region> waystone-use deny`. Players with `waystonewarps.bypass.region` ignore the flags. The flags are registered at startup. |
+| [Vault](https://www.spigotmc.org/resources/vault.34315/) | Money costs and chat metadata. | |
+| [Towny](https://github.com/TownyAdvanced/Towny) | Travel between waystones in the same town is free. | |
+| [Multiverse-Inventories](https://mvplugins.org/inventories/) | Limits cross-world waystones to world groups. | |
+| [PlaceholderAPI](https://www.spigotmc.org/resources/placeholderapi.6245/) | Adds `%waystones_owned%`, `%waystones_limit%`, `%waystones_owned_remaining%`, `%waystones_discovered%`, `%waystones_teleports%`, `%waystones_total%`, `%waystones_total_teleports%` and `%waystones_most_used%` for other plugins. | With `parse_messages` on, the same `%waystones_*%` placeholders also work in this plugin's own messages (language files, skin text), even without PlaceholderAPI installed. Holograms and console messages get none. Text typed by players is never parsed. |
+| [Plan](https://www.playeranalytics.net/) | Adds a "Waystones" tab with per-player and server data. | The top lists show PUBLIC and GLOBAL waystones only. |
+| [GeyserMC](https://geysermc.org/) / [Floodgate](https://github.com/GeyserMC/Floodgate) | Bedrock players get touch-friendly forms instead of chest menus. | Floodgate is optional. |
 
 ## Permissions
 
