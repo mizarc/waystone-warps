@@ -1,0 +1,113 @@
+# Ores skin pack (bundled; written to skins/ the first time it is listed under skin_packs in config.yml).
+# Every skin uses the default cost_type SELF: it costs one of its own first block.
+# Block order: top cube, centre block (the real block at the lodestone spot), middle cube, core cube, slab.
+# Each skin's key is its middle block, so keys stay unique across packs.
+displayname: "&bOres"
+description: "Every ore and mineral, set over its refined block."
+icon: DIAMOND_ORE
+
+skins:
+  COAL_ORE:
+    name: "&8Coal Seam"
+    blocks:
+      - COAL_ORE
+      - DEEPSLATE_COAL_ORE
+      - COAL_ORE
+      - COAL_BLOCK
+      - COBBLED_DEEPSLATE_SLAB
+  COPPER_ORE:
+    name: "&6Copper Vein"
+    blocks:
+      - COPPER_ORE
+      - DEEPSLATE_COPPER_ORE
+      - COPPER_ORE
+      - WAXED_COPPER_BLOCK
+      - WAXED_CUT_COPPER_SLAB
+  IRON_ORE:
+    name: "&7Iron Vein"
+    blocks:
+      - IRON_ORE
+      - DEEPSLATE_IRON_ORE
+      - IRON_ORE
+      - IRON_BLOCK
+      - COBBLESTONE_SLAB
+  GOLD_ORE:
+    name: "&eGold Vein"
+    blocks:
+      - GOLD_ORE
+      - DEEPSLATE_GOLD_ORE
+      - GOLD_ORE
+      - GOLD_BLOCK
+      - YELLOW_CONCRETE_SLAB
+  REDSTONE_ORE:
+    name: "&cRedstone Lode"
+    blocks:
+      - REDSTONE_ORE
+      - DEEPSLATE
+      - REDSTONE_ORE
+      - REDSTONE_BLOCK
+      - RED_CONCRETE_SLAB
+  LAPIS_ORE:
+    name: "&9Lapis Lode"
+    blocks:
+      - LAPIS_ORE
+      - DEEPSLATE_LAPIS_ORE
+      - LAPIS_ORE
+      - LAPIS_BLOCK
+      - BLUE_CONCRETE_SLAB
+  EMERALD_ORE:
+    name: "&aEmerald Cluster"
+    blocks:
+      - EMERALD_ORE
+      - DEEPSLATE_EMERALD_ORE
+      - EMERALD_ORE
+      - EMERALD_BLOCK
+      - GREEN_CONCRETE_SLAB
+  DIAMOND_ORE:
+    name: "&bDiamond Cluster"
+    blocks:
+      - DIAMOND_ORE
+      - DEEPSLATE_DIAMOND_ORE
+      - DIAMOND_ORE
+      - DIAMOND_BLOCK
+      - LIGHT_BLUE_CONCRETE_SLAB
+  NETHER_GOLD_ORE:
+    name: "&6Nether Gold"
+    blocks:
+      - NETHER_GOLD_ORE
+      - NETHERRACK
+      - NETHER_GOLD_ORE
+      - GILDED_BLACKSTONE
+      - NETHER_BRICK_SLAB
+  NETHER_QUARTZ_ORE:
+    name: "&fNether Quartz"
+    blocks:
+      - NETHER_QUARTZ_ORE
+      - NETHERRACK
+      - NETHER_QUARTZ_ORE
+      - QUARTZ_BLOCK
+      - QUARTZ_SLAB
+  SULFUR:
+    name: "&eSulfur Deposit"
+    blocks:
+      - SULFUR
+      - SULFUR_BRICKS
+      - SULFUR
+      - POTENT_SULFUR
+      - SULFUR_BRICK_SLAB
+  CINNABAR:
+    name: "&4Cinnabar Deposit"
+    blocks:
+      - CINNABAR
+      - CINNABAR_BRICKS
+      - CINNABAR
+      - CHISELED_CINNABAR
+      - CINNABAR_BRICK_SLAB
+  ANCIENT_DEBRIS:
+    name: "&5Ancient Debris"
+    blocks:
+      - ANCIENT_DEBRIS
+      - BLACKSTONE
+      - ANCIENT_DEBRIS
+      - NETHERITE_BLOCK
+      - POLISHED_BLACKSTONE_BRICK_SLAB

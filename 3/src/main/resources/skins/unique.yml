@@ -1,0 +1,105 @@
+# Unique skin pack (bundled; written to skins/ the first time it is listed under skin_packs in config.yml).
+# Every skin uses the default cost_type SELF: it costs one of its own first block.
+# Block order: top cube, centre block (the real block at the lodestone spot), middle cube, core cube, slab.
+# Each skin's key is its middle block, so keys stay unique across packs.
+displayname: "&5Unique"
+description: "Odd one-offs: hives, geodes, libraries and more."
+icon: AMETHYST_BLOCK
+
+skins:
+  HONEYCOMB_BLOCK:
+    name: "&6Apiary"
+    blocks:
+      - HONEYCOMB_BLOCK
+      - HONEYCOMB_BLOCK
+      - HONEYCOMB_BLOCK
+      - HONEY_BLOCK
+      - BAMBOO_SLAB
+  AMETHYST_BLOCK:
+    name: "&dGeode"
+    blocks:
+      - AMETHYST_BLOCK
+      - SMOOTH_BASALT
+      - AMETHYST_BLOCK
+      - CALCITE
+      - PURPUR_SLAB
+  SCULK:
+    name: "&3Deep Dark"
+    blocks:
+      - SCULK
+      - POLISHED_DEEPSLATE
+      - SCULK
+      - SCULK_CATALYST
+      - COBBLED_DEEPSLATE_SLAB
+  PACKED_ICE:
+    name: "&bGlacier"
+    blocks:
+      - PACKED_ICE
+      - BLUE_ICE
+      - PACKED_ICE
+      - SNOW_BLOCK
+      - QUARTZ_SLAB
+  GLOWSTONE:
+    name: "&eHearthstone"
+    blocks:
+      - GLOWSTONE
+      - NETHER_BRICKS
+      - GLOWSTONE
+      - SHROOMLIGHT
+      - NETHER_BRICK_SLAB
+  PRISMARINE_BRICKS:
+    name: "&3Ocean Monument"
+    blocks:
+      - PRISMARINE_BRICKS
+      - DARK_PRISMARINE
+      - PRISMARINE_BRICKS
+      - SEA_LANTERN
+      - PRISMARINE_BRICK_SLAB
+  PURPUR_PILLAR:
+    name: "&5End City"
+    blocks:
+      - PURPUR_PILLAR
+      - END_STONE_BRICKS
+      - PURPUR_PILLAR
+      - CRYING_OBSIDIAN
+      - PURPUR_SLAB
+  MUD_BRICKS:
+    name: "&8Mud Hut"
+    blocks:
+      - MUD_BRICKS
+      - PACKED_MUD
+      - MUD_BRICKS
+      - MOSS_BLOCK
+      - MUD_BRICK_SLAB
+  BOOKSHELF:
+    name: "&9Arcane Library"
+    blocks:
+      - BOOKSHELF
+      - DEEPSLATE_BRICKS
+      - BOOKSHELF
+      - ENCHANTING_TABLE
+      - DEEPSLATE_BRICK_SLAB
+  PINK_CONCRETE:
+    name: "&dNeapolitan"
+    blocks:
+      - PINK_CONCRETE
+      - WHITE_CONCRETE
+      - PINK_CONCRETE
+      - BROWN_CONCRETE
+      - PINK_CONCRETE_SLAB
+  POPLAR_PLANKS:
+    name: "&6Dappled Forest"
+    blocks:
+      - POPLAR_PLANKS
+      - STRIPPED_POPLAR_LOG
+      - POPLAR_PLANKS
+      - YELLOW_POPLAR_LEAVES
+      - POPLAR_SLAB
+  OBSIDIAN:
+    name: "&5Obsidian Portal"
+    blocks:
+      - OBSIDIAN
+      - CRYING_OBSIDIAN
+      - OBSIDIAN
+      - RESPAWN_ANCHOR
+      - POLISHED_BLACKSTONE_SLAB

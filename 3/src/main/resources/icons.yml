@@ -1,0 +1,119 @@
+# =====================================
+# Waystone Warps menu icons
+# =====================================
+# The item shown for each button. Use a Minecraft item name such as DIAMOND or minecraft:diamond.
+# Bedrock buttons use the same keys, shown as the closest Bedrock image. Items without a Bedrock match
+# show no image. Anything missing or invalid here falls back to the built-in default.
+# Reload with /waystonewarps reload.
+#
+# Not listed here because they depend on what is being shown: the icon each waystone or group has been given,
+# the skin blocks, and player heads.
+# Keys starting with java. only exist in the Java menus, and keys starting with bedrock. only in the Bedrock forms.
+
+# -------------------------------------
+# Defaults
+# -------------------------------------
+# Used for waystones and groups that have not been given an icon.
+default.waystone_icon: LODESTONE
+default.group_icon: BOOKSHELF
+
+# -------------------------------------
+# Generic buttons (shared by many menus)
+# -------------------------------------
+generic.back: NETHER_STAR
+generic.close: NETHER_STAR
+generic.confirm: NETHER_STAR
+generic.yes: GREEN_CONCRETE
+generic.no: RED_CONCRETE
+generic.prev: SPECTRAL_ARROW
+generic.prev_disabled: ARROW
+generic.next: SPECTRAL_ARROW
+generic.next_disabled: ARROW
+generic.page: PAPER
+generic.info: PAPER
+generic.error: PAPER
+generic.border: BLACK_STAINED_GLASS_PANE
+generic.search: NAME_TAG
+generic.clear_search: MAGMA_CREAM
+
+# -------------------------------------
+# Teleport menu: browsing waystones
+# -------------------------------------
+user.browse.view_discovered: SUGAR
+user.browse.view_favourites: GLOWSTONE_DUST
+user.browse.view_owned: REDSTONE
+user.browse.filter_usable: BUCKET
+user.browse.filter_unusable: WATER_BUCKET
+user.browse.sort_favourites: HOPPER
+user.browse.sort_recent: CLOCK
+user.browse.sort_nearest: COMPASS
+user.browse.groups: BOOKSHELF
+user.browse.group_info: BOOKSHELF
+user.browse.manage_groups: WRITABLE_BOOK
+
+# Discovery notification mode (one button that cycles)
+user.notifications.all: BELL
+user.notifications.actionbar: BELL
+user.notifications.chat: BELL
+user.notifications.muted: BARRIER
+
+# -------------------------------------
+# Teleport menu: waystone options
+# -------------------------------------
+user.options.bind_compass: COMPASS
+user.options.no_compass: WIND_CHARGE
+user.options.favourite: COAL
+user.options.unfavourite: DIAMOND
+user.options.remove: FIRE_CHARGE
+user.options.cannot_remove: SNOWBALL
+
+# -------------------------------------
+# Configuration: waystone management menu
+# -------------------------------------
+config.access.public: REDSTONE_TORCH
+config.access.private: LEVER
+config.access.global: BEACON
+config.players.button: PLAYER_HEAD
+config.coowners.button: EMERALD
+config.rename: NAME_TAG
+config.group: BOOKSHELF
+config.move: PISTON
+config.notifications.on: BELL
+config.notifications.off: BELL
+
+# Configuration: player access menu
+config.players.view_discovered: SUGAR
+config.players.view_whitelisted: GLOWSTONE_DUST
+config.players.view_online: REDSTONE
+
+# Configuration: co-owners menu
+config.coowners.add: NAME_TAG
+
+# Configuration: group picker (groups show their own icon; only the 'no group' button is set here)
+config.group_picker.none: GRAY_CONCRETE
+
+# -------------------------------------
+# Administration: managing groups
+# -------------------------------------
+admin.groups.create: WRITABLE_BOOK
+
+# -------------------------------------
+# Java only: anvil menus
+# -------------------------------------
+java.anvil.warp_name: LODESTONE
+java.anvil.warp_search: LODESTONE
+java.anvil.skin_search: LODESTONE
+java.anvil.group_name: BOOKSHELF
+java.anvil.player_search: PLAYER_HEAD
+
+# -------------------------------------
+# Bedrock only: buttons with no Java equivalent
+# -------------------------------------
+bedrock.filters: SPYGLASS
+bedrock.teleport: ENDER_PEARL
+bedrock.favourites_list: DIAMOND
+bedrock.use_held_item: LODESTONE
+bedrock.player: PLAYER_HEAD
+bedrock.toggle: LEVER
+bedrock.revoke: BARRIER
+bedrock.remove: BARRIER

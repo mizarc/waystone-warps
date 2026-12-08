@@ -1,0 +1,173 @@
+name: WaystoneWarps
+version: 0.0.0-PLACEHOLDER
+api-version: '1.21'
+folia-supported: true
+main: dev.mizarc.waystonewarps.WaystoneWarps
+softdepend: [Towny, BlueMap, dynmap, squaremap, Pl3xMap, Geyser-Spigot, floodgate, Vault, Multiverse-Inventories, WorldGuard, PlaceholderAPI, Plan]
+libraries:
+  - org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0
+  - org.jetbrains.kotlin:kotlin-stdlib:2.3.0
+  - io.insert-koin:koin-core-jvm:4.1.1
+  - com.zaxxer:HikariCP:7.0.2
+  - me.xdrop:fuzzywuzzy:1.3.1
+permissions:
+  waystonewarps.command.warpmenu:
+    description: Allows access to the warp menu command
+    default: true
+
+  waystonewarps.warp_limit.*:
+    description: Warp limit permissions, for example waystonewarps.warp_limit.4 or waystonewarps.warp_limit.19
+    default: false
+
+  waystonewarps.bypass.*:
+    description: Full control of all waystones
+    default: op
+    children:
+      waystonewarps.bypass.access_control: true
+      waystonewarps.bypass.manage_players: true
+      waystonewarps.bypass.rename: true
+      waystonewarps.bypass.icon: true
+      waystonewarps.bypass.relocate: true
+      waystonewarps.bypass.open_menu: true
+      waystonewarps.bypass.break: true
+      waystonewarps.bypass.private_access: true
+      waystonewarps.bypass.cost: true
+      waystonewarps.bypass.region: true
+      waystonewarps.create: true
+
+  waystonewarps.create:
+    description: Allows creating waystone warps
+    default: true
+
+  waystonewarps.discover:
+    description: Allows discovering waystone warps
+    default: true
+
+  waystonewarps.bypass.access_control:
+    description: Can change any waystone to private or public
+    default: op
+
+  waystonewarps.bypass.manage_players:
+    description: Can manage whitelist on other waystones
+    default: op
+
+  waystonewarps.bypass.rename:
+    description: Can rename other waystones
+    default: op
+
+  waystonewarps.bypass.icon:
+    description: Can change other waystone icons
+    default: op
+
+  waystonewarps.bypass.relocate:
+    description: Can move any waystone
+    default: op
+
+  waystonewarps.bypass.open_menu:
+    description: Can open other players' waystone menus
+    default: op
+
+  waystonewarps.bypass.break:
+    description: Can break any waystone regardless of ownership
+    default: op
+
+  waystonewarps.bypass.private_access:
+    description: Can access private waystones without being whitelisted
+    default: op
+
+  waystonewarps.bypass.cost:
+    description: Can teleport without paying waystone costs
+    default: op
+
+  waystonewarps.bypass.region:
+    description: Ignores the WorldGuard waystone flags (waystone-create, waystone-use, waystone-discover)
+    default: op
+
+  waystonewarps.admin.global_warp:
+    description: Can set a waystone to global access level (visible and accessible to all players)
+    default: op
+
+  waystonewarps.admin.manage_groups:
+    description: Can create, rename, and delete warp groups
+    default: op
+
+  waystonewarps.admin.reload:
+    description: Can reload config.yml, icons.yml and the language files with /waystonewarps reload
+    default: op
+
+  waystonewarps.admin.update:
+    description: Can check for and download updates with /waystonewarps update, and is told when one is out
+    default: op
+
+  waystonewarps.admin.invalids.*:
+    description: Access to all invalid warp management commands
+    default: op
+    children:
+      waystonewarps.admin.invalids.list: true
+      waystonewarps.admin.invalids.remove: true
+      waystonewarps.admin.invalids.removeall: true
+
+  waystonewarps.admin.invalids.list:
+    description: Allows listing warps in invalid worlds
+    default: op
+
+  waystonewarps.admin.invalids.remove:
+    description: Allows removing warps from specific invalid worlds
+    default: op
+
+  waystonewarps.admin.invalids.removeall:
+    description: Allows removing all warps from all invalid worlds
+    default: op
+
+  waystonewarps.admin.waystones.*:
+    description: Access to all the admin waystone commands (list, near, tp, delete, transfer, log, trash, restore)
+    default: op
+    children:
+      waystonewarps.admin.waystones.list: true
+      waystonewarps.admin.waystones.teleport: true
+      waystonewarps.admin.waystones.delete: true
+      waystonewarps.admin.waystones.transfer: true
+      waystonewarps.admin.waystones.log: true
+      waystonewarps.admin.waystones.restore: true
+
+  waystonewarps.admin.waystones.list:
+    description: Allows listing waystones by owner or by what is near you
+    default: op
+
+  waystonewarps.admin.waystones.teleport:
+    description: Allows teleporting to any waystone by id, ignoring its lock, cost and cooldown
+    default: op
+
+  waystonewarps.admin.waystones.delete:
+    description: Allows deleting any waystone by id
+    default: op
+
+  waystonewarps.admin.waystones.transfer:
+    description: Allows giving any waystone to another player
+    default: op
+
+  waystonewarps.admin.waystones.log:
+    description: Allows reading the audit log of waystone changes
+    default: op
+
+  waystonewarps.admin.waystones.restore:
+    description: Allows listing the deleted waystones in the trash and restoring them
+    default: op
+
+  waystonewarps.teleport:
+    description: Allows teleportation to waystones
+    default: true
+
+  waystonewarps.teleport.pets:
+    description: Allows tame pets, leashed mobs and the mount being ridden to follow when teleporting (when teleport_pets is on)
+    default: true
+
+  waystonewarps.teleport.interworld:
+    description: Allows teleportation between different worlds
+    default: true
+
+  waystonewarps.teleport.interworldgroup:
+    description: Allows teleportation between different worlds of same world group
+    default: true
+
+
