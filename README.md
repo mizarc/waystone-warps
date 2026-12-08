@@ -2,19 +2,18 @@
 
 Changes added by this fork:
 - **Version Updates** - Updated for 26.2 - 26.3.
-- **Bluemap Integration** - Public waystones show up live as markers on bluemap, letting players have an organic way to seek waystones.
 - **Bedrock Support** - GeyserMC & Floodgate players can interact with waystones using built-in Bedrock menus.
-- **Folia Support** - Currently in beta--supported, but not extensively tested.
-- **Skin Packs** - More customization of waystone appearances, and easier skin creation/installation via skin packs.
-- **Balancing Options** - New optional features to rebalance waystones based on the experience you want to make.
-- **Co-owners** - Let trusted friends manage your waystones, even when you're away, with a built-in permissions system.
-- **Menu Customization** - Customization of all menu icons via icons.yml file.
-- **Bug fixes** - Quite a few bug fixes and exploit patches from the original.
-
-To be added next release:
-- **2D Map Integration** - Dynmap, squaremap, Pl3xMap are now support as well via the config!
-- **Update Checker** - Checks GitHub for new releases and downloads them for the next restart. `/ww update` checks on demand.
-- **Admin Tools** - Audit logs, admin commands, and a custom menu to help admins manage.
+- **Web Map Support** - Waystones show up live on BlueMap, Dynmap, squaremap and Pl3xMap, letting players find them organically.
+- **Extensive Integration** - Has PlaceholderAPI, Plan and WorldGuard integration, alongside supporting the maps above.
+- **Admin Tools** - Admin menu and commands, audit log, a trash with restore, inactive owner cleanup and usage statistics.
+- **Update Checker** - Checks GitHub for new releases, downloads them and installs on the next restart. Set `update.download: false` to only notify admins.
+- **Co-owners** - Let trusted friends manage your waystones with a built-in permissions system, or hand a waystone over to them.
+- **External Database Support** - Optional MySQL / MariaDB storage next to SQLite.
+- **Skin Packs** - Many more waystone customizations by default, and a new system to make creating & sharing new skins easier.
+- **Balancing Options** - Optional teleport costs, waystone limits and other ways to shape the experience.
+- **Menu Customization** - Customize every menu icon via the icons.yml file.
+- **Folia Support** - Currently in beta support, not extensively tested.
+- **Bug Fixes & Stability** - Bug and exploit fixes from the original, and performance optimizations, even at scale.
 
 Many thanks to the original plugin creator, Mizarc.
 
@@ -30,13 +29,13 @@ Here are some of the cool features you can expect from the original plugin:
 
 Download the latest release (.jar file) from the releases tab and place it in your server's plugins folder. 
 
-For additional functionality such as per player/rank permissions and warp limits, you must install [Vault](https://www.spigotmc.org/resources/vault.34315/) as well as a compatible permission and chat metadata provider. [LuckPerms](https://luckperms.net/) is a recommended plugin for handling both. [GeyserMC](https://geysermc.org/) is also highly recommended for bedrock players.
+These plugins are optional. Each one switches on by itself when it's installed:
+- [Vault](https://www.spigotmc.org/resources/vault.34315/) with a permissions plugin such as LuckPerms: per-player and per-rank limits, timers and costs, plus money costs.
+- [GeyserMC](https://geysermc.org/): menus for Bedrock players.
+- [Multiverse-Inventories](https://mvplugins.org/inventories/): limits cross-world teleports to world groups.
+- [BlueMap](https://bluemap.bluecolored.de/), [Dynmap](https://www.spigotmc.org/resources/dynmap%C2%AE.274/), [squaremap](https://github.com/jpenilla/squaremap), [Pl3xMap](https://github.com/granny/Pl3xMap), [PlaceholderAPI](https://www.spigotmc.org/resources/placeholderapi.6245/), [Plan](https://www.playeranalytics.net/), [WorldGuard](https://enginehub.org/worldguard) and [Towny](https://github.com/TownyAdvanced/Towny): see Integrations.
 
-Additionally cross-world warps can be limited to world groups if [Multiverse-Inventories](https://mvplugins.org/inventories/) is installed.
-
-Every link to another plugin (Vault, Towny, Multiverse-Inventories, Geyser/Floodgate and the BlueMap, Dynmap, squaremap and Pl3xMap web maps) has its options in one place: the `integrations:` section of `config.yml`. An integration is used when its plugin is installed and does nothing when it isn't; set `enabled: false` to switch one off. Servers upgrading from 1.8.0 are moved over automatically (the old file is kept as `config.yml.backup-v19`).
-
-**Upgrading:** back up `storage.sqlite` (and your MySQL database, if you use one) before the first start of a new version. The database is now at schema 13 (a new table, `warp_player_usage`, is added on first start; it is safe to run twice). See [CHANGELOG.md](CHANGELOG.md) for details.
+**Upgrading:** SQLite databases are backed up automatically if the plugin is upgraded. MySQL users are recommended to back up their databases before upgrade, just to be safe. This plugin tends to update database schemas whenever a new feature is added.
 
 ## Getting Started
 
@@ -53,14 +52,14 @@ Every plugin below is optional. A link is used when its plugin is installed and 
 
 | Plugin | What it does | Config switch | Notes |
 |--------|--------------|---------------|-------|
-| BlueMap, Dynmap, squaremap, Pl3xMap | Shows waystones as markers in a "Waystones" layer on the web map. | `integrations.maps.bluemap`, `.dynmap`, `.squaremap`, `.pl3xmap` (each has `enabled`) | Private waystones stay hidden by default. Layer name, icon and which access levels show are set per map. |
-| WorldGuard | Region flags `waystone-use`, `waystone-create` and `waystone-discover`. | `integrations.worldguard.enabled` | All allowed unless a region sets a flag to deny, for example `/rg flag <region> waystone-use deny`. Players with `waystonewarps.bypass.region` ignore the flags. The flags are registered at startup. |
-| Vault | Money costs and chat metadata. | `integrations.vault.enabled` | |
-| Towny | Travel between waystones in the same town is free. | `integrations.towny.enabled` | |
-| Multiverse-Inventories | Limits cross-world waystones to world groups. | `integrations.multiverse_inventories.enabled` | |
-| PlaceholderAPI | Adds `%waystones_owned%`, `%waystones_limit%`, `%waystones_owned_remaining%`, `%waystones_discovered%`, `%waystones_teleports%`, `%waystones_total%`, `%waystones_total_teleports%` and `%waystones_most_used%` for other plugins. | `integrations.placeholderapi.enabled` and `integrations.placeholderapi.parse_messages` | With `parse_messages` on, the same `%waystones_*%` placeholders also work in this plugin's own messages (language files, skin text), even without PlaceholderAPI installed. Holograms and console messages get none. Text typed by players is never parsed. |
-| Plan | Adds a "Waystones" tab with per-player and server data. | `integrations.plan.enabled` | The top lists show PUBLIC and GLOBAL waystones only. |
-| Geyser / Floodgate | Bedrock players get touch-friendly forms instead of chest menus. | `integrations.bedrock.forms_enabled` | Floodgate is optional. |
+| [BlueMap](https://bluemap.bluecolored.de/), [Dynmap](https://www.spigotmc.org/resources/dynmap%C2%AE.274/), [squaremap](https://github.com/jpenilla/squaremap), [Pl3xMap](https://github.com/granny/Pl3xMap) | Shows waystones as markers in a "Waystones" layer on the web map. | `integrations.maps.bluemap`, `.dynmap`, `.squaremap`, `.pl3xmap` (each has `enabled`) | Private waystones stay hidden by default. Layer name, icon and which access levels show are set per map. |
+| [WorldGuard](https://enginehub.org/worldguard) | Region flags `waystone-use`, `waystone-create` and `waystone-discover`. | `integrations.worldguard.enabled` | All allowed unless a region sets a flag to deny, for example `/rg flag <region> waystone-use deny`. Players with `waystonewarps.bypass.region` ignore the flags. The flags are registered at startup. |
+| [Vault](https://www.spigotmc.org/resources/vault.34315/) | Money costs and chat metadata. | `integrations.vault.enabled` | |
+| [Towny](https://github.com/TownyAdvanced/Towny) | Travel between waystones in the same town is free. | `integrations.towny.enabled` | |
+| [Multiverse-Inventories](https://mvplugins.org/inventories/) | Limits cross-world waystones to world groups. | `integrations.multiverse_inventories.enabled` | |
+| [PlaceholderAPI](https://www.spigotmc.org/resources/placeholderapi.6245/) | Adds `%waystones_owned%`, `%waystones_limit%`, `%waystones_owned_remaining%`, `%waystones_discovered%`, `%waystones_teleports%`, `%waystones_total%`, `%waystones_total_teleports%` and `%waystones_most_used%` for other plugins. | `integrations.placeholderapi.enabled` and `integrations.placeholderapi.parse_messages` | With `parse_messages` on, the same `%waystones_*%` placeholders also work in this plugin's own messages (language files, skin text), even without PlaceholderAPI installed. Holograms and console messages get none. Text typed by players is never parsed. |
+| [Plan](https://www.playeranalytics.net/) | Adds a "Waystones" tab with per-player and server data. | `integrations.plan.enabled` | The top lists show PUBLIC and GLOBAL waystones only. |
+| [GeyserMC](https://geysermc.org/) / Floodgate | Bedrock players get touch-friendly forms instead of chest menus. | `integrations.bedrock.forms_enabled` | Floodgate is optional. |
 
 ## Permissions
 
@@ -76,12 +75,14 @@ Every plugin below is optional. A link is used when its plugin is installed and 
 | `waystonewarps.bypass.break`             | Allows breaking any waystone regardless of ownership. |
 | `waystonewarps.bypass.private_access`    | Allows access to private waystones without being whitelisted. |
 | `waystonewarps.bypass.cost`              | Allows teleporting without paying waystone costs. |
+| `waystonewarps.bypass.region`            | Allows ignoring the WorldGuard waystone flags. |
 | `waystonewarps.admin.invalids.list`      | Allows usage of the list command. |
 | `waystonewarps.admin.invalids.remove`    | Allows usage of remove command. |
 | `waystonewarps.admin.invalids.removeall` | Allows usage of removeall command. |
 | `waystonewarps.admin.global_warp`        | Allows setting a waystone to global access level. |
 | `waystonewarps.admin.manage_groups`      | Allows managing global warp groups. |
 | `waystonewarps.admin.reload`             | Allows usage of reload command. |
+| `waystonewarps.admin.update`             | Allows `/ww update` and tells the player about new releases when they join. |
 | `waystonewarps.admin.waystones.list`     | Allows `/ww waystones list`, `near`, `inactive`, `status` and `menu` (the admin waystone menu, which also needs the nodes below for its buttons). |
 | `waystonewarps.admin.waystones.teleport` | Allows `/ww waystones tp` and the Teleport button of the admin menu. |
 | `waystonewarps.admin.waystones.transfer` | Allows `/ww waystones transfer` and the Transfer button of the admin menu. |
@@ -91,6 +92,7 @@ Every plugin below is optional. A link is used when its plugin is installed and 
 | `waystonewarps.teleport`                 | Allows teleportation |
 | `waystonewarps.teleport.interworld`      | Allows teleportation between different worlds (given to everyone by default; deny it to keep players in their own world) |
 | `waystonewarps.teleport.interworldgroup` | Allows teleportation between different worlds of same world group (requires [Multiverse-Inventories](https://mvplugins.org/inventories/); given to everyone by default) |
+| `waystonewarps.teleport.pets`            | Allows tame pets, leashed mobs and the mount being ridden to follow a teleport (when `teleport_pets` is on; given to everyone by default) |
 | `waystonewarps.create`                   | Allow the creation of warps |
 | `waystonewarps.discover`                 | Allow the discovery of warps |
 
@@ -160,7 +162,7 @@ The compiled .jar binary can be found in the `build/libs` folder.
 
 ## Disclosures
 
-This fork is AI assisted, but comes with strensive cross-checking to prevent any potential problems in production.
+This fork is AI assisted, but comes with extensive cross-checking and **over 1,000 unit tests** to help prevent even minor bugs in production.
 
 This plugin sends anonymous usage numbers to [bStats](https://bstats.org/plugin/bukkit/Waystones/35925) (plugin id 35925): database type, language, which integrations are active, whether Bedrock forms are active and how many waystones exist. No player data is sent. Switch it off with `metrics.enabled: false` in `config.yml`, or for every plugin at once in `plugins/bStats/config.yml`. A restart is needed to apply the change.
 
