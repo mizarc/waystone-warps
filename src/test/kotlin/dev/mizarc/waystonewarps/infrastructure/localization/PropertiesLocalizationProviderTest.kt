@@ -3,6 +3,9 @@ package dev.mizarc.waystonewarps.infrastructure.localization
 import dev.mizarc.waystonewarps.application.TestConfig
 import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.PlayerLocaleService
+import dev.mizarc.waystonewarps.interaction.localization.ExternalPlaceholders
+import dev.mizarc.waystonewarps.interaction.localization.MessageTemplateResolver
+import dev.mizarc.waystonewarps.interaction.localization.TemplateResolver
 import java.io.File
 import java.nio.file.Files
 import java.util.UUID
@@ -124,5 +127,48 @@ class PropertiesLocalizationProviderTest {
         write("defaults", "zh_cn", "a=传送点 {0}")
         playerLocale = "zh_cn"
         assertEquals("传送点 家", provider().get(player, "a", "家"))
+    }
+
+    private fun withResolver(online: Boolean = true): PropertiesLocalizationProvider {
+        val values = mapOf("v" to "it's {x}", "server_ip" to "1.2.3.4")
+        return provider().also {
+            it.templateResolver = MessageTemplateResolver(
+                own = null,
+                external = ExternalPlaceholders { _, token -> values[token] },
+                isOnline = { online }
+            )
+        }
+    }
+
+    @Test
+    fun placeholderValuesAreShownLiterallyWithAndWithoutArgs() {
+        write("defaults", "en", "plain=Value: %v%", "args=Value: %v% for {0}", "quote=Don''t %v% {0}")
+        val p = withResolver()
+        assertEquals("Value: it's {x}", p.get(player, "plain"))
+        assertEquals("Value: it's {x} for Sam", p.get(player, "args", "Sam"))
+        assertEquals("Don't it's {x} Sam", p.get(player, "quote", "Sam"))
+    }
+
+    @Test
+    fun aPlayerTypedArgumentIsNeverParsedAsAPlaceholder() {
+        write("defaults", "en", "tp=Teleported to {0} (%server_ip%)")
+        assertEquals("Teleported to %server_ip% (1.2.3.4)", withResolver().get(player, "tp", "%server_ip%"))
+    }
+
+    @Test
+    fun noResolverOfflinePlayerAndConsoleKeepTheOldBehaviour() {
+        write("defaults", "en", "a=Value: %v% {0}", "b=No percent {0}")
+        assertEquals("Value: %v% Sam", provider().get(player, "a", "Sam"))
+        assertEquals("Value: %v% Sam", withResolver(online = false).get(player, "a", "Sam"))
+        assertEquals("Value: %v% Sam", withResolver().getConsole("a", "Sam"))
+        assertEquals("No percent Sam", withResolver().get(player, "b", "Sam"))
+    }
+
+    @Test
+    fun aResolverThatThrowsFallsBackToTheRawMessage() {
+        write("defaults", "en", "a=Value: %v% {0}")
+        val p = provider()
+        p.templateResolver = TemplateResolver { _, _, _ -> error("boom") }
+        assertEquals("Value: %v% Sam", p.get(player, "a", "Sam"))
     }
 }

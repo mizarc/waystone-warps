@@ -97,7 +97,7 @@ class ServerStatusServiceTest {
         snapshot = service.snapshot()
         assertEquals(2, snapshot.usageWarpRows, "the waystone counted for the first time has a counter now")
         assertEquals(1, snapshot.usagePlayerRows)
-        assertEquals(2, snapshot.usageUnsaved, "one waystone counter and one player counter changed")
+        assertEquals(3, snapshot.usageUnsaved, "one waystone, one player and one player-at-waystone counter changed")
 
         usage.flush()
         assertEquals(0, service.snapshot().usageUnsaved)

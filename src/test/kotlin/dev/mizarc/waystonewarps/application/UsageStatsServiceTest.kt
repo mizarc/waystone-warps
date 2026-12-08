@@ -21,6 +21,8 @@ class UsageStatsServiceTest {
         val players = LinkedHashMap<UUID, UsageCount>()
         val savedWarps = mutableListOf<Pair<UUID, UsageCount>>()
         val savedPlayers = mutableListOf<Pair<UUID, UsageCount>>()
+        val pairs = LinkedHashMap<Pair<UUID, UUID>, Long>()
+        val savedPairs = mutableListOf<Triple<UUID, UUID, Long>>()
         var loads = 0
         var failLoad = false
         var failNextWarpSave = false
@@ -46,6 +48,17 @@ class UsageStatsServiceTest {
             savedWarps += warpId to usage
             warps[warpId] = usage
             duringNextWarpSave?.let { hook -> duringNextWarpSave = null; hook() }
+        }
+
+        override fun loadWarpPlayerUsage(): Map<Pair<UUID, UUID>, Long> {
+            loads++
+            if (failLoad) throw IllegalStateException("unreadable row")
+            return pairs.toMap()
+        }
+
+        override fun saveWarpPlayerUsage(playerId: UUID, warpId: UUID, teleports: Long) {
+            savedPairs += Triple(playerId, warpId, teleports)
+            pairs[playerId to warpId] = teleports
         }
 
         override fun savePlayerUsage(playerId: UUID, usage: UsageCount) {
@@ -101,7 +114,7 @@ class UsageStatsServiceTest {
         stats.record(warp, player, at(5_000))
         stats.record(warp, player, at(6_000))
 
-        assertEquals(2, stats.flush())
+        assertEquals(3, stats.flush())
         assertEquals(listOf(warp to UsageCount(7, 6_000)), repo.savedWarps)
         assertEquals(listOf(player to UsageCount(42, 6_000)), repo.savedPlayers)
     }
@@ -110,8 +123,8 @@ class UsageStatsServiceTest {
     fun savingTwiceInARowSavesNothingTheSecondTime() {
         val stats = service()
         stats.record(warp, player, at(5_000))
-        assertEquals(2, stats.dirtyCount())
-        assertEquals(2, stats.flush())
+        assertEquals(3, stats.dirtyCount())
+        assertEquals(3, stats.flush())
         assertEquals(0, stats.dirtyCount())
         assertEquals(0, stats.flush())
         assertEquals(1, repo.savedWarps.size)
@@ -125,7 +138,7 @@ class UsageStatsServiceTest {
 
         stats.flush()
         assertEquals(1, repo.savedWarps.single().second.teleports, "the first save held the total as it was taken")
-        assertEquals(2, stats.dirtyCount(), "the new teleport marks both counters changed again")
+        assertEquals(3, stats.dirtyCount(), "the new teleport marks all three counters changed again")
 
         stats.flush()
         assertEquals(2, repo.savedWarps.last().second.teleports)
@@ -138,7 +151,7 @@ class UsageStatsServiceTest {
         stats.record(warp, player, at(5_000))
         repo.failNextWarpSave = true
 
-        assertEquals(1, stats.flush(), "only the player counter was saved")
+        assertEquals(2, stats.flush(), "only the waystone counter failed")
         assertTrue(repo.savedWarps.isEmpty())
         assertEquals(1, stats.dirtyCount())
 
@@ -154,7 +167,7 @@ class UsageStatsServiceTest {
         stats.record(warp, player, at(5_000))
         millis += 9_999
         assertNull(stats.takeChangesIfDue(), "saved too recently")
-        assertEquals(2, stats.dirtyCount())
+        assertEquals(3, stats.dirtyCount())
 
         millis += 1
         val snapshot = assertNotNull(stats.takeChangesIfDue())
@@ -175,7 +188,7 @@ class UsageStatsServiceTest {
         // A stale value in the database, as an out-of-order save could leave
         repo.warps[warp] = UsageCount(0, 0)
 
-        assertEquals(2, stats.flushAll())
+        assertEquals(3, stats.flushAll())
         assertEquals(listOf(warp to UsageCount(1, 5_000)), repo.savedWarps)
         assertEquals(0, stats.dirtyCount())
     }
@@ -233,6 +246,46 @@ class UsageStatsServiceTest {
         assertEquals(0, stats.flush())
         assertEquals(0, stats.flushAll())
         assertTrue(repo.savedWarps.isEmpty(), "a smaller total must never be saved over the stored one")
+    }
+
+    @Test
+    fun eachPlayerAndWaystonePairIsCountedSeparately() {
+        val other = UUID.randomUUID(); val warp2 = UUID.randomUUID()
+        val stats = service()
+        stats.record(warp, player, at(1_000)); stats.record(warp, player, at(2_000))
+        stats.record(warp, other, at(3_000)); stats.record(warp2, player, at(4_000))
+
+        assertEquals(2, stats.playerWarpTeleports(player, warp))
+        assertEquals(1, stats.playerWarpTeleports(other, warp))
+        assertEquals(1, stats.playerWarpTeleports(player, warp2))
+        assertEquals(0, stats.playerWarpTeleports(other, warp2))
+    }
+
+    @Test
+    fun pairTotalsAreSavedAbsoluteOnceAndContinueAfterAReload() {
+        repo.pairs[player to warp] = 5_000_000_000L
+        val stats = service()
+        stats.record(warp, player, at(1_000))
+        assertEquals(5_000_000_001L, stats.playerWarpTeleports(player, warp))
+
+        stats.flush()
+        assertEquals(listOf(Triple(player, warp, 5_000_000_001L)), repo.savedPairs)
+        assertEquals(0, stats.flush(), "a second save with no change saves nothing")
+        assertEquals(1, repo.savedPairs.size)
+
+        val reloaded = service()
+        reloaded.record(warp, player, at(2_000))
+        assertEquals(5_000_000_002L, reloaded.playerWarpTeleports(player, warp))
+    }
+
+    @Test
+    fun withTheOptionOffPairsAreZeroAndNeverSaved() {
+        repo.pairs[player to warp] = 9
+        val stats = service(enabled = false)
+        stats.record(warp, player, at(1_000))
+        assertEquals(0, stats.playerWarpTeleports(player, warp))
+        assertEquals(0, stats.flushAll())
+        assertTrue(repo.savedPairs.isEmpty())
     }
 
     @Test

@@ -135,7 +135,8 @@ class ConfigDefaultsTest {
     @Test
     fun theOtherIntegrationsAreOnByDefault() {
         assertEquals("true", integrationValue("bedrock", "forms_enabled"))
-        for (name in listOf("vault", "towny", "multiverse_inventories", "worldguard")) assertEquals("true", integrationValue(name, "enabled"), name)
+        for (name in listOf("vault", "towny", "multiverse_inventories", "worldguard", "placeholderapi", "plan")) assertEquals("true", integrationValue(name, "enabled"), name)
+        assertEquals("true", integrationValue("placeholderapi", "parse_messages"))
     }
 
     @Test
@@ -143,7 +144,7 @@ class ConfigDefaultsTest {
         for (old in listOf("bluemap", "dynmap", "squaremap", "pl3xmap", "bedrock")) {
             assertTrue(lines.none { it == "$old:" }, "$old: should live under integrations: now")
         }
-        assertEquals(22, top("config_version").toInt())
+        assertEquals(23, top("config_version").toInt())
     }
 
     // 1.6.0 menu click limit
