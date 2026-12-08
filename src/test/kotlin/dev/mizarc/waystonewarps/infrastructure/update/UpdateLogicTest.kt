@@ -115,4 +115,28 @@ class UpdateLogicTest {
         assertEquals("Other-1.0.jar", ReleaseParser.pickJar(two, "other-1.0.JAR")?.name)
         assertNull(ReleaseParser.pickJar(listOf(ReleaseAsset("notes.txt", "https://github.com/c", 1, null)), "Waystones.jar"))
     }
+
+    @Test
+    fun theJarNameKeepsTheOwnersNamingAndOnlySwapsTheVersion() {
+        fun rename(file: String, version: String = "1.9.1") = JarName.renamed(file, "Waystones", version)
+        assertEquals("Waystones-1.9.1.jar", rename("Waystones-1.9.0.jar"))
+        assertEquals("Extras-Waystones-1.9.1-coolplugin.jar", rename("Extras-Waystones-1.9.0-coolplugin.jar"))
+        assertEquals("waystones-v1.9.1.jar", rename("waystones-v1.8.0.jar"))
+        assertEquals("Waystones_1.9.1_x.jar", rename("Waystones_1.9.0_x.jar"))
+        assertEquals("Waystones-1.9.1.jar", rename("Waystones-1.9.0-pre1.jar"))
+        assertEquals("Waystones-1.9.1-prefix.jar", rename("Waystones-1.9.0-prefix.jar"))
+        assertEquals("Waystones-1.10.0-beta.2.jar", rename("Waystones-1.9.0.jar", "1.10.0-beta.2"))
+    }
+
+    @Test
+    fun theJarNameIsLeftAloneWhenThereIsNothingToSwap() {
+        assertNull(JarName.renamed("Waystones-1.9.1.jar", "Waystones", "1.9.1"))
+        assertNull(JarName.renamed("Waystones.jar", "Waystones", "1.9.1"))
+        assertNull(JarName.renamed("Other-1.0.jar", "Waystones", "1.9.1"))
+        assertNull(JarName.renamed("Waystones-1.9.0.txt", "Waystones", "1.9.1"))
+        assertNull(JarName.renamed("Waystones-1.9.0abc.jar", "Waystones", "1.9.1"))
+        assertNull(JarName.renamed("Waystones-1.9.0.jar", "Waystones", "0.0.0"))
+        assertNull(JarName.renamed("Waystones-1.9.0.jar", "Waystones", "latest"))
+        assertNull(JarName.renamed("Waystones-1.9.0.jar", "Waystones", "1.9.1/../x"))
+    }
 }

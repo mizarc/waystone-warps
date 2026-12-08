@@ -144,7 +144,7 @@ class ConfigDefaultsTest {
         for (old in listOf("bluemap", "dynmap", "squaremap", "pl3xmap", "bedrock")) {
             assertTrue(lines.none { it == "$old:" }, "$old: should live under integrations: now")
         }
-        assertEquals(24, top("config_version").toInt())
+        assertEquals(25, top("config_version").toInt())
     }
 
     // 1.6.0 menu click limit
@@ -234,6 +234,7 @@ class ConfigDefaultsTest {
     fun theUpdateCheckerDownloadsNewVersionsByDefault() {
         assertEquals("true", nested("update", "enabled"))
         assertEquals("true", nested("update", "download"))
+        assertEquals("true", nested("update", "rename_jar"))
     }
 
     @Test

@@ -62,6 +62,10 @@ class UpdateChecker(
     private val download = plugin.config.getBoolean("update.download", true)
     private val everyHours = plugin.config.getInt("update.check_hours", 12).coerceIn(1, 168)
     private val notifyAdmins = plugin.config.getBoolean("update.notify_admins", true)
+    private val renameJar = plugin.config.getBoolean("update.rename_jar", true)
+
+    /** The plugin's jar as it is named NOW (it changes when [renameJarToVersion] renames it). */
+    @Volatile private var jarFile: File = plugin.jarFile
 
     private val http: HttpClient = HttpClient.newBuilder()
         .followRedirects(HttpClient.Redirect.NORMAL)
@@ -73,6 +77,29 @@ class UpdateChecker(
     private var announcedTag: String? = null
     @Volatile private var lastFailure: String? = null
     private var task: ScheduledTask? = null
+
+    /**
+     * After an update the jar keeps its old file name (the update folder needs it). On the first start of the new
+     * version this renames it to carry the new version number, keeping the rest of the owner's file name (see
+     * [JarName]). Skipped when `update.rename_jar` is false, when a file of that name exists, or when an update is
+     * waiting in the update folder under the old name. Servers that lock a running jar (Windows) just keep the old
+     * name. Never throws.
+     */
+    fun renameJarToVersion() {
+        if (!renameJar) return
+        try {
+            val current = jarFile
+            val newName = JarName.renamed(current.name, plugin.name, plugin.pluginMeta.version) ?: return
+            val target = File(current.absoluteFile.parentFile ?: return, newName)
+            if (target.exists() || File(Bukkit.getUpdateFolderFile(), current.name).exists()) return
+            Files.move(current.toPath(), target.toPath())
+            jarFile = target
+            plugin.logger.info("Renamed the plugin file ${current.name} to $newName to match the version " +
+                "(update.rename_jar: false turns this off).")
+        } catch (e: Throwable) {
+            plugin.logger.fine("The plugin file could not be renamed: ${e.message}")
+        }
+    }
 
     /** Starts the periodic check and the join notice. Does nothing when `update.enabled` is false. */
     fun enable() {
@@ -169,7 +196,7 @@ class UpdateChecker(
 
     /** Downloads the release jar into the update folder. Returns null on success, or what went wrong. */
     private fun stage(release: ReleaseInfo): String? {
-        val jarName = plugin.jarFile.name
+        val jarName = jarFile.name
         val asset = ReleaseParser.pickJar(release.assets, jarName) ?: return "the release has no .jar file"
         if (!GitHubLink.isTrustedDownload(asset.url)) return "the download address is not on GitHub"
         if (asset.size > MAX_BYTES) return "the file is too large"

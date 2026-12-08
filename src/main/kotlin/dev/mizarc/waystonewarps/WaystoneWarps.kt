@@ -609,7 +609,7 @@ class WaystoneWarps: JavaPlugin() {
 
     private fun initialiseUpdateChecker() {
         updateChecker = try {
-            UpdateChecker(this, localizationProvider).also { it.enable() }
+            UpdateChecker(this, localizationProvider).also { it.renameJarToVersion(); it.enable() }
         } catch (e: Throwable) {
             logger.warning("The update checker could not start: ${e.message}")
             null

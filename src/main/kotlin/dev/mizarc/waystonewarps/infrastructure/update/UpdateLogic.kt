@@ -114,3 +114,29 @@ object ReleaseParser {
             ?: jars.firstOrNull { it.name.contains("waystone", ignoreCase = true) }
     }
 }
+
+/**
+ * Keeps the jar's file name in step with the plugin's version after an update. The update folder has to use the OLD
+ * file name (the server only replaces a jar of the same name), so after the first start of a new version the file still
+ * says the old version. Only the version number that follows the plugin name is swapped; everything else in the name
+ * (a prefix, a suffix, the separator, a `v`) stays as the owner wrote it.
+ */
+object JarName {
+    private val SAFE = Regex("[A-Za-z0-9._+-]+")
+
+    /** The new file name, or null when there is nothing to change (no version in the name, already current, odd input). */
+    fun renamed(fileName: String, pluginName: String, version: String): String? {
+        if (!fileName.endsWith(".jar", ignoreCase = true) || pluginName.isBlank()) return null
+        val numbers = ReleaseVersion.parse(version) ?: return null
+        if (numbers.all { it == 0 } || !SAFE.matches(version)) return null
+        val pattern = Regex(
+            "(${Regex.escape(pluginName)}[-_ ]?[vV]?)" +
+                "(\\d+(?:\\.\\d+)+(?:-(?:pre|rc|beta|alpha|snapshot)\\.?\\d+)?)" +
+                "(?![A-Za-z0-9]|\\.\\d)",
+            RegexOption.IGNORE_CASE
+        )
+        val found = pattern.find(fileName)?.groups?.get(2) ?: return null
+        if (found.value == version) return null
+        return fileName.replaceRange(found.range, version)
+    }
+}

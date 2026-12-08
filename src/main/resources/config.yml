@@ -2,7 +2,7 @@
 # Menu icons are in icons.yml. To change any text, copy a file from lang/defaults to lang/overrides.
 
 # Used to update this file between versions. Leave it alone.
-config_version: 24
+config_version: 25
 
 # Language file to use: EN or ZH_CN.
 plugin_language: EN
@@ -16,6 +16,10 @@ update:
   url: "https://github.com/storgephobia/waystones/releases"
   # Download new versions on their own (they install on the next restart). false just tells admins.
   download: true
+  # After an update, rename the plugin file so its version matches (Waystones-1.9.0.jar becomes Waystones-1.9.1.jar).
+  # Only the version number after the plugin name changes; the rest of your file name stays. Servers that lock
+  # running jars (Windows) keep the old name.
+  rename_jar: true
   # Hours between checks, 1 to 168.
   check_hours: 12
   # Tell players with waystonewarps.admin.update when they join.
