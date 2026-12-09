@@ -12,18 +12,29 @@ on:
 
 jobs:
   build:
+    name: tests / ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: mysql-8.4, image: 'mysql:8.4', driver: MYSQL, health: 'mysqladmin ping -h 127.0.0.1 -uroot -proot' }
+          - { name: mysql-8.0, image: 'mysql:8.0', driver: MYSQL, health: 'mysqladmin ping -h 127.0.0.1 -uroot -proot' }
+          - { name: mariadb-10.11, image: 'mariadb:10.11', driver: MARIADB, health: 'healthcheck.sh --connect --innodb_initialized' }
+          - { name: mariadb-11.4, image: 'mariadb:11.4', driver: MARIADB, health: 'healthcheck.sh --connect --innodb_initialized' }
 
     services:
       mysql:
-        image: mysql:8.4
+        image: ${{ matrix.image }}
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: waystones_test
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: waystones_test
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-cmd="${{ matrix.health }}"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -50,11 +61,27 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WW_TEST_MYSQL_HOST: 127.0.0.1
           WW_TEST_MYSQL_PASSWORD: root
+          WW_TEST_MYSQL_DRIVER: ${{ matrix.driver }}
         run: ./gradlew test
+
+      - name: Coverage line
+        if: always() && matrix.name == 'mysql-8.4'
+        run: |
+          X=build/reports/jacoco/test/jacocoTestReport.xml
+          [ -f "$X" ] && python3 - "$X" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import re, sys
+          t = open(sys.argv[1], errors="ignore").read()
+          m = re.findall(r'<counter type="LINE" missed="(\d+)" covered="(\d+)"/>\s*</report>', t)
+          if m:
+              miss, cov = map(int, m[-1]); print("Line coverage (all classes, the CI minimum only counts domain + application): %.1f%% (%d of %d lines)" % (100 * cov / (miss + cov), cov, miss + cov))
+          PY
+          true
 
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-report
-          path: build/reports/tests/test
+          name: test-report-${{ matrix.name }}
+          path: |
+            build/reports/tests/test
+            build/reports/jacoco/test

@@ -1,8 +1,9 @@
 name: Release (draft)
 
+# Manual only: Actions > Release (draft) > Run workflow, pick the branch (normally main). It creates a DRAFT release
+# for the version in gradle.properties; you publish it yourself on the Releases page. No tag push triggers it.
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 
 jobs:
   release:
@@ -21,17 +22,24 @@ jobs:
       - name: Build
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
         run: ./gradlew shadowJar
-      - name: Tag, gradle.properties, plugin.yml in the jar and CHANGELOG must agree
+      - name: gradle.properties, plugin.yml in the jar and CHANGELOG must agree
+        id: ver
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
           PROP=$(sed -n 's/^projectVersion=//p' gradle.properties)
           JAR=$(ls build/libs/Waystones-*.jar | head -1)
           INJAR=$(unzip -p "$JAR" plugin.yml | sed -n 's/^version: *//p')
           LOG=$(grep -m1 -oP '^## \[\K[0-9][^\]]*' CHANGELOG.md)   # newest numbered section (Unreleased has no digit)
-          echo "tag=$TAG gradle.properties=$PROP jar=$INJAR changelog=$LOG"
-          [ "$TAG" = "$PROP" ] && [ "$PROP" = "$INJAR" ] && [ "$INJAR" = "$LOG" ] || { echo "::error::version mismatch"; exit 1; }
+          echo "gradle.properties=$PROP jar=$INJAR changelog=$LOG"
+          [ "$PROP" = "$INJAR" ] && [ "$INJAR" = "$LOG" ] || { echo "::error::version mismatch"; exit 1; }
+          echo "tag=v$PROP" >> "$GITHUB_OUTPUT"
       - name: Jar sanity checks
         run: bash ci/jar_sanity.sh "$(ls build/libs/Waystones-*.jar | head -1)"
+      - name: Refuse to overwrite an existing release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          if gh release view "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
+            echo "::error::release ${{ steps.ver.outputs.tag }} already exists: bump projectVersion first"; exit 1
+          fi
       - name: Draft release with the jar (GitHub adds the SHA-256 the update checker needs)
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "$GITHUB_REF_NAME" build/libs/Waystones-*.jar --draft --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "${{ steps.ver.outputs.tag }}" build/libs/Waystones-*.jar --draft --target "$GITHUB_SHA" --title "${{ steps.ver.outputs.tag }}" --generate-notes

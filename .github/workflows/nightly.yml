@@ -1,0 +1,51 @@
+name: Nightly (stress + mutation)
+
+# Manual only: Actions > Nightly (stress + mutation) > Run workflow. The defaults need no input, just press the button.
+on:
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: 'Stress loop multiplier (-PwwRepeat)'
+        type: string
+        default: '50'
+      mutation:
+        description: 'Also run the PIT mutation job (slow, may fail on Java 25)'
+        type: boolean
+        default: true
+
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions: { contents: read, packages: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '25', distribution: 'temurin' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests repeated ${{ inputs.repeat }}x
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPEAT: ${{ inputs.repeat }}
+        run: ./gradlew test "-PwwRepeat=$REPEAT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: nightly-test-report, path: build/reports/tests/test }
+
+  mutation:
+    if: ${{ inputs.mutation }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    continue-on-error: true   # PIT on Java 25 is unverified
+    permissions: { contents: read, packages: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '25', distribution: 'temurin' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: PIT
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: ./gradlew pitest -PwithPit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pit-report, path: build/reports/pitest }

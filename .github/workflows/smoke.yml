@@ -25,7 +25,6 @@ jobs:
     name: ${{ matrix.server }} / ${{ matrix.mode }}
     needs: jar
     runs-on: ubuntu-latest
-    continue-on-error: ${{ matrix.server == 'folia' }}   # Folia may have no build for this version yet
     strategy:
       fail-fast: false
       matrix:
