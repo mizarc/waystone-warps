@@ -20,7 +20,7 @@ class WriterTransactionTest {
     fun cleanUp() = dbs.forEach { it.close() }
 
     private fun insert(key: String) =
-        WriteStatement("INSERT INTO warp_usage (warpId, teleports, lastUsed) VALUES (?, ?, ?)", arrayOf(key, 1, 1))
+        WriteStatement("INSERT INTO warp_usage (warpId, teleports, lastUsed) VALUES (?, ?, ?)", arrayOf<Any?>(key, 1, 1))
 
     private fun rows(storage: SQLiteStorage): Int =
         storage.connection.getFirstRow("SELECT COUNT(*) AS c FROM warp_usage")?.getInt("c") ?: -1
