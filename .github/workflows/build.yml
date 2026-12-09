@@ -34,6 +34,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew shadowJar
 
+      - name: Jar sanity checks
+        run: bash ci/jar_sanity.sh "$(ls build/libs/Waystones-*.jar | head -1)"
+
       - name: Save Artifact
         uses: actions/upload-artifact@v4
         with:

@@ -1,0 +1,76 @@
+name: Smoke test (real server)
+
+on:
+  push:
+    branches: [main, 'release/*']
+  workflow_dispatch:
+
+env:
+  MC_VERSION: '26.2'   # target Minecraft version (matches the Paper dev bundle in build.gradle.kts)
+
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '25', distribution: 'temurin' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew shadowJar
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - uses: actions/upload-artifact@v4
+        with: { name: smoke-jar, path: build/libs/ }
+
+  smoke:
+    name: ${{ matrix.server }} / ${{ matrix.mode }}
+    needs: jar
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.server == 'folia' }}   # Folia may have no build for this version yet
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [paper, folia]
+        mode: [plain, plugins, restart]
+        include:
+          - { server: paper, mode: mysql }
+    services:
+      db:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: waystones_test }
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '25', distribution: 'temurin' }
+      - uses: actions/download-artifact@v4
+        with: { name: smoke-jar, path: build/libs }
+      - name: Cache server jars
+        uses: actions/cache@v4
+        with:
+          path: .cache/servers
+          key: servers-${{ matrix.server }}-${{ env.MC_VERSION }}
+      - name: Fetch optional plugins (best effort)
+        if: matrix.mode == 'plugins'
+        run: bash ci/fetch_plugins.sh "$PWD/optional-plugins" "$MC_VERSION"
+      - name: Smoke test
+        id: smoke
+        env:
+          PLUGINS_DIR: ${{ github.workspace }}/optional-plugins
+        run: |
+          set +e
+          bash ci/smoke.sh "${{ matrix.server }}" "${{ matrix.mode }}"; rc=$?
+          # 78 = this server has no build for the version: a warning, not a failure
+          if [ "$rc" = 78 ]; then echo "::warning::no ${{ matrix.server }} build for $MC_VERSION"; exit 0; fi
+          exit "$rc"
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-logs-${{ matrix.server }}-${{ matrix.mode }}
+          path: |
+            run/*/*.log
+            run/*/logs/latest.log
+            run/*/plugins/Waystones/config.yml

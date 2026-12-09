@@ -1,0 +1,43 @@
+name: Upgrade test (newest release -> this commit)
+
+on:
+  push:
+    branches: [main, 'release/*']
+  workflow_dispatch:
+
+env:
+  MC_VERSION: '26.2'
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '25', distribution: 'temurin' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew shadowJar
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - uses: actions/cache@v4
+        with:
+          path: .cache/servers
+          key: servers-paper-${{ env.MC_VERSION }}
+      - name: Upgrade from the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set +e
+          bash ci/upgrade.sh; rc=$?
+          if [ "$rc" = 78 ]; then echo "::warning::nothing to upgrade from"; exit 0; fi   # 78 = no release or no server build
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upgrade-logs
+          path: |
+            run/*/*.log
+            run/*/plugins/Waystones/config.yml*
