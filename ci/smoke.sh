@@ -54,7 +54,12 @@ lines = open(sys.argv[1], errors="ignore").read().splitlines(); strict = sys.arg
 bad = re.compile(r"\bERROR\b|Exception|Could not load|NoClassDefFoundError|Unknown or incomplete command")
 ours = re.compile(r"Waystone|mizarc", re.I)
 hits = [i for i, l in enumerate(lines) if bad.search(l)]
-if not strict: hits = [i for i in hits if any(ours.search(x) for x in lines[max(0, i - 3):i + 6])]
+# A line tagged with another plugin ("[Plan] Failed to enable geolocation") is that plugin's own problem, however close to our lines
+tag = re.compile(r"^\[[^\]]*\]: \[([^\]]+)\]")
+def foreign(l):
+    m = tag.match(l)
+    return bool(m) and not ours.search(m.group(1))
+if not strict: hits = [i for i in hits if not foreign(lines[i]) and any(ours.search(x) for x in lines[max(0, i - 3):i + 6])]
 for i in hits[:20]: print("PROBLEM:", lines[i])
 sys.exit(1 if hits else 0)
 PY

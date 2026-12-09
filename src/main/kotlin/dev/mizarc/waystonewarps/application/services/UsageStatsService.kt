@@ -179,7 +179,7 @@ class UsageStatsService(
     private fun take(counters: ConcurrentHashMap<UUID, Counter>, dirty: MutableSet<UUID>): Map<UUID, UsageCount> {
         if (dirty.isEmpty()) return emptyMap()
         val taken = HashMap<UUID, UsageCount>()
-        for (id in dirty.toList()) {
+        for (id in ArrayList(dirty)) {
             // Another saver took it first
             if (!dirty.remove(id)) continue
             val counter = counters[id] ?: continue
@@ -191,7 +191,7 @@ class UsageStatsService(
     private fun takePairs(): Map<Pair<UUID, UUID>, Long> {
         if (pairDirty.isEmpty()) return emptyMap()
         val taken = HashMap<Pair<UUID, UUID>, Long>()
-        for (key in pairDirty.toList()) {
+        for (key in ArrayList(pairDirty)) {
             if (!pairDirty.remove(key)) continue
             val adder = pairs[key] ?: continue
             taken[key] = adder.sum()
@@ -201,7 +201,7 @@ class UsageStatsService(
 
     private fun takeEveryPair(): Map<Pair<UUID, UUID>, Long> {
         val taken = HashMap<Pair<UUID, UUID>, Long>()
-        for (key in pairTouched.toList()) {
+        for (key in ArrayList(pairTouched)) {
             pairDirty.remove(key)
             val adder = pairs[key] ?: continue
             taken[key] = adder.sum()
@@ -212,7 +212,7 @@ class UsageStatsService(
     private fun takeEvery(counters: ConcurrentHashMap<UUID, Counter>, touched: MutableSet<UUID>,
                           dirty: MutableSet<UUID>): Map<UUID, UsageCount> {
         val taken = HashMap<UUID, UsageCount>()
-        for (id in touched.toList()) {
+        for (id in ArrayList(touched)) {
             dirty.remove(id)
             val counter = counters[id] ?: continue
             taken[id] = UsageCount(counter.count.sum(), counter.lastUsed.get())

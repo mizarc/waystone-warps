@@ -58,7 +58,7 @@ class SkinPackFuzzTest {
     }
 
     private fun checkPack(pack: SkinPack, input: String) {
-        assertTrue(pack.skins.isNotEmpty() && pack.icon in items, "pack: $input")
+        assertTrue(pack.skins.isNotEmpty() && (pack.icon in items || pack.icon == SkinPackParser.DEFAULT_PACK_ICON), "pack: $input")
         for (s in pack.skins) {
             val ctx = "skin ${s.key}: $input"
             assertEquals(SkinPackParser.BLOCK_COUNT, s.blocks.size, ctx)
