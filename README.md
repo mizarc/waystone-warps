@@ -162,7 +162,7 @@ The compiled .jar binary can be found in the `build/libs` folder.
 
 ## Disclosures
 
-This fork is AI assisted, but comes with extensive cross-checking and **over 1,000 unit tests** to help prevent even minor bugs in production.
+This fork is AI assisted, but comes with extensive cross-checking and over 1,300 unit tests to help prevent even minor bugs in production. Each release is automatically checked on a real paper & folia server, alongside running SQL and Migration tests.
 
 This plugin sends anonymous usage numbers to [bStats](https://bstats.org/plugin/bukkit/Waystones/35925) (plugin id 35925): database type, language, which integrations are active, whether Bedrock forms are active and how many waystones exist. No player data is sent. Switch it off with `metrics.enabled: false` in `config.yml`, or for every plugin at once in `plugins/bStats/config.yml`. A restart is needed to apply the change.
 
