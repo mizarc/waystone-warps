@@ -1,3 +1,4 @@
+import java.math.BigDecimal
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -10,6 +11,10 @@ plugins {
     // upstream fix for its 26.1+ anvil GUI bug, this plugin and the dev bundle dependency below
     // can be removed again.
     id("io.papermc.paperweight.userdev") version "2.0.0-beta.21"
+    // Test coverage (report on every test run; the minimum is -PcovMin, default 0 = never fails).
+    jacoco
+    // Mutation testing: only applied with -PwithPit (see the end of this file). UNVERIFIED version.
+    id("info.solidsoft.pitest") version "1.19.0-rc.1" apply false
 }
 
 group = providers.gradleProperty("projectGroup").get()
@@ -90,6 +95,10 @@ repositories {
     }
 }
 
+// Puts Paper/Bukkit (compileOnly) on the test classpath for the tests in src/test/.../bukkitcp/.
+// If this breaks the test build, delete this block and the bukkitcp/ test folders.
+configurations.testImplementation { extendsFrom(configurations.compileOnly.get()) }
+
 dependencies {
     testImplementation("org.xerial:sqlite-jdbc:3.47.1.0")
     testImplementation("com.zaxxer:HikariCP:7.0.2")
@@ -144,6 +153,9 @@ tasks.test {
     useJUnitPlatform()
     // Silences the JVM's restricted-method warning from jline, which the Paper test classpath loads.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
+    // Loop multiplier read by the stress tests (nightly passes -PwwRepeat=50).
+    systemProperty("ww.repeat", providers.gradleProperty("wwRepeat").getOrElse("1"))
+    finalizedBy(tasks.jacocoTestReport)
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
@@ -198,5 +210,55 @@ tasks.build {
 paperweight {
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+// ---------- Coverage (JaCoCo) ----------
+jacoco {
+    toolVersion = "0.8.14" // first version that reads Java 25 class files
+}
+
+// Only the pure layers count: domain and application.
+val coveredClasses = listOf("dev/mizarc/waystonewarps/domain/**", "dev/mizarc/waystonewarps/application/**")
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+}
+
+// Minimum line coverage in percent from -PcovMin=NN (default 0, so nothing fails until the owner sets it).
+// Run on purpose: ./gradlew jacocoTestCoverageVerification -PcovMin=70
+tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.test)
+    classDirectories.setFrom(files(classDirectories.files.map { dir -> fileTree(dir) { include(coveredClasses) } }))
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = providers.gradleProperty("covMin").map { BigDecimal(it).divide(BigDecimal(100)) }
+                    .getOrElse(BigDecimal.ZERO)
+            }
+        }
+    }
+}
+
+// ---------- Mutation testing (PIT), only with -PwithPit ----------
+if (providers.gradleProperty("withPit").isPresent) {
+    apply(plugin = "info.solidsoft.pitest")
+    extensions.configure<info.solidsoft.gradle.pitest.PitestPluginExtension>("pitest") {
+        junit5PluginVersion.set("1.2.1")
+        targetClasses.set(listOf(
+            "dev.mizarc.waystonewarps.domain.*",
+            "dev.mizarc.waystonewarps.application.actions.cost.*",
+            "dev.mizarc.waystonewarps.infrastructure.services.PermissionNodes",
+            "dev.mizarc.waystonewarps.infrastructure.services.PermissionWarp*"
+        ))
+        threads.set(2)
+        outputFormats.set(listOf("HTML", "XML"))
+        timestampedReports.set(false)
     }
 }

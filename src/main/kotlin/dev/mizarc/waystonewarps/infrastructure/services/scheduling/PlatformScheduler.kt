@@ -17,7 +17,7 @@ import java.util.function.Consumer
  * everything on the main thread, so the code here is the same on both. The `runAt...` and `runFor...` helpers run the
  * work straight away when the caller is already on the right thread, so Paper behaves as it always did.
  */
-class PlatformScheduler(private val plugin: Plugin) {
+class PlatformScheduler(private val plugin: Plugin) : TaskRunner {
     /** True when running on Folia. */
     val isFolia: Boolean = try {
         Class.forName("io.papermc.paper.threadedregions.RegionizedServer")
@@ -27,12 +27,12 @@ class PlatformScheduler(private val plugin: Plugin) {
     }
 
     /** Runs [task] on the global thread on the next tick. For work that touches no block, entity or player. */
-    fun runGlobal(task: () -> Unit) {
+    override fun runGlobal(task: () -> Unit) {
         guard { Bukkit.getGlobalRegionScheduler().execute(plugin, Runnable { task() }) }
     }
 
     /** Runs [task] on an async thread, off the server threads. For slow work (files, network) that touches nothing in the world. */
-    fun runAsync(task: () -> Unit) {
+    override fun runAsync(task: () -> Unit) {
         guard { Bukkit.getAsyncScheduler().runNow(plugin, Consumer { task() }) }
     }
 

@@ -1,0 +1,50 @@
+# WaystoneWarpsAPI.kt
+package dev.mizarc.waystonewarps.api
+class WaystoneWarpsAPI(private val warpRepository: WarpRepository)
+ fun getAllWarps(): Set<Warp>
+ fun getWarpById(id: UUID): Warp?
+ fun getWarpsByPlayer(playerId: UUID): List<Warp>
+ fun getWarpsInWorld(world: World): List<Warp>
+ fun getWarpAtLocation(location: Location): Warp?
+# events/WarpCreateEvent.kt
+package dev.mizarc.waystonewarps.api.events
+class WarpCreateEvent(val warp: Warp) : Event()
+ override fun getHandlers(): HandlerList
+ companion object
+  @JvmStatic
+  val handlerList
+# events/WarpDeleteEvent.kt
+package dev.mizarc.waystonewarps.api.events
+class WarpDeleteEvent(val warp: Warp) : Event()
+ override fun getHandlers(): HandlerList
+ companion object
+  @JvmStatic
+  val handlerList
+# events/WarpDiscoverEvent.kt
+package dev.mizarc.waystonewarps.api.events
+class WarpDiscoverEvent(val playerId: UUID, val warpId: UUID) : Event()
+ override fun getHandlers(): HandlerList
+ companion object
+  @JvmStatic
+  val handlerList
+# events/WarpTeleportEvent.kt
+package dev.mizarc.waystonewarps.api.events
+class WarpTeleportEvent(val playerId: UUID, val warp: Warp) : Event()
+ override fun getHandlers(): HandlerList
+ companion object
+  @JvmStatic
+  val handlerList
+# events/WarpUpdateEvent.kt
+package dev.mizarc.waystonewarps.api.events
+class WarpUpdateEvent(val oldWarp: Warp, val newWarp: Warp) : Event()
+ override fun getHandlers(): HandlerList
+ companion object
+  @JvmStatic
+  val handlerList
+# events/WarpUseEvent.kt
+package dev.mizarc.waystonewarps.api.events
+class WarpUseEvent(val playerId: UUID, val warp: Warp) : Event()
+ override fun getHandlers(): HandlerList
+ companion object
+  @JvmStatic
+  val handlerList

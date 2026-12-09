@@ -81,19 +81,23 @@ abstract class WebMapIntegration(
 
     @EventHandler
     fun onWarpCreated(event: WarpCreateEvent) {
-        if (shouldShow(event.warp)) addMarker(event.warp)
+        applyChange(MapMarkerPlan.created(event.warp, settings))
     }
 
     @EventHandler
     fun onWarpUpdated(event: WarpUpdateEvent) {
         // Remove first so moves between worlds and access changes (e.g. made private) are handled.
-        removeMarker(event.newWarp.id)
-        if (shouldShow(event.newWarp)) addMarker(event.newWarp)
+        applyChange(MapMarkerPlan.updated(event.newWarp, settings))
     }
 
     @EventHandler
     fun onWarpDeleted(event: WarpDeleteEvent) {
-        removeMarker(event.warp.id)
+        applyChange(MapMarkerPlan.deleted(event.warp))
+    }
+
+    private fun applyChange(change: MapMarkerPlan.Change) {
+        change.remove?.let { removeMarker(it) }
+        change.add?.let { addMarker(it) }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -135,11 +139,12 @@ abstract class WebMapIntegration(
 
     /** Adds every waystone with [add] (one that throws is logged and skipped) and logs how many got a marker. */
     protected fun addAllMarkers(warps: Collection<Warp>, add: (Warp) -> Boolean) {
-        val hiddenByAccess = warps.count { !shouldShow(it) }
+        val plan = MapMarkerPlan.reload(warps, settings)
+        val hiddenByAccess = plan.hidden
         var added = 0
-        for (warp in warps) {
+        for (warp in plan.show) {
             try {
-                if (shouldShow(warp) && add(warp)) added++
+                if (add(warp)) added++
             } catch (e: Exception) {
                 warn("failed to add marker for waystone '${warp.name}': $e")
             }
@@ -150,8 +155,7 @@ abstract class WebMapIntegration(
     /** Adds the waystones of [world] that the policy allows with [add] and logs how many were added. */
     protected fun addWorldMarkers(world: World, add: (Warp) -> Unit) {
         var added = 0
-        for (warp in warpRepository.getAll()) {
-            if (warp.worldId != world.uid || !shouldShow(warp)) continue
+        for (warp in MapMarkerPlan.forWorld(warpRepository.getAll(), world.uid, settings)) {
             try {
                 add(warp)
                 added++

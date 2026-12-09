@@ -3,7 +3,7 @@ package dev.mizarc.waystonewarps.infrastructure.services
 import dev.mizarc.waystonewarps.application.services.AuditLog
 import dev.mizarc.waystonewarps.domain.audit.AuditEntry
 import dev.mizarc.waystonewarps.domain.audit.AuditFilter
-import dev.mizarc.waystonewarps.infrastructure.services.scheduling.PlatformScheduler
+import dev.mizarc.waystonewarps.infrastructure.services.scheduling.TaskRunner
 import java.util.logging.Logger
 
 /**
@@ -11,7 +11,7 @@ import java.util.logging.Logger
  * answer is handed back on the global thread, like the inactive-owner scan.
  */
 class AuditSearchRunner(
-    private val platform: PlatformScheduler,
+    private val platform: TaskRunner,
     private val auditLog: AuditLog,
     private val logger: Logger
 ) {

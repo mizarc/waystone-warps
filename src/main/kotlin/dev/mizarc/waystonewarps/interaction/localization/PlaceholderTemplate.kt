@@ -54,15 +54,22 @@ object PlaceholderTemplate {
         return -1
     }
 
-    /** Escapes a value for a pattern that goes through `MessageFormat`: `'` -> `''`, `{` -> `'{'`, `}` -> `'}'`. */
+    /**
+     * Escapes a value for a pattern that goes through `MessageFormat`. Each run of `'`, `{` and `}` is handled as one
+     * piece: a run holding a brace is quoted whole (its `'` doubled inside the quotes), a run of only `'` is doubled.
+     */
     fun escapeForMessageFormat(value: String): String {
         if (value.none { it == '\'' || it == '{' || it == '}' }) return value
         val sb = StringBuilder(value.length + 8)
-        for (ch in value) when (ch) {
-            '\'' -> sb.append("''")
-            '{' -> sb.append("'{'")
-            '}' -> sb.append("'}'")
-            else -> sb.append(ch)
+        var i = 0
+        while (i < value.length) {
+            if (value[i] != '\'' && value[i] != '{' && value[i] != '}') { sb.append(value[i++]); continue }
+            var j = i
+            while (j < value.length && (value[j] == '\'' || value[j] == '{' || value[j] == '}')) j++
+            val run = value.substring(i, j)
+            val doubled = run.replace("'", "''")
+            if (run.any { it != '\'' }) sb.append('\'').append(doubled).append('\'') else sb.append(doubled)
+            i = j
         }
         return sb.toString()
     }

@@ -7,6 +7,19 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 Entries from 1.1.2 up are for this fork ("Waystones"). Entries from 1.1.0 down are the original Waystone Warps by Mizarc.
 There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and development then jumped to 1.5.0.
 
+## [Unreleased]
+
+### Fixed
+- A value with both a quote and a brace (for example `{}`) in a `%placeholder%` no longer breaks the message it is put in.
+- Editing a waystone name that holds a literal `&` followed by a colour code no longer loses the colour.
+- Two threads saving the same waystone at once can no longer leave memory and the database on different versions until a restart.
+- An extra waystone price that grows past the largest number no longer throws for money, and a stored cost of `Infinity` is no longer read as a real cost.
+- The pending refunds file is no longer overwritten when it cannot be read.
+- An update download that is redirected away from GitHub is refused.
+
+### Internal
+- About 300 new unit tests (money, updater, database, lifecycle, config and language, permissions, concurrency, fuzz, integrations) and CI workflows (coverage, smoke, upgrade, nightly, CodeQL, release). See `docs/testplan/`.
+
 ## [1.9.1] - 2026-12-09 - Skin prices & Overrides
 
 ### Added

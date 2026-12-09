@@ -112,7 +112,9 @@ class DatabaseWriter(
     /** Statements saved so far by the writer thread, inside a batch or on their own. */
     val statementsRun: Long get() = statements.get()
 
-    /**
+        private val enqueueLock = Any()
+
+/**
      * Saves one statement and applies [updateCache] to the in-memory copy.
      *
      * [params] are read now, so the caller may change its objects afterwards. [description] only appears in log
@@ -126,10 +128,13 @@ class DatabaseWriter(
             updateCache()
             return
         }
-        updateCache()
         val task = Task(description, sql, values)
-        pending.incrementAndGet()
-        queue.add(task)
+        // Cache update and enqueue are one step, so two threads writing the same key leave memory and database on the same write
+        synchronized(enqueueLock) {
+            updateCache()
+            pending.incrementAndGet()
+            queue.add(task)
+        }
         // The writer closed while this was being queued, so nothing will ever take it from the queue
         if (closed && queue.remove(task)) {
             try {

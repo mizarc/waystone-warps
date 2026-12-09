@@ -21,7 +21,10 @@ class PendingRefundsYaml(private val file: File, private val logger: Logger) : P
         synchronized(lock) {
             val encoded = PaidCosts.encode(cost)
             try {
-                val yaml = YamlConfiguration.loadConfiguration(file)
+                val yaml = read() ?: run {
+                    logger.severe("Pending refund NOT saved for $playerId ($encoded): pending-refunds.yml is unreadable")
+                    return@synchronized
+                }
                 val key = playerId.toString()
                 yaml.set(key, yaml.getStringList(key) + encoded)
                 yaml.save(file)
@@ -32,10 +35,23 @@ class PendingRefundsYaml(private val file: File, private val logger: Logger) : P
         }
     }
 
+    /** The file's content, empty when there is no file, or null (logged) when it exists but cannot be parsed, so a bad file is never overwritten. */
+    private fun read(): YamlConfiguration? {
+        val yaml = YamlConfiguration()
+        if (!file.exists()) return yaml
+        return try {
+            yaml.load(file)
+            yaml
+        } catch (e: Exception) {
+            logger.severe("pending-refunds.yml could not be read ($e). It is left untouched until it is fixed.")
+            null
+        }
+    }
+
     override fun take(playerId: UUID): List<PaymentCost> {
         return synchronized(lock) {
             if (!file.exists()) return@synchronized emptyList()
-            val yaml = YamlConfiguration.loadConfiguration(file)
+            val yaml = read() ?: return@synchronized emptyList()
             val key = playerId.toString()
             if (!yaml.contains(key)) return@synchronized emptyList()
             val costs = yaml.getStringList(key).mapNotNull { PaidCosts.decode(it) }

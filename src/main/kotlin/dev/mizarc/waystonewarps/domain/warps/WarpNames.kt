@@ -98,7 +98,7 @@ object WarpNames {
                     i += 2
                 }
                 // A literal ampersand that would be read as a code has to be doubled to survive the round trip
-                current == AMPERSAND && next != null && (next == AMPERSAND || next == '#' || CODE_CHARS.indexOf(next) >= 0 ||
+                current == AMPERSAND && next != null && (next == AMPERSAND || next == SECTION || next == '#' || CODE_CHARS.indexOf(next) >= 0 ||
                         next == 'k' || next == 'K') -> {
                     result.append("&&")
                     i++

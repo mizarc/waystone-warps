@@ -25,8 +25,8 @@ M:application/actions/coowner/OwnerTransferWarp.kt  2675B  OwnerTransferWarp
 M:application/actions/coowner/RemoveCoOwner.kt  1686B  RemoveCoOwner
 M:application/actions/coowner/SetCoOwnerPermission.kt  2201B  SetCoOwnerPermission
 M:application/actions/cost/CalculateExtraWarpCost.kt  2301B  ExtraWarpCostResult CalculateExtraWarpCost
-M:application/actions/cost/ExtraWarpCosts.kt  2119B  ExtraWarpCosts
-M:application/actions/cost/PaidCosts.kt  2113B  PaidCosts
+M:application/actions/cost/ExtraWarpCosts.kt  2319B  ExtraWarpCosts
+M:application/actions/cost/PaidCosts.kt  2130B  PaidCosts
 M:application/actions/cost/RefundExtraWarpCost.kt  1664B  RefundExtraWarpCost
 M:application/actions/cost/SkinCosts.kt  1522B  SkinCosts
 M:application/actions/cost/TeleportDistanceCost.kt  1253B  TeleportDistanceCost
@@ -154,12 +154,13 @@ M:domain/warps/Warp.kt  4671B  Warp
 M:domain/warps/WarpAccess.kt  109B  WarpAccess
 M:domain/warps/WarpGroup.kt  362B  WarpGroup
 M:domain/warps/WarpGroupRepository.kt  308B  WarpGroupRepository
-M:domain/warps/WarpNames.kt  6865B  WarpNames
+M:domain/warps/WarpNames.kt  6884B  WarpNames
 M:domain/warps/WarpRepository.kt  2748B  WarpRepository
 M:domain/whitelist/Whitelist.kt  309B  Whitelist
 M:domain/whitelist/WhitelistRepository.kt  1418B  WhitelistRepository
 M:domain/world/WorldService.kt  664B  WorldService
-M:infrastructure/config/ConfigMigrator.kt  7366B  ConfigMigrator
+M:infrastructure/config/ConfigMigrator.kt  4150B  ConfigMigrator
+M:infrastructure/config/ConfigUpgrader.kt  4770B  ConfigUpgrader
 M:infrastructure/config/ConfigValidator.kt  9366B  ConfigValidator
 M:infrastructure/config/ConfigValidatorBukkit.kt  1300B  ConfigValidatorBukkit
 M:infrastructure/config/IntegrationConfigMigration.kt  2372B  IntegrationConfigMigration
@@ -172,12 +173,13 @@ M:infrastructure/integrations/ValueSource.kt  479B  ValueSource
 M:infrastructure/integrations/maps/BlueMapIntegration.kt  13652B  BlueMapIntegration
 M:infrastructure/integrations/maps/DynmapIntegration.kt  7459B  DynmapIntegration
 M:infrastructure/integrations/maps/MapIcons.kt  1694B  MapIcons
+M:infrastructure/integrations/maps/MapMarkerPlan.kt  1687B  MapMarkerPlan
 M:infrastructure/integrations/maps/MapMarkerPolicy.kt  540B  MapMarkerPolicy
 M:infrastructure/integrations/maps/MapMarkerText.kt  4718B  MapMarkerText
 M:infrastructure/integrations/maps/MapSettings.kt  2405B  MapSettings
 M:infrastructure/integrations/maps/Pl3xMapIntegration.kt  9398B  Pl3xMapIntegration
 M:infrastructure/integrations/maps/SquaremapIntegration.kt  8317B  SquaremapIntegration
-M:infrastructure/integrations/maps/WebMapIntegration.kt  9371B  WebMapIntegration
+M:infrastructure/integrations/maps/WebMapIntegration.kt  9512B  WebMapIntegration
 M:infrastructure/integrations/placeholderapi/PapiExternalPlaceholders.kt  1345B  PapiExternalPlaceholders
 M:infrastructure/integrations/placeholderapi/PlaceholderApiIntegration.kt  1715B  PlaceholderApiIntegration
 M:infrastructure/integrations/placeholderapi/WaystonePlaceholderExpansion.kt  1772B  WaystonePlaceholderExpansion
@@ -186,9 +188,10 @@ M:infrastructure/integrations/plan/PlanData.kt  3216B  PlanData
 M:infrastructure/integrations/plan/PlanIntegration.kt  2915B  PlanIntegration
 M:infrastructure/integrations/plan/PlanLegacyEntry.kt  833B  PlanLegacyEntry
 M:infrastructure/integrations/plan/WaystonesDataExtension.kt  6133B  WaystonesDataExtension
+M:infrastructure/integrations/worldguard/RegionDecision.kt  1352B  RegionDecision
 M:infrastructure/integrations/worldguard/WorldGuardFlags.kt  1814B  WorldGuardFlags
 M:infrastructure/integrations/worldguard/WorldGuardIntegration.kt  1165B  WorldGuardIntegration
-M:infrastructure/integrations/worldguard/WorldGuardRegionRules.kt  1749B  WorldGuardRegionRules
+M:infrastructure/integrations/worldguard/WorldGuardRegionRules.kt  1492B  WorldGuardRegionRules
 M:infrastructure/integrations/worldguard/WorldGuardSupport.kt  986B  WorldGuardSupport
 M:infrastructure/localization/PropertiesLocalizationProvider.kt  7336B  PropertiesLocalizationProvider
 M:infrastructure/mappers/LocationMapper.kt  1100B  toPosition3D toLocation locationToString stringToLocation
@@ -215,7 +218,7 @@ M:infrastructure/persistence/migrations/SQLiteMigrations.kt  930B  SQLiteMigrati
 M:infrastructure/persistence/migrations/SchemaMigrator.kt  3970B  SchemaMigrator
 M:infrastructure/persistence/notifications/DiscoveryNotificationRepositorySQLite.kt  3022B  DiscoveryNotificationRepositorySQLite
 M:infrastructure/persistence/playerstate/PlayerStateRepositoryMemory.kt  904B  PlayerStateRepositoryMemory
-M:infrastructure/persistence/storage/DatabaseWriter.kt  16033B  WriteStatement StatementRunner DatabaseWriter defaultRetryDelayMillis
+M:infrastructure/persistence/storage/DatabaseWriter.kt  16258B  WriteStatement StatementRunner DatabaseWriter defaultRetryDelayMillis
 M:infrastructure/persistence/storage/IdbSqlDatabase.kt  1793B  IdbSqlDatabase
 M:infrastructure/persistence/storage/JdbcSqlDatabase.kt  7183B  JdbcRow Jdbc ConnectionDatabase JdbcSqlDatabase
 M:infrastructure/persistence/storage/MySqlMigration10_CreateAuditLog.kt  967B  MySqlMigration10_CreateAuditLog
@@ -238,17 +241,18 @@ M:infrastructure/persistence/warps/KeyedIdIndex.kt  1757B  KeyedIdIndex
 M:infrastructure/persistence/warps/WarpPositionIndex.kt  2249B  WarpPositionIndex
 M:infrastructure/persistence/warps/WarpRepositorySQLite.kt  8487B  WarpRepositorySQLite
 M:infrastructure/persistence/whitelist/WhitelistRepositorySQLite.kt  3416B  WhitelistRepositorySQLite
-M:infrastructure/services/AuditSearchRunner.kt  1605B  AuditSearchRunner
+M:infrastructure/services/AuditSearchRunner.kt  1591B  AuditSearchRunner
 M:infrastructure/services/ConfigServiceBukkit.kt  11432B  ConfigServiceBukkit
 M:infrastructure/services/DisplayTags.kt  2477B  DisplayTags
 M:infrastructure/services/HologramServiceBukkit.kt  4887B  HologramServiceBukkit
-M:infrastructure/services/InactiveCleanupRunner.kt  3899B  InactiveCleanupRunner
+M:infrastructure/services/InactiveCleanupRunner.kt  3885B  InactiveCleanupRunner
 M:infrastructure/services/Metrics.kt  2600B  Metrics
 M:infrastructure/services/MovementMonitorServiceBukkit.kt  789B  MovementMonitorServiceBukkit
-M:infrastructure/services/PermissionWarpCooldown.kt  897B  PermissionWarpCooldown
-M:infrastructure/services/PermissionWarpCost.kt  872B  PermissionWarpCost
-M:infrastructure/services/PermissionWarpLimit.kt  874B  PermissionWarpLimit
-M:infrastructure/services/PermissionWarpTimer.kt  869B  PermissionWarpTimer
+M:infrastructure/services/PermissionNodes.kt  3180B  PermissionNodes
+M:infrastructure/services/PermissionWarpCooldown.kt  428B  PermissionWarpCooldown
+M:infrastructure/services/PermissionWarpCost.kt  419B  PermissionWarpCost
+M:infrastructure/services/PermissionWarpLimit.kt  419B  PermissionWarpLimit
+M:infrastructure/services/PermissionWarpTimer.kt  419B  PermissionWarpTimer
 M:infrastructure/services/PlatformBlocksFile.kt  3737B  OverridePath PlatformBlocksFile
 M:infrastructure/services/PlayerActivityBukkit.kt  732B  PlayerActivityBukkit
 M:infrastructure/services/PlayerAttributeServiceSimple.kt  966B  PlayerAttributeServiceSimple
@@ -269,14 +273,16 @@ M:infrastructure/services/WorldGroupBukkitMultiverse.kt  1214B  WorldGroupBukkit
 M:infrastructure/services/WorldServiceBukkit.kt  489B  WorldServiceBukkit
 M:infrastructure/services/payment/CostItems.kt  1327B  CostItems
 M:infrastructure/services/payment/PaymentServiceBukkit.kt  4563B  PaymentServiceBukkit
-M:infrastructure/services/payment/PendingRefundsYaml.kt  2313B  PendingRefundsYaml
-M:infrastructure/services/scheduling/PlatformScheduler.kt  6232B  PlatformScheduler
+M:infrastructure/services/payment/PendingRefundsYaml.kt  2987B  PendingRefundsYaml
+M:infrastructure/services/scheduling/PlatformScheduler.kt  6263B  PlatformScheduler
 M:infrastructure/services/scheduling/SchedulerServiceBukkit.kt  844B  SchedulerServiceBukkit
 M:infrastructure/services/scheduling/TaskBukkit.kt  437B  TaskBukkit
+M:infrastructure/services/scheduling/TaskRunner.kt  419B  TaskRunner
 M:infrastructure/services/teleportation/CostType.kt  123B  CostType
 M:infrastructure/services/teleportation/TeleportationServiceBukkit.kt  32015B  TeleportationServiceBukkit
-M:infrastructure/update/UpdateChecker.kt  13920B  UpdateChecker
+M:infrastructure/update/UpdateChecker.kt  11350B  UpdateChecker
 M:infrastructure/update/UpdateLogic.kt  7084B  ReleaseVersion GitHubLink ReleaseAsset ReleaseInfo ReleaseParser JarName
+M:infrastructure/update/UpdateStager.kt  4270B  UpdateStager
 M:interaction/bedrock/BedrockAdminStatusMenu.kt  1728B  BedrockAdminStatusMenu
 M:interaction/bedrock/BedrockAdminWaystonesMenu.kt  6103B  BedrockAdminWaystonesMenu
 M:interaction/bedrock/BedrockForms.kt  5103B  BedrockForms GeyserFormSender FloodgateFormSender
@@ -316,7 +322,7 @@ M:interaction/listeners/WorldLoadListener.kt  669B  WorldLoadListener
 M:interaction/localization/LocalizationKeys.kt  35961B  LocalizationKeys
 M:interaction/localization/LocalizationProvider.kt  889B  LocalizationProvider
 M:interaction/localization/MessageTemplateResolver.kt  1898B  ExternalPlaceholders MessageTemplateResolver
-M:interaction/localization/PlaceholderTemplate.kt  2788B  TemplateResolver PlaceholderTemplate
+M:interaction/localization/PlaceholderTemplate.kt  3249B  TemplateResolver PlaceholderTemplate
 M:interaction/menus/Menu.kt  202B  Menu
 M:interaction/menus/MenuNavigator.kt  1980B  MenuNavigator
 M:interaction/menus/admin/AdminInactiveMenu.kt  11318B  AdminInactiveMenu
@@ -441,9 +447,30 @@ T:application/actions/world/CreateWarpTest.kt  9903B  CreateWarpTest
 T:application/actions/world/IsPositionInTeleportZoneTest.kt  2739B  IsPositionInTeleportZoneTest
 T:application/actions/world/MoveWarpKeepsEverythingElseTest.kt  3341B  MoveWarpKeepsEverythingElseTest
 T:application/actions/world/MoveWarpTest.kt  4784B  MoveWarpTest
+T:application/lifecycle/LifecycleSupport.kt  6062B  LifeWorld
+T:application/lifecycle/TeleportMatrixCostTest.kt  3778B  TeleportMatrixCostTest
+T:application/lifecycle/TeleportMatrixTest.kt  6361B  TeleportMatrixTest
+T:application/lifecycle/TeleportRig.kt  6273B  TeleportRig
+T:application/lifecycle/TrashLifecycleModelTest.kt  5939B  TrashLifecycleModelTest
+T:application/lifecycle/TrashRetentionTest.kt  7134B  TrashRetentionTest
+T:application/money/ExtraCostEdgeTest.kt  1767B  ExtraCostEdgeTest
+T:application/money/ExtraWarpMoneyRulesTest.kt  4885B  ExtraWarpMoneyRulesTest
+T:application/money/MoneyModelTest.kt  5794B  MoneyModelTest
+T:application/money/MoneySupport.kt  6264B  LedgerPayments FailingUpdateRepo skinOf moneySkin catalogOf MoneyWorld
+T:application/money/PaidCostsHostileTest.kt  2514B  PaidCostsHostileTest
+T:application/money/SkinMoneyRulesTest.kt  5412B  SkinMoneyRulesTest
 T:application/services/RegionRulesTest.kt  1227B  RegionRulesTest
 T:application/services/WaystonePlaceholdersTest.kt  1788B  WaystonePlaceholdersTest
 T:application/services/WaystoneStatsServiceTest.kt  7539B  WaystoneStatsServiceTest
+T:bukkitcp/config/ConfigGoldenTest.kt  4313B  ConfigGoldenTest
+T:bukkitcp/config/ConfigTestSupport.kt  5065B  ConfigTestSupport
+T:bukkitcp/config/ConfigUpgradeSpecialsTest.kt  5321B  ConfigUpgradeSpecialsTest
+T:bukkitcp/payment/PendingRefundsYamlTest.kt  4046B  PendingRefundsYamlTest
+T:concurrency/CacheThrottleConcurrencyTest.kt  4392B  CacheThrottleConcurrencyTest
+T:concurrency/ConcurrencySupport.kt  1692B  runConcurrently FakeClock
+T:concurrency/IndexConcurrencyTest.kt  4922B  IndexConcurrencyTest
+T:concurrency/SqliteRepositoryConcurrencyTest.kt  2859B  SqliteRepositoryConcurrencyTest
+T:concurrency/UsageStatsConcurrencyTest.kt  6293B  UsageStatsConcurrencyTest
 T:domain/audit/AuditFilterTest.kt  2090B  AuditFilterTest
 T:domain/coowner/CoOwnerAwareWhitelistRepositoryTest.kt  2461B  CoOwnerAwareWhitelistRepositoryTest
 T:domain/coowner/CoOwnerPermissionsTest.kt  4927B  CoOwnerPermissionsTest
@@ -467,14 +494,25 @@ T:domain/warps/DefaultWarpGroupTest.kt  1373B  DefaultWarpGroupTest
 T:domain/warps/WarpBreakHitTest.kt  1403B  WarpBreakHitTest
 T:domain/warps/WarpCopyTest.kt  3579B  WarpCopyTest
 T:domain/warps/WarpNamesTest.kt  2686B  WarpNamesTest
+T:fuzz/CodecFuzzTest.kt  5559B  CodecFuzzTest
+T:fuzz/ConfigPlaceholderFuzzTest.kt  5760B  ConfigPlaceholderFuzzTest
+T:fuzz/FuzzSupport.kt  1738B  forEachSeed randomText escaped why
+T:fuzz/PlaceholderFuzzTest.kt  2657B  PlaceholderFuzzTest
+T:fuzz/SkinCostFuzzTest.kt  4963B  SkinCostFuzzTest
+T:fuzz/SkinPackFuzzTest.kt  5755B  SkinPackFuzzTest
+T:fuzz/VersionFuzzTest.kt  2581B  VersionFuzzTest
+T:fuzz/WarpNamesFuzzTest.kt  2031B  WarpNamesFuzzTest
 T:infrastructure/config/ConfigValidatorTest.kt  8390B  ConfigValidatorTest
 T:infrastructure/integrations/IntegrationConfigMigrationTest.kt  4041B  IntegrationConfigMigrationTest
+T:infrastructure/integrations/IntegrationManagerFailureTest.kt  2757B  IntegrationManagerFailureTest
 T:infrastructure/integrations/IntegrationManagerTest.kt  3912B  IntegrationManagerTest
+T:infrastructure/integrations/maps/MapMarkerPlanTest.kt  4658B  MapMarkerPlanTest
 T:infrastructure/integrations/maps/MapMarkerPolicyTest.kt  2045B  MapMarkerPolicyTest
 T:infrastructure/integrations/maps/MapMarkerTextTest.kt  4417B  MapMarkerTextTest
 T:infrastructure/integrations/maps/MapSettingsTest.kt  2916B  MapSettingsTest
 T:infrastructure/integrations/plan/PlanDataTest.kt  3604B  PlanDataTest
 T:infrastructure/integrations/plan/PlanLegacyEntryTest.kt  616B  PlanLegacyEntryTest
+T:infrastructure/integrations/worldguard/RegionDecisionTest.kt  3303B  RegionDecisionTest
 T:infrastructure/localization/LanguageFilesTest.kt  4907B  LanguageFilesTest
 T:infrastructure/localization/PropertiesLocalizationProviderTest.kt  6878B  PropertiesLocalizationProviderTest
 T:infrastructure/persistence/EveryVersionMigrationTest.kt  2106B  EveryVersionMigrationTest
@@ -488,6 +526,17 @@ T:infrastructure/persistence/RepositoryContractTest.kt  45423B  RepositoryContra
 T:infrastructure/persistence/SqlPortabilityTest.kt  3582B  SqlPortabilityTest
 T:infrastructure/persistence/StatementBudgetTest.kt  5367B  CountingStorage StatementBudgetTest
 T:infrastructure/persistence/migrations/SchemaMigratorTest.kt  15213B  SchemaMigratorTest
+T:infrastructure/persistence/safety/BackupBeforeMigrationTest.kt  4956B  BackupBeforeMigrationTest
+T:infrastructure/persistence/safety/CountingDb.kt  4753B  CountingDb
+T:infrastructure/persistence/safety/MigrationInterruptTest.kt  2977B  MigrationInterruptTest
+T:infrastructure/persistence/safety/MySqlTwinTest.kt  3770B  MySqlTwinTest
+T:infrastructure/persistence/safety/OldSchemaDataTest.kt  6029B  OldSchemaDataTest
+T:infrastructure/persistence/safety/SafetySupport.kt  5273B  repeatFactor LogCatcher ScriptedRunner snapshot
+T:infrastructure/persistence/safety/ScaleTest.kt  2813B  ScaleTest
+T:infrastructure/persistence/safety/SchemaSeed.kt  4719B  SchemaSeed
+T:infrastructure/persistence/safety/SchemaSnapshotTest.kt  3063B  SchemaSnapshotTest
+T:infrastructure/persistence/safety/WriterShutdownRetryTest.kt  5913B  WriterShutdownRetryTest
+T:infrastructure/persistence/safety/WriterTransactionTest.kt  4592B  WriterTransactionTest
 T:infrastructure/persistence/storage/DatabaseWriterBatchTest.kt  13398B  DatabaseWriterBatchTest
 T:infrastructure/persistence/storage/DatabaseWriterTest.kt  8629B  DatabaseWriterTest
 T:infrastructure/persistence/storage/JdbcSqlDatabaseTest.kt  5208B  JdbcSqlDatabaseTest
@@ -502,7 +551,14 @@ T:infrastructure/persistence/warps/WarpPositionIndexTest.kt  3003B  WarpPosition
 T:infrastructure/services/OverridePathTest.kt  1316B  OverridePathTest
 T:infrastructure/services/ServerStatusServiceTest.kt  6381B  ServerStatusServiceTest
 T:infrastructure/services/TrashNoticeFileTest.kt  1315B  TrashNoticeFileTest
+T:infrastructure/services/permissions/PermissionNodesTest.kt  4676B  PermissionNodesTest
+T:infrastructure/services/runners/AuditSearchRunnerTest.kt  3275B  AuditSearchRunnerTest
+T:infrastructure/services/runners/InactiveCleanupRunnerTest.kt  5947B  InactiveCleanupRunnerTest
+T:infrastructure/services/runners/RunnerSupport.kt  5546B  RecordingRunner LogCapture InactiveConfig RecordingActivity CleanupFixture
 T:infrastructure/update/UpdateLogicTest.kt  7312B  UpdateLogicTest
+T:infrastructure/update/UpdateStagerAcceptTest.kt  3358B  UpdateStagerAcceptTest
+T:infrastructure/update/UpdateStagerRejectTest.kt  5343B  UpdateStagerRejectTest
+T:infrastructure/update/UpdateStagerSupport.kt  4479B  StagerServer jarBytes sha256Hex Trust StagerFixture
 T:interaction/localization/MessageTemplateResolverTest.kt  2369B  MessageTemplateResolverTest
 T:interaction/localization/PlaceholderTemplateTest.kt  1596B  PlaceholderTemplateTest
 T:interaction/utils/ActionThrottleTest.kt  1534B  ActionThrottleTest
@@ -514,14 +570,18 @@ T:interaction/utils/TextWrapTest.kt  1073B  TextWrapTest
 T:interaction/utils/UsageTextTest.kt  2307B  UsageTextTest
 T:interaction/utils/WarpSortModesTest.kt  4203B  WarpSortModesTest
 T:interaction/utils/WarpSortingTest.kt  1929B  WarpSortingTest
+T:release/ApiSignatureNormalizer.kt  3671B  ApiSignatureNormalizer
+T:release/ApiSignatureTest.kt  3901B  ApiSignatureTest
+T:release/LanguageDeepTest.kt  4672B  LanguageDeepTest
+T:release/ReleaseConsistencyTest.kt  3152B  ReleaseConsistencyTest
+T:release/ResourceValidityTest.kt  7121B  ResourceValidityTest
 
 # BIG FILES: member functions with line numbers (view with a line range)
 M:WaystoneWarps.kt: takePlanCleanup@183 onLoad@242 onEnable@246 scheduleMaintenance@331 scheduleUsageSaves@354 openSqliteStorage@369 openMySqlStorage@384 onDisable@402 initialiseVaultDependency@427 initialiseTownyDependency@435 initialiseMultiverseInventoriesDependency@442 importDataFromPreviousFolder@458 initialiseConfig@471 initialiseRepositories@487 pruneAuditLog@504 initialiseServices@515 initialiseIntegrations@583 initialiseMetrics@597 applyMessagePlaceholders@619 initialiseUpdateChecker@624 reloadSettings@640 validateConfig@662 initialiseLang@666 registerDependencies@679 registerCommands@828 registerFallbackReloadCommand@848 registerEvents@881
 M:application/services/UsageStatsService.kt: record@83 playerWarpTeleports@95 bump@98 teleportsOf@108 lastUsedOf@110 playerTeleports@112 playerLastUsed@114 topWarps@116 topPlayers@118 totalTeleports@121 dirtyCount@123 warpRows@125 playerRows@127 top@129 takeChanges@145 takeChangesIfDue@157 flush@165 flushAll@172 take@179 takePairs@191 takeEveryPair@202 takeEvery@212 save@224
 M:infrastructure/integrations/maps/BlueMapIntegration.kt: enable@75 disable@82 onBlueMapEnabled@104 onBlueMapDisabled@110 rebuildAll@114 addMarker@127 removeMarker@132 addMarker@138 findBlueMapWorld@166 removeMarker@182 createMarkerSet@188 buildMarker@196 getIcon@218 createIcon@233 buildIconSvg@251 buildDetail@274
-M:infrastructure/persistence/storage/DatabaseWriter.kt: run@19 supportsTransactions@25 runBatch@31 write@122 flush@144 shutdown@163 runWorker@195 addHookTasks@218 process@236 saveAsBatch@260 execute@276 recordError@306 logLost@311
+M:infrastructure/persistence/storage/DatabaseWriter.kt: run@19 supportsTransactions@25 runBatch@31 write@124 flush@149 shutdown@168 runWorker@200 addHookTasks@223 process@241 saveAsBatch@265 execute@281 recordError@311 logLost@316
 M:infrastructure/services/teleportation/TeleportationServiceBukkit.kt: teleportPlayer@67 teleportOnFolia@114 collectCompanions@155 isHeldBy@165 rideableMount@168 collectLeashed@176 collectPets@193 releaseLeads@215 restoreLeads@223 sendCompanions@231 moveCompanion@237 arrive@256 relead@274 giveLeadBack@286 checkTeleport@295 cooldownRemainingSeconds@319 scheduleDelayedTeleport@325 cancelPendingTeleport@414 calculateCost@424 coordinateScale@433 calculateCostInternal@442 teleportCost@472 hasCost@482 deductCost@488 getPlayerState@499 prepareLanding@514 cellOf@541 isHarmlessToStandIn@555 buildPlatform@566 platformBlocks@581
-M:infrastructure/update/UpdateChecker.kt: renameJarToVersion@88 enable@105 disable@113 status@120 checkNow@126 onJoin@132 automaticCheck@143 check@159 fetch@183 stage@198 sha256@239 isThisPlugin@253 report@267 text@283 send@287
 M:interaction/commands/WaystoneAdminCommand.kt: onMenu@71 onStatus@79 onLog@90 reportLog@138 reportOlder@144 printEntries@156 onTrash@175 onTrashIgnore@224 onRestore@238 onInactive@257 reportInactive@273 reasonKey@302 onList@313 onNear@333 onTeleport@350 onDelete@359 onTransfer@369 resolve@380 sendEntry@394 send@411
 M:interaction/menus/management/ItemPaymentMenu.kt: text@72 open@74 createDisplayItem@125 updateDisplayLore@135 tick@143 collect@152 rejectionFor@175 isShulkerBox@185 shulkerOf@187 countInside@193 paid@198 confirm@200 settle@253 giveBack@289
 M:interaction/menus/management/WarpCoOwnerMenu.kt: open@65 text@162 canManage@166 eligiblePlayers@171 add@179 canTransfer@199 transferCandidates@202 transferQuestion@207 transfer@211 remove@233 permissionsOf@246 toggle@249 setPermissions@258 fail@270

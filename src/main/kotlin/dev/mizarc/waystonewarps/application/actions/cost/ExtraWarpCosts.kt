@@ -12,6 +12,9 @@ import kotlin.math.pow
  * The maths for what extra waystones cost.
  */
 object ExtraWarpCosts {
+    /** Money is capped here so a price that grows past the largest double cannot make BigDecimal throw. */
+    private const val MAX_MONEY = 1e15
+
     /**
      * The amount charged for an extra waystone.
      *
@@ -34,7 +37,7 @@ object ExtraWarpCosts {
         }
 
         if (type == CostType.MONEY) {
-            return BigDecimal(value).setScale(2, RoundingMode.HALF_UP).toDouble()
+            return BigDecimal(if (value.isNaN()) 0.0 else value.coerceAtMost(MAX_MONEY)).setScale(2, RoundingMode.HALF_UP).toDouble()
         }
         return when (mode) {
             // The small allowance stops 11.000000000000002 from becoming 12

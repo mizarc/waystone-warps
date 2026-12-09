@@ -72,6 +72,9 @@ class UpdateChecker(
         .connectTimeout(Duration.ofSeconds(10))
         .build()
 
+    private val stager = UpdateStager(http, { Bukkit.getUpdateFolderFile() }, { jarFile.name }, plugin.name,
+        maxBytes = MAX_BYTES, userAgent = USER_AGENT)
+
     @Volatile private var pending: Result.Available? = null
     @Volatile private var stagedTag: String? = null
     private var announcedTag: String? = null
@@ -195,70 +198,7 @@ class UpdateChecker(
     }
 
     /** Downloads the release jar into the update folder. Returns null on success, or what went wrong. */
-    private fun stage(release: ReleaseInfo): String? {
-        val jarName = jarFile.name
-        val asset = ReleaseParser.pickJar(release.assets, jarName) ?: return "the release has no .jar file"
-        if (!GitHubLink.isTrustedDownload(asset.url)) return "the download address is not on GitHub"
-        if (asset.size > MAX_BYTES) return "the file is too large"
-        val folder = Bukkit.getUpdateFolderFile()
-        folder.mkdirs()
-        val part = File(folder, "$jarName.part")
-        val target = File(folder, jarName)
-        return try {
-            part.delete()
-            val request = HttpRequest.newBuilder(URI(asset.url))
-                .timeout(Duration.ofMinutes(5))
-                .header("User-Agent", USER_AGENT)
-                .GET().build()
-            val response = http.send(
-                request,
-                HttpResponse.BodyHandlers.ofFile(
-                    part.toPath(), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE
-                )
-            )
-            val problem = when {
-                response.statusCode() != 200 -> "the download answered ${response.statusCode()}"
-                part.length() == 0L || part.length() > MAX_BYTES -> "the downloaded file has a wrong size"
-                asset.sha256 != null && !sha256(part).equals(asset.sha256, ignoreCase = true) -> "the checksum does not match"
-                !isThisPlugin(part) -> "the downloaded file is not a ${plugin.name} jar"
-                else -> null
-            }
-            if (problem != null) {
-                part.delete()
-                problem
-            } else {
-                Files.move(part.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                null
-            }
-        } catch (e: Exception) {
-            part.delete()
-            e.message ?: e.javaClass.simpleName
-        }
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(8192)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    /** True when the zip has a plugin.yml whose name is this plugin's. */
-    private fun isThisPlugin(file: File): Boolean = try {
-        ZipFile(file).use { zip ->
-            val entry = zip.getEntry("plugin.yml")
-            entry != null && Regex("(?m)^name:\\s*['\"]?${Regex.escape(plugin.name)}['\"]?\\s*$")
-                .containsMatchIn(zip.getInputStream(entry).bufferedReader().readText())
-        }
-    } catch (e: Exception) {
-        false
-    }
+    private fun stage(release: ReleaseInfo): String? = stager.stage(release)
 
     // ---------------------------------------------------------------------------------------------
     // Messages

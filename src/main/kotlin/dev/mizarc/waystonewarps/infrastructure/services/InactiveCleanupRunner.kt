@@ -5,7 +5,7 @@ import dev.mizarc.waystonewarps.application.services.ConfigService
 import dev.mizarc.waystonewarps.application.services.PlayerActivity
 import dev.mizarc.waystonewarps.domain.inactive.InactiveAction
 import dev.mizarc.waystonewarps.domain.inactive.InactiveWarps
-import dev.mizarc.waystonewarps.infrastructure.services.scheduling.PlatformScheduler
+import dev.mizarc.waystonewarps.infrastructure.services.scheduling.TaskRunner
 import java.time.Instant
 import java.util.UUID
 import java.util.logging.Logger
@@ -15,7 +15,7 @@ import java.util.logging.Logger
  * (player data files) on an async thread, and the result is handed back on the global thread, where changes are made.
  */
 class InactiveCleanupRunner(
-    private val platform: PlatformScheduler,
+    private val platform: TaskRunner,
     private val cleanup: InactiveWarpCleanup,
     private val activity: PlayerActivity,
     private val config: ConfigService,

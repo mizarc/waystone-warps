@@ -27,7 +27,7 @@ object PaidCosts {
         val parts = text.split("|")
         if (parts.size != 5 && parts.size != 6) return null
         val type = runCatching { CostType.valueOf(parts[0]) }.getOrNull() ?: return null
-        val amount = parts[3].toDoubleOrNull()?.takeIf { it > 0.0 } ?: return null
+        val amount = parts[3].toDoubleOrNull()?.takeIf { it > 0.0 && it.isFinite() } ?: return null
         return PaymentCost(type, parts[1], parts[2].takeIf { it.isNotEmpty() }, amount, parts[4].toIntOrNull())
     }
 
