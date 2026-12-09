@@ -1,4 +1,4 @@
-name: Smoke test (real server)
+name: Server Emulation
 
 on:
   push:
