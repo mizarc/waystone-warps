@@ -9,7 +9,7 @@ gh release download --repo "$REPO" --pattern 'Waystones-*.jar' --dir "$RUN/old" 
 OLD=$(ls "$RUN/old"/Waystones-*.jar | head -1); echo "upgrading from $(basename "$OLD") to $(basename "$NEW")"
 # 2. smoke.sh starts and stops one server (its run folder is only wiped at its own start), so reuse it for the old jar
 start_stop() {  # $1 jar, $2 name
-  JAR="$1" MC_VERSION="$MC" "$ROOT/ci/smoke.sh" paper "$2" || return 1
+  JAR="$1" MC_VERSION="$MC" bash "$ROOT/ci/smoke.sh" paper "$2" || return 1
 }
 # smoke.sh wipes its run folder, so run it for the old jar, keep that folder as the base and start the new jar on top of it
 start_stop "$OLD" upgrade-old || { echo "FAIL: the old release did not start cleanly"; exit 1; }
