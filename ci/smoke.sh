@@ -20,7 +20,7 @@ print(b[0]["downloads"]["server:default"]["url"] if b else "")' 2>/dev/null)
 fi
 cp "$SJAR" server.jar
 echo "eula=true" > eula.txt
-printf 'online-mode=false\nserver-port=25565\nspawn-protection=0\nlevel-type=minecraft\\:flat\ngenerate-structures=false\nview-distance=4\nsimulation-distance=4\n' > server.properties
+printf 'online-mode=false\nserver-port=25565\nspawn-protection=0\ngenerate-structures=false\nview-distance=4\nsimulation-distance=4\n' > server.properties
 cp "$JAR" plugins/
 if [ "$MODE" = plugins ] && [ -d "${PLUGINS_DIR:-}" ]; then cp "$PLUGINS_DIR"/*.jar plugins/ 2>/dev/null; fi
 
