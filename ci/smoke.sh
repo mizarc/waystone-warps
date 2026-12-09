@@ -3,7 +3,7 @@
 # Starts a real server with the jar, runs the admin commands from the console, stops it and fails on any plugin problem in the log.
 set -u
 SRV="${1:?paper|folia}"; MODE="${2:?plain|plugins|restart|mysql}"; MC="${MC_VERSION:?set MC_VERSION}"
-JAR="${JAR:-$(ls build/libs/Waystones-*.jar | head -1)}"; ROOT="$PWD"; RUN="$ROOT/run/$SRV-$MODE"; CACHE="$ROOT/.cache/servers"
+ROOT="$PWD"; JAR="${JAR:-$(ls "$ROOT"/build/libs/Waystones-*.jar | head -1)}"; JAR="$(realpath "$JAR")"; [ -f "$JAR" ] || { echo "FAIL: no plugin jar at $JAR"; exit 1; }; RUN="$ROOT/run/$SRV-$MODE"; CACHE="$ROOT/.cache/servers"
 START_TIMEOUT="${START_TIMEOUT:-300}"; STOP_TIMEOUT="${STOP_TIMEOUT:-90}"
 mkdir -p "$CACHE"; rm -rf "$RUN"; mkdir -p "$RUN/plugins"; cd "$RUN" || exit 1
 
@@ -21,7 +21,7 @@ fi
 cp "$SJAR" server.jar
 echo "eula=true" > eula.txt
 printf 'online-mode=false\nserver-port=25565\nspawn-protection=0\ngenerate-structures=false\nview-distance=4\nsimulation-distance=4\n' > server.properties
-cp "$JAR" plugins/
+cp "$JAR" plugins/ || { echo "FAIL: could not copy $JAR into plugins/"; exit 1; }
 if [ "$MODE" = plugins ] && [ -d "${PLUGINS_DIR:-}" ]; then cp "$PLUGINS_DIR"/*.jar plugins/ 2>/dev/null; fi
 
 # 2. One run: start, wait for the enabled line, send commands through a FIFO, stop. $1 = log file name

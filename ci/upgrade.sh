@@ -2,7 +2,7 @@
 # Usage: ci/upgrade.sh   Env: MC_VERSION, JAR (new jar), GH_TOKEN, REPO (owner/repo, default $GITHUB_REPOSITORY).
 # Old release jar starts once and stops; the new jar replaces it and starts again. Config keys, backups and commands must survive.
 set -u
-MC="${MC_VERSION:?set MC_VERSION}"; NEW="${JAR:-$(ls build/libs/Waystones-*.jar | head -1)}"; REPO="${REPO:-${GITHUB_REPOSITORY:?}}"; ROOT="$PWD"
+MC="${MC_VERSION:?set MC_VERSION}"; NEW="$(realpath "${JAR:-$(ls build/libs/Waystones-*.jar | head -1)}")"; REPO="${REPO:-${GITHUB_REPOSITORY:?}}"; ROOT="$PWD"
 RUN="$ROOT/run/upgrade"; mkdir -p "$RUN/old"; rm -rf "$RUN/old"/* "$RUN/plugins"; mkdir -p "$RUN/plugins"
 # 1. newest published release jar (exit 78 = there is no release yet, nothing to upgrade from)
 gh release download --repo "$REPO" --pattern 'Waystones-*.jar' --dir "$RUN/old" 2>/dev/null || { echo "::warning::no release jar to upgrade from"; exit 78; }
