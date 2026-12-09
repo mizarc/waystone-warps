@@ -24,7 +24,10 @@ jobs:
           languages: java-kotlin
           build-mode: manual
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew shadowJar
+      # CodeQL traces the compiler, which needs far more memory. In-process Kotlin compilation (no separate Kotlin daemon the
+      # tracer cannot see), one single-use Gradle JVM with a big heap, and no build cache so the compile really runs.
+      - name: Build for CodeQL
+        run: ./gradlew shadowJar --no-daemon --no-build-cache -Pkotlin.compiler.execution.strategy=in-process "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g"
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
       - uses: github/codeql-action/analyze@v3
         with: { category: '/language:java-kotlin' }
