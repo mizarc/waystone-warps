@@ -1,4 +1,4 @@
-name: Upgrade test (newest release -> this commit)
+name: Migration Test
 
 on:
   push:
