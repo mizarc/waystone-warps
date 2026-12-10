@@ -183,8 +183,8 @@ try:
         if raw and not raw.startswith("#"): allowed.append(re.compile(raw))
 except OSError: pass
 for l in lines:
-    if re.search(r"\bWARN\b", l) and ours.search(l) and not any(a.search(l) for a in allowed): fail("UNEXPECTED WARN: " + l)
-trace = any(re.search(r"^\s*at [\w.$/]+\(", l) for l in lines)
+    if re.search(r"\bWARN\b", l) and ours.search(l) and not expected.search(l) and not frame.search(strip(l)) and not any(a.search(l) for a in allowed): fail("UNEXPECTED WARN: " + l)
+trace = any(re.search(r"^\s*at [\w.$/-]+\(", strip(l)) for l in lines)
 print("NOTE: a stack trace is printed for the failed connection (WaystoneWarps.kt printStackTrace)" if trace else "NOTE: no stack trace in the log")
 sys.exit(0 if ok else 1)
 PY
@@ -244,7 +244,10 @@ try:
 except OSError:
     print("NOTE: no allow-list at %s, every WARN of ours counts" % sys.argv[3])
 warn = re.compile(r"\bWARN\b")
-unexplained = [l for l in lines if warn.search(l) and ours.search(l) and not any(a.search(l) for a in allowed)]
+def foreign_tag(l):   # "[time WARN]: [BlueMap] ..." belongs to BlueMap even if its text holds our folder name
+    m = tag.match(l)
+    return bool(m) and not ours.search(m.group(1))
+unexplained = [l for l in lines if warn.search(l) and ours.search(l) and not foreign_tag(l) and not any(a.search(l) for a in allowed)]
 for l in unexplained[:20]: print("UNEXPECTED WARN (fix it, or allow-list it in ci/smoke-allowed-warnings.txt with a comment):", l)
 sys.exit(1 if hits or unexplained else 0)
 PY

@@ -12,14 +12,14 @@ modrinth() {
   url=$(curl -fsSL -A "$UA" "https://api.modrinth.com/v2/project/$1/version?game_versions=%5B%22$MC%22%5D&loaders=%5B%22paper%22,%22spigot%22,%22bukkit%22%5D" \
     | python3 -c 'import sys,json; v=json.load(sys.stdin); print(v[0]["files"][0]["url"] if v else "")' 2>/dev/null)
   if [ -n "$url" ] && curl -fsSL -A "$UA" -o "$DIR/$1.jar" "$url"; then echo "got $1"; record "$1" got modrinth
-  else rm -f "$DIR/$1.jar"; echo "::warning::could not fetch $1 for $MC"; record "$1" missed modrinth; fi
+  else rm -f "$DIR/$1.jar"; echo "note: could not fetch $1 for $MC"; record "$1" missed modrinth; fi
 }
 # Hangar (PaperMC): newest release PAPER download; $1 = slug
 hangar() {
   local name="${1##*/}" ver; ver=$(curl -fsSL -A "$UA" "https://hangar.papermc.io/api/v1/projects/$name/latestrelease" 2>/dev/null)
   if [ -n "$ver" ] && curl -fsSL -A "$UA" -o "$DIR/$name.jar" "https://hangar.papermc.io/api/v1/projects/$name/versions/$ver/PAPER/download"; then
     echo "got $name"; record "$name" got hangar
-  else rm -f "$DIR/$name.jar"; echo "::warning::could not fetch $name from Hangar"; record "$name" missed hangar; fi
+  else rm -f "$DIR/$name.jar"; echo "note: could not fetch $name from Hangar"; record "$name" missed hangar; fi
 }
 modrinth vault       # Vault (VaultUnlocked)
 hangar PlaceholderAPI

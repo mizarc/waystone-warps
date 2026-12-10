@@ -12,15 +12,15 @@ jobs:
   jar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'temurin' }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew shadowJar ciHarnessJar   # ciHarnessJar = the CI-only harness plugin (H7), never released
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: smoke-jar, path: build/libs/ }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: harness-jar, path: build/ci/ }
 
   smoke:
@@ -47,17 +47,17 @@ jobs:
           --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
           --health-interval=5s --health-timeout=5s --health-retries=30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'temurin' }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: smoke-jar, path: build/libs }
       - name: Download the harness plugin
         if: matrix.mode == 'harness'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with: { name: harness-jar, path: build/ci }
       - name: Cache server jars
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .cache/servers
           key: servers-${{ matrix.server }}-${{ env.MC_VERSION }}
@@ -87,7 +87,7 @@ jobs:
           exit "$rc"
       - name: Upload logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: smoke-logs-${{ matrix.server }}-${{ matrix.mode }}
           path: |

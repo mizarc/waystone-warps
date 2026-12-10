@@ -16,14 +16,14 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'temurin' }
       - uses: github/codeql-action/init@v3
         with:
           languages: java-kotlin
           build-mode: manual
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       # CodeQL traces the compiler, which needs far more memory. In-process Kotlin compilation (no separate Kotlin daemon the
       # tracer cannot see), one single-use Gradle JVM with a big heap, and no build cache so the compile really runs.
       - name: Build for CodeQL

@@ -12,10 +12,10 @@ jobs:
       contents: write   # creates the draft release
       packages: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'temurin' }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Test
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
         run: ./gradlew test

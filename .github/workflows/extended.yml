@@ -33,13 +33,13 @@ jobs:
   jar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'temurin' }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew shadowJar
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: extended-jar, path: build/libs/ }
 
   seeded:
@@ -52,13 +52,13 @@ jobs:
         server: [paper, folia]
         profile: [normal, large, crash, soak]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'temurin' }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: extended-jar, path: build/libs }
       - name: Cache server jars
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .cache/servers
           key: servers-${{ matrix.server }}-${{ env.MC_VERSION }}
@@ -79,7 +79,7 @@ jobs:
           exit "$rc"
       - name: Upload logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: seeded-logs-${{ matrix.server }}-${{ matrix.profile }}
           path: |
@@ -117,13 +117,13 @@ jobs:
           --health-cmd="${{ matrix.health }}"
           --health-interval=5s --health-timeout=5s --health-retries=30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'temurin' }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: extended-jar, path: build/libs }
       - name: Cache server jars
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .cache/servers
           key: servers-paper-${{ env.MC_VERSION }}
@@ -138,7 +138,7 @@ jobs:
           exit "$rc"
       - name: Upload logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: db-logs-${{ matrix.name }}-${{ matrix.mode }}
           path: |
