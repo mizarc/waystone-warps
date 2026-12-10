@@ -47,17 +47,107 @@ def _md5_v3(data):
     return bytes(b)
 
 
+def _nbt_read(raw):
+    """Minimal NBT reader (gzip or plain, big endian). Returns the root compound as a dict; arrays stay lists."""
+    import gzip
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+    pos = 0
+
+    def take(n):
+        nonlocal pos
+        if pos + n > len(raw):
+            raise ValueError("truncated NBT")
+        b = raw[pos:pos + n]
+        pos += n
+        return b
+
+    def name():
+        return take(struct.unpack(">H", take(2))[0]).decode("utf-8", "replace")
+
+    def payload(t):
+        if t == 1: return struct.unpack(">b", take(1))[0]
+        if t == 2: return struct.unpack(">h", take(2))[0]
+        if t == 3: return struct.unpack(">i", take(4))[0]
+        if t == 4: return struct.unpack(">q", take(8))[0]
+        if t == 5: return struct.unpack(">f", take(4))[0]
+        if t == 6: return struct.unpack(">d", take(8))[0]
+        if t == 7: return list(take(struct.unpack(">i", take(4))[0]))
+        if t == 8: return name()
+        if t == 9:
+            et, n = struct.unpack(">bi", take(5))
+            return [payload(et) for _ in range(n)]
+        if t == 10:
+            out = {}
+            while True:
+                et = take(1)[0]
+                if et == 0:
+                    return out
+                k = name()
+                out[k] = payload(et)
+        if t == 11:
+            n = struct.unpack(">i", take(4))[0]
+            return list(struct.unpack(">%di" % n, take(4 * n)))
+        if t == 12:
+            n = struct.unpack(">i", take(4))[0]
+            return list(struct.unpack(">%dq" % n, take(8 * n)))
+        raise ValueError("unknown NBT tag %d" % t)
+
+    root_type = take(1)[0]
+    if root_type != 10:
+        raise ValueError("root tag is %d, expected a compound" % root_type)
+    name()
+    return payload(10)
+
+
+def _find_uuid(tag):
+    """The 'uuid' entry of Paper's data/paper/metadata.dat (PaperWorldMetadata), wherever the data wrapper puts it.
+    Accepts vanilla's int[4] form, a string, or a long[2] pair; anything else is reported by the caller."""
+    if isinstance(tag, dict):
+        if "uuid" in tag:
+            v = tag["uuid"]
+            if isinstance(v, str):
+                return str(uuid.UUID(v))
+            if isinstance(v, list) and len(v) == 4 and all(isinstance(i, int) for i in v):   # UUIDUtil.CODEC
+                return str(uuid.UUID(int=sum((i & 0xFFFFFFFF) << (96 - 32 * n) for n, i in enumerate(v))))
+            if isinstance(v, list) and len(v) == 2 and all(isinstance(i, int) for i in v):
+                return str(uuid.UUID(int=((v[0] & (2**64 - 1)) << 64) | (v[1] & (2**64 - 1))))
+        for v in tag.values():
+            found = _find_uuid(v)
+            if found:
+                return found
+    return None
+
+
 def world_uid(run):
+    """The overworld's Bukkit World#getUID, read from what the stopped server wrote.
+    Paper 26.1+: <world>/dimensions/minecraft/overworld/data/paper/metadata.dat (NBT, field `uuid`).
+    Older Paper/Folia: <world>/uid.dat (two longs). WORLD_UID overrides both."""
     if os.environ.get("WORLD_UID"):
         return str(uuid.UUID(os.environ["WORLD_UID"]))
-    found = []
+    skip = ("/plugins", "/.cache", "/libraries", "/versions", "/cache")
+    meta, legacy = [], []
     for root, _, files in os.walk(run):
-        if "uid.dat" in files and "/plugins" not in root and "/.cache" not in root:
-            found.append(os.path.join(root, "uid.dat"))
+        if any(s in root for s in skip):
+            continue
+        if "metadata.dat" in files and root.replace(os.sep, "/").endswith("/overworld/data/paper"):
+            meta.append(os.path.join(root, "metadata.dat"))
+        if "uid.dat" in files:
+            legacy.append(os.path.join(root, "uid.dat"))
+    if meta:
+        meta.sort(key=len)
+        try:
+            found = _find_uuid(_nbt_read(open(meta[0], "rb").read()))
+        except (ValueError, OSError, struct.error) as e:
+            sys.exit("FAIL: cannot read %s: %s; set WORLD_UID" % (meta[0], e))
+        if not found:
+            sys.exit("FAIL: %s has no usable `uuid` entry; set WORLD_UID" % meta[0])
+        return found
     # The overworld: the shortest path that is not a nether/end folder
-    main = sorted((f for f in found if "nether" not in f and "the_end" not in f), key=len)
+    main = sorted((f for f in legacy if "nether" not in f and "the_end" not in f), key=len)
     if not main:
-        sys.exit("FAIL: no overworld uid.dat under %s (found: %s); set WORLD_UID" % (run, found or "none"))
+        sys.exit("FAIL: no overworld data/paper/metadata.dat or uid.dat under %s (found: %s); set WORLD_UID"
+                 % (run, (meta + legacy) or "none"))
     raw = open(main[0], "rb").read()
     if len(raw) < 16:
         sys.exit("FAIL: %s is %d bytes, expected 16" % (main[0], len(raw)))
