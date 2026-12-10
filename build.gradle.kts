@@ -213,6 +213,28 @@ paperweight {
     }
 }
 
+// ---------- CI harness plugin (H7) ----------
+// A second, CI-only plugin (src/ciHarness) that drives real-server scenarios. It is NOT part of the release: it builds to
+// build/ci/WaystonesCiHarness.jar, never build/libs, and is never shaded (ci/jar_sanity.sh checks the release jar has no harness class).
+val ciHarness = sourceSets.create("ciHarness") {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations.named(ciHarness.compileOnlyConfigurationName) {
+    extendsFrom(configurations.compileOnly.get(), configurations.implementation.get())
+}
+
+tasks.register<Jar>("ciHarnessJar") {
+    group = "verification"
+    description = "Builds the CI-only harness plugin (build/ci/WaystonesCiHarness.jar)."
+    from(ciHarness.output)   // only the harness' own classes and plugin.yml, not the main output
+    archiveFileName.set("WaystonesCiHarness.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("ci"))
+    manifest {
+        attributes("paperweight-mappings-namespace" to "mojang")
+    }
+}
+
 // ---------- Coverage (JaCoCo) ----------
 jacoco {
     toolVersion = "0.8.14" // first version that reads Java 25 class files

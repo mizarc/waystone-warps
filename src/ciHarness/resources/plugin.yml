@@ -1,0 +1,10 @@
+name: WwCiHarness
+version: 1.0
+api-version: '1.21'
+folia-supported: true
+main: dev.mizarc.waystonewarps.ci.WaystonesCiHarness
+softdepend: [Waystones]
+commands:
+  wwci:
+    description: CI only. wwci run <scenario|all>, console only
+    usage: /wwci run <scenario|all>

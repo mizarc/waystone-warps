@@ -25,6 +25,9 @@ for p in com/github/stefvanschie org/bstats; do has "$p/" && fail "original pack
 for p in com/sk89q me/clip de/bluecolored us/dynmap com/djrapitops org/geysermc net/milkbowl io/papermc org/bukkit; do
   has "$p/" && fail "compileOnly package $p found in the jar"
 done
+# the CI harness (src/ciHarness) must never ship
+has dev/mizarc/waystonewarps/ci/ && fail "CI harness classes (dev/mizarc/waystonewarps/ci/) are in the release jar"
+echo "$PY" | grep -q 'wwci' && fail "plugin.yml of the release jar declares the wwci harness command"
 # bundled resources
 for f in icons.yml config.yml overrides/platform_replace_blocks.yml; do grep -qx "$f" "$LIST" || fail "$f missing"; done
 grep -q '^lang/defaults/.*\.properties$' "$LIST" || fail "lang/defaults/*.properties missing"
