@@ -119,7 +119,7 @@ check_round() {   # $1 = label
     out=$(send_cmd "execute if block $SEED_SPAWN_X $SEED_SPAWN_Y $SEED_SPAWN_Z minecraft:lodestone")
     printf '%s\n' "$out" | grep -q "Test passed" || fail "$1: no lodestone at the seeded spawn waystone"
     out=$(send_cmd "execute if entity @e[type=minecraft:block_display]")
-    built=$(printf '%s\n' "$out" | grep -o "count: [0-9]*" | tail -1)
+    built=$(printf '%s\n' "$out" | grep -oE "[Cc]ount: [0-9]+" | tail -1 | tr 'C' 'c')   # Paper prints "Test passed. Count: 3"
     [ "$built" = "count: 3" ] || fail "$1: block displays ${built:-none}, expected exactly 3 (one waystone loaded)"
   fi
   [ "$STARTUP" -le "$START_BUDGET" ] || fail "$1: startup ${STARTUP}s is over START_BUDGET ${START_BUDGET}s"
