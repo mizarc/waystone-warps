@@ -54,6 +54,8 @@ class UpdateChecker(
         const val PERMISSION = "waystonewarps.admin.update"
         const val MAX_BYTES = 100L * 1024 * 1024
         const val FIRST_CHECK_SECONDS = 30L
+        /** After a failed download of a release, automatic checks wait this long before fetching it again. */
+        const val RETRY_AFTER_MILLIS = 6L * 3600 * 1000
         const val USER_AGENT = "WaystoneWarps-Updater"
     }
 
@@ -77,6 +79,11 @@ class UpdateChecker(
 
     @Volatile private var pending: Result.Available? = null
     @Volatile private var stagedTag: String? = null
+    // A download that failed: its tag, the reason and when an automatic check may try again (stops a broken download
+    // from hitting GitHub on every check and restart; `/ww update` always tries).
+    @Volatile private var failedTag: String? = null
+    @Volatile private var failedProblem: String? = null
+    @Volatile private var retryAtMillis = 0L
     private var announcedTag: String? = null
     @Volatile private var lastFailure: String? = null
     private var task: ScheduledTask? = null
@@ -128,7 +135,7 @@ class UpdateChecker(
     /** `/ww update`: checks now (whatever `update.enabled` says) and tells [sender] what it found. */
     fun checkNow(sender: CommandSender) {
         send(sender, text(sender, LocalizationKeys.UPDATE_CHECKING), NamedTextColor.GRAY)
-        Bukkit.getAsyncScheduler().runNow(plugin, Consumer { report(sender, check()) })
+        Bukkit.getAsyncScheduler().runNow(plugin, Consumer { report(sender, check(manual = true)) })
     }
 
     @EventHandler
@@ -159,7 +166,7 @@ class UpdateChecker(
     }
 
     @Synchronized
-    private fun check(): Result {
+    private fun check(manual: Boolean = false): Result {
         val current = plugin.pluginMeta.version
         val numbers = ReleaseVersion.parse(current)
         if (numbers == null || numbers.all { it == 0 }) return Result.Failed("this is a development build")
@@ -176,8 +183,11 @@ class UpdateChecker(
             pending = null
             return Result.UpToDate(current)
         }
-        val problem = if (download && stagedTag != release.tag) stage(release) else null
-        if (download && problem == null) stagedTag = release.tag
+        val problem = if (download && stagedTag != release.tag) stageWithBackoff(release, manual) else null
+        if (download && problem == null) {
+            stagedTag = release.tag
+            failedTag = null
+        }
         val result = Result.Available(release, current, download && problem == null, problem)
         pending = result
         return result
@@ -199,6 +209,19 @@ class UpdateChecker(
 
     /** Downloads the release jar into the update folder. Returns null on success, or what went wrong. */
     private fun stage(release: ReleaseInfo): String? = stager.stage(release)
+
+    /** Like [stage], but after a failure the same release is not downloaded again by automatic checks for a while. */
+    private fun stageWithBackoff(release: ReleaseInfo, manual: Boolean): String? {
+        val now = System.currentTimeMillis()
+        if (!manual && failedTag == release.tag && now < retryAtMillis) return failedProblem
+        val problem = stage(release)
+        if (problem != null) {
+            failedTag = release.tag
+            failedProblem = problem
+            retryAtMillis = now + RETRY_AFTER_MILLIS
+        }
+        return problem
+    }
 
     // ---------------------------------------------------------------------------------------------
     // Messages

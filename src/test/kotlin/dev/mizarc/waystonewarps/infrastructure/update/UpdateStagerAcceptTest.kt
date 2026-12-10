@@ -73,6 +73,30 @@ class UpdateStagerAcceptTest {
     }
 
     @Test
+    fun aStagedFileWithTheSameChecksumIsNotDownloadedAgain() {
+        val f = fx()
+        val bytes = jarBytes()
+        f.server.serve("/a.jar", body = bytes)
+        val release = f.release(size = bytes.size.toLong(), sha = sha256Hex(bytes))
+        assertNull(f.stager.stage(release))
+        assertEquals(1, f.server.requests.get())
+        assertNull(f.stager.stage(release))
+        assertEquals(1, f.server.requests.get())
+        assertContentEquals(bytes, File(f.folder, f.currentJar).readBytes())
+    }
+
+    @Test
+    fun aStagedFileWithoutAKnownChecksumIsDownloadedAgain() {
+        val f = fx()
+        val bytes = jarBytes()
+        f.server.serve("/a.jar", body = bytes)
+        val release = f.release(size = bytes.size.toLong())
+        assertNull(f.stager.stage(release))
+        assertNull(f.stager.stage(release))
+        assertEquals(2, f.server.requests.get())
+    }
+
+    @Test
     fun aLeftoverPartFileFromAnEarlierRunIsClearedBeforeDownloading() {
         val f = fx()
         f.folder.mkdirs()

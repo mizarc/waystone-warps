@@ -42,6 +42,11 @@ class UpdateStager(
         folder.mkdirs()
         val part = File(folder, "$name.part")
         val target = File(folder, name)
+        // Already staged (an update that was not applied before a restart): no second download, but only when
+        // GitHub's checksum proves the file is the same one.
+        if (asset.sha256 != null && target.isFile && sha256(target).equals(asset.sha256, ignoreCase = true) && isThisPlugin(target)) {
+            return null
+        }
         return try {
             part.delete()
             val request = HttpRequest.newBuilder(URI(asset.url))
