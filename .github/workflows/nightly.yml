@@ -27,10 +27,17 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPEAT: ${{ inputs.repeat }}
-        run: ./gradlew test "-PwwRepeat=$REPEAT"
+          GRADLE_LOG: diag/stress-gradle.log
+        run: bash ci/gradle_retry.sh test "-PwwRepeat=$REPEAT"
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: nightly-test-report, path: build/reports/tests/test }
+        with:
+          name: nightly-test-report
+          path: |
+            build/reports/tests/test
+            build/test-results/test/*.xml
+            diag/
+          if-no-files-found: ignore
 
   mutation:
     if: ${{ inputs.mutation }}
@@ -44,8 +51,35 @@ jobs:
         with: { java-version: '25', distribution: 'temurin' }
       - uses: gradle/actions/setup-gradle@v6
       - name: PIT
-        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
-        run: ./gradlew pitest -PwithPit
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GRADLE_LOG: diag/pit-gradle.log
+        run: bash ci/gradle_retry.sh pitest -PwithPit
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: pit-report, path: build/reports/pitest }
+        with:
+          name: pit-report
+          path: |
+            build/reports/pitest
+            diag/
+          if-no-files-found: ignore
+
+  # One place to look: both jobs condensed into diagnosis.md (shown on the run summary page) and uploaded as ONE artifact
+  diagnosis:
+    name: diagnosis (the only artifact you need)
+    if: ${{ always() }}
+    needs: [stress, mutation]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: mkdir -p artifacts
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { path: artifacts }
+      - name: Build the report
+        env: { NEEDS_JSON: '${{ toJSON(needs) }}' }
+        run: |
+          python3 ci/collect_diagnosis.py artifacts diagnosis "Nightly diagnosis (stress + mutation)"
+          head -c 900000 diagnosis/diagnosis.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with: { name: diagnosis-nightly, path: diagnosis/ }

@@ -43,7 +43,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'temurin' }
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew shadowJar
+      - run: bash ci/gradle_retry.sh shadowJar
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
       - uses: actions/upload-artifact@v7
         with: { name: upgrade-jar, path: build/libs/ }

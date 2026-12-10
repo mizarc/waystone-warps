@@ -15,7 +15,7 @@ on:
         default: '100000'
       large_heap:
         description: Server heap in the large profile
-        default: '256M'
+        default: '768M'
       crash_rounds:
         description: kill -9 rounds in the crash profile (max 10)
         default: '5'
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'temurin' }
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew shadowJar
+      - run: bash ci/gradle_retry.sh shadowJar
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
       - uses: actions/upload-artifact@v7
         with: { name: extended-jar, path: build/libs/ }
@@ -67,13 +67,14 @@ jobs:
           SEED_WARPS: ${{ inputs.seed_warps || '50' }}
           START_BUDGET: ${{ inputs.start_budget || '120' }}
           LARGE_DISC: ${{ inputs.large_discoveries || '100000' }}
-          LARGE_HEAP: ${{ inputs.large_heap || '256M' }}
+          LARGE_HEAP: ${{ inputs.large_heap || '768M' }}
           CRASH_ROUNDS: ${{ inputs.crash_rounds || '5' }}
           SOAK_RELOADS: ${{ inputs.soak_reloads || '20' }}
         run: |
           set +e
+          mkdir -p diag
           if [ "${{ matrix.profile }}" = large ]; then export SEED_DISCOVERIES="$LARGE_DISC" JAVA_XMX="$LARGE_HEAP"; fi
-          bash ci/seeded.sh "${{ matrix.server }}" "${{ matrix.profile }}"; rc=$?
+          bash ci/seeded.sh "${{ matrix.server }}" "${{ matrix.profile }}" 2>&1 | tee "diag/step-seeded-${{ matrix.server }}-${{ matrix.profile }}.log"; rc=${PIPESTATUS[0]}
           # 78 = this server has no build for the version: a warning, not a failure
           if [ "$rc" = 78 ]; then echo "::warning::no ${{ matrix.server }} build for $MC_VERSION"; echo "Skipped: no ${{ matrix.server }} build for $MC_VERSION" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           exit "$rc"
@@ -83,8 +84,11 @@ jobs:
         with:
           name: seeded-logs-${{ matrix.server }}-${{ matrix.profile }}
           path: |
+            diag/
             run/*/*.log
             run/*/*.env
+            run/*/*.err
+            run/*/tree.txt
             run/*/status*.txt
             run/*/logs/latest.log
             run/*/plugins/Waystones/config.yml
@@ -132,8 +136,9 @@ jobs:
           DB_DRIVER: ${{ matrix.driver }}
         run: |
           set +e
+          mkdir -p diag
           echo "Database image: ${{ matrix.image }}, plugin driver: $DB_DRIVER, mode: ${{ matrix.mode }}" >> "$GITHUB_STEP_SUMMARY"
-          bash ci/smoke.sh paper "${{ matrix.mode }}"; rc=$?
+          bash ci/smoke.sh paper "${{ matrix.mode }}" 2>&1 | tee "diag/step-${{ matrix.name }}-${{ matrix.mode }}.log"; rc=${PIPESTATUS[0]}
           if [ "$rc" = 78 ]; then echo "::warning::no paper build for $MC_VERSION"; exit 0; fi
           exit "$rc"
       - name: Upload logs
@@ -142,7 +147,28 @@ jobs:
         with:
           name: db-logs-${{ matrix.name }}-${{ matrix.mode }}
           path: |
+            diag/
             run/*/*.log
             run/*/summary.md
             run/*/logs/latest.log
             run/*/plugins/Waystones/config.yml
+
+  # One place to look: every artifact of this run condensed into diagnosis.md (shown on the run summary page) and uploaded as ONE artifact
+  diagnosis:
+    name: diagnosis (the only artifact you need)
+    if: ${{ always() }}
+    needs: [jar, seeded, dbimages]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: mkdir -p artifacts
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { path: artifacts, pattern: '*-logs-*' }
+      - name: Build the report
+        env: { NEEDS_JSON: '${{ toJSON(needs) }}' }
+        run: |
+          python3 ci/collect_diagnosis.py artifacts diagnosis "Extended checks diagnosis"
+          head -c 900000 diagnosis/diagnosis.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with: { name: diagnosis-extended, path: diagnosis/ }
