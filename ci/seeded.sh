@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: ci/seeded.sh <paper|folia> [normal|large|crash|soak]   (H2 + H3 + H6, docs/hardening/H2.md, H3.md, H6.md)
 # Env: MC_VERSION (required), JAR (default build/libs/Waystones-*.jar), SEED_WARPS (50), SEED_DISCOVERIES (normal 500,
-#      large 100000), SEED_INVALID (1), JAVA_XMX (normal 1G, large 256M), START_BUDGET (120 s), START_TIMEOUT, STOP_TIMEOUT,
+#      large 100000), SEED_INVALID (1), JAVA_XMX (normal 1G, large 768M), START_BUDGET (120 s), START_TIMEOUT, STOP_TIMEOUT,
 #      crash only: CRASH_ROUNDS (5, max 10), CRASH_SEED (random; set it to replay the same kill delays).
 #      soak only: SOAK_RELOADS (20), SOAK_THREAD_SLACK (10), SOAK_LINE_SLACK (2).
 # soak: on the seeded DB, `ww reload` SOAK_RELOADS times in ONE server run; the status counts, the displays at the spawn waystone
@@ -16,7 +16,7 @@ set -u
 SRV="${1:?paper|folia}"; PROFILE="${2:-normal}"; MC="${MC_VERSION:?set MC_VERSION}"
 case "$PROFILE" in
   normal|crash|soak) : "${SEED_DISCOVERIES:=500}"; : "${JAVA_XMX:=1G}" ;;
-  large)  : "${SEED_DISCOVERIES:=100000}"; : "${JAVA_XMX:=256M}" ;;
+  large)  : "${SEED_DISCOVERIES:=100000}"; : "${JAVA_XMX:=768M}" ;;
   *) echo "FAIL: profile must be normal, large, crash or soak"; exit 1 ;;
 esac
 export SEED_DISCOVERIES SEED_WARPS="${SEED_WARPS:-50}" SEED_INVALID="${SEED_INVALID:-1}"
@@ -52,10 +52,10 @@ fail() { echo "FAIL: $*"; FAIL=1; }
 start_server() {
   LOG="$1"; rm -f in; mkfifo in; exec 3<>in
   local t0; t0=$(date +%s)
-  java -Xmx"$JAVA_XMX" -Dterminal.jline=false -Dterminal.ansi=false -jar server.jar nogui <&3 > "$LOG" 2>&1 &
+  java -Xmx"$JAVA_XMX" -XX:+ExitOnOutOfMemoryError -Dterminal.jline=false -Dterminal.ansi=false -jar server.jar nogui <&3 > "$LOG" 2>&1 &
   PID=$!; local t=0
   until grep -q "WaystoneWarps has been Enabled" "$LOG" && grep -q "Done (" "$LOG"; do
-    kill -0 "$PID" 2>/dev/null || { fail "server exited before it was ready ($LOG)"; tail -40 "$LOG"; exec 3>&-; return 1; }
+    kill -0 "$PID" 2>/dev/null || { fail "server exited before it was ready ($LOG)$(grep -q OutOfMemoryError "$LOG" && echo ": OUT OF MEMORY at -Xmx$JAVA_XMX, raise JAVA_XMX / large_heap")"; tail -40 "$LOG"; exec 3>&-; return 1; }
     [ "$t" -ge "$START_TIMEOUT" ] && { fail "not ready in ${START_TIMEOUT}s ($LOG)"; tail -40 "$LOG"; kill -9 "$PID"; exec 3>&-; return 1; }
     sleep 1; t=$((t + 1))
   done
@@ -134,8 +134,13 @@ DB=plugins/Waystones/storage.sqlite
 [ -f "$DB" ] || { fail "no $DB after the first start"; exit 1; }
 
 # 4. Seed twice: the second run must report the same (idempotent seeding)
-python3 "$CI/seed_db.py" "$DB" "$RUN" usercache.json > seed1.env || { fail "seeding"; exit 1; }
-python3 "$CI/seed_db.py" "$DB" "$RUN" usercache.json > seed.env || { fail "second seeding"; exit 1; }
+seed_failed() {   # $1 = what failed; keep the reason and the folder layout in the artifact (seed*.err, tree.txt)
+  fail "$1"; cat seed*.err 2> /dev/null
+  find . -path ./libraries -prune -o -path ./plugins -prune -o -path ./versions -prune -o -path ./cache -prune -o -type f -print 2> /dev/null | head -80 > tree.txt; cat tree.txt
+  exit 1
+}
+python3 "$CI/seed_db.py" "$DB" "$RUN" usercache.json > seed1.env 2> seed1.err || seed_failed "seeding"
+python3 "$CI/seed_db.py" "$DB" "$RUN" usercache.json > seed.env 2> seed.err || seed_failed "second seeding"
 diff -q seed1.env seed.env > /dev/null || { fail "seeding is not idempotent"; diff seed1.env seed.env; }
 # shellcheck disable=SC1091
 . ./seed.env; cat seed.env

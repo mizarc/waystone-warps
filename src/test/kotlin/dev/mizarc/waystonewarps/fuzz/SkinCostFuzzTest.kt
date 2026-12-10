@@ -36,7 +36,7 @@ class SkinCostFuzzTest {
             SkinCostType.SELF -> assertTrue(!c.item.isNullOrBlank() && c.amount == 1.0, "SELF needs a block: $input")
             SkinCostType.FREE -> assertEquals(0.0, c.amount, input)
             SkinCostType.ITEM -> {
-                assertTrue(c.item != null && itemOk.matches(c.item!!), "ITEM id malformed '${c.item}': $input")
+                assertTrue(c.item != null && itemOk.matches(c.item), "ITEM id malformed '${c.item}': $input")
                 assertTrue(c.amount >= 1.0 && c.amount == Math.rint(c.amount), "ITEM amount ${c.amount}: $input")
             }
             SkinCostType.XP_LEVELS, SkinCostType.XP_POINTS -> {

@@ -10,6 +10,8 @@ There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and 
 ## [1.9.2] - Unreleased
 
 ### Fixed
+- MySQL/MariaDB storage on Paper 26.2: the JDBC drivers are no longer expected on the server (Paper 26.2 has no MariaDB driver) but loaded by the plugin, so `type: MYSQL` works with either driver.
+- With synchronous database writes, two writes at the same moment on SQLite could fail with "database is locked"; they now wait for each other.
 - A value with both a quote and a brace (for example `{}`) in a `%placeholder%` no longer breaks the message it is put in.
 - Editing a waystone name that holds a literal `&` followed by a colour code no longer loses the colour.
 - Two threads saving the same waystone at once can no longer leave memory and the database on different versions until a restart.
