@@ -1,0 +1,148 @@
+name: Extended checks
+
+# Heavy server runs (docs/HARDENING-PLAN.md). Manual only, on purpose: one click runs everything with the defaults.
+on:
+  workflow_dispatch:
+    inputs:
+      mc_version:
+        description: Minecraft version (matches the Paper dev bundle)
+        default: '26.2'
+      seed_warps:
+        description: Seeded waystones (one is in the forceloaded chunk 0,0)
+        default: '50'
+      large_discoveries:
+        description: Discoveries in the large profile
+        default: '100000'
+      large_heap:
+        description: Server heap in the large profile
+        default: '256M'
+      crash_rounds:
+        description: kill -9 rounds in the crash profile (max 10)
+        default: '5'
+      soak_reloads:
+        description: '`ww reload` count in the soak profile (min 5)'
+        default: '20'
+      start_budget:
+        description: Max seconds from launch to Done before the run fails
+        default: '120'
+
+env:
+  MC_VERSION: ${{ inputs.mc_version || '26.2' }}
+
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '25', distribution: 'temurin' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew shadowJar
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - uses: actions/upload-artifact@v4
+        with: { name: extended-jar, path: build/libs/ }
+
+  seeded:
+    name: seeded ${{ matrix.server }} / ${{ matrix.profile }}
+    needs: jar
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [paper, folia]
+        profile: [normal, large, crash, soak]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '25', distribution: 'temurin' }
+      - uses: actions/download-artifact@v4
+        with: { name: extended-jar, path: build/libs }
+      - name: Cache server jars
+        uses: actions/cache@v4
+        with:
+          path: .cache/servers
+          key: servers-${{ matrix.server }}-${{ env.MC_VERSION }}
+      - name: Seeded run
+        env:
+          SEED_WARPS: ${{ inputs.seed_warps || '50' }}
+          START_BUDGET: ${{ inputs.start_budget || '120' }}
+          LARGE_DISC: ${{ inputs.large_discoveries || '100000' }}
+          LARGE_HEAP: ${{ inputs.large_heap || '256M' }}
+          CRASH_ROUNDS: ${{ inputs.crash_rounds || '5' }}
+          SOAK_RELOADS: ${{ inputs.soak_reloads || '20' }}
+        run: |
+          set +e
+          if [ "${{ matrix.profile }}" = large ]; then export SEED_DISCOVERIES="$LARGE_DISC" JAVA_XMX="$LARGE_HEAP"; fi
+          bash ci/seeded.sh "${{ matrix.server }}" "${{ matrix.profile }}"; rc=$?
+          # 78 = this server has no build for the version: a warning, not a failure
+          if [ "$rc" = 78 ]; then echo "::warning::no ${{ matrix.server }} build for $MC_VERSION"; echo "Skipped: no ${{ matrix.server }} build for $MC_VERSION" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          exit "$rc"
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seeded-logs-${{ matrix.server }}-${{ matrix.profile }}
+          path: |
+            run/*/*.log
+            run/*/*.env
+            run/*/status*.txt
+            run/*/logs/latest.log
+            run/*/plugins/Waystones/config.yml
+
+  # H5: the smoke database modes against every supported server image (mysql = normal use and a restart, baddb = wrong password)
+  dbimages:
+    name: ${{ matrix.name }} / ${{ matrix.mode }}
+    needs: jar
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [mysql-8.4, mysql-8.0, mariadb-10.11, mariadb-11.4]
+        mode: [mysql, baddb]
+        include:
+          - { name: mysql-8.4, image: 'mysql:8.4', driver: MYSQL, health: 'mysqladmin ping -h 127.0.0.1 -uroot -proot' }
+          - { name: mysql-8.0, image: 'mysql:8.0', driver: MYSQL, health: 'mysqladmin ping -h 127.0.0.1 -uroot -proot' }
+          - { name: mariadb-10.11, image: 'mariadb:10.11', driver: MARIADB, health: 'healthcheck.sh --connect --innodb_initialized' }
+          - { name: mariadb-11.4, image: 'mariadb:11.4', driver: MARIADB, health: 'healthcheck.sh --connect --innodb_initialized' }
+    services:
+      db:
+        image: ${{ matrix.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: waystones_test
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: waystones_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="${{ matrix.health }}"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '25', distribution: 'temurin' }
+      - uses: actions/download-artifact@v4
+        with: { name: extended-jar, path: build/libs }
+      - name: Cache server jars
+        uses: actions/cache@v4
+        with:
+          path: .cache/servers
+          key: servers-paper-${{ env.MC_VERSION }}
+      - name: Smoke on ${{ matrix.image }}
+        env:
+          DB_DRIVER: ${{ matrix.driver }}
+        run: |
+          set +e
+          echo "Database image: ${{ matrix.image }}, plugin driver: $DB_DRIVER, mode: ${{ matrix.mode }}" >> "$GITHUB_STEP_SUMMARY"
+          bash ci/smoke.sh paper "${{ matrix.mode }}"; rc=$?
+          if [ "$rc" = 78 ]; then echo "::warning::no paper build for $MC_VERSION"; exit 0; fi
+          exit "$rc"
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-logs-${{ matrix.name }}-${{ matrix.mode }}
+          path: |
+            run/*/*.log
+            run/*/summary.md
+            run/*/logs/latest.log
+            run/*/plugins/Waystones/config.yml
