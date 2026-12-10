@@ -1,7 +1,9 @@
 name: Extended checks
 
-# Heavy server runs (docs/HARDENING-PLAN.md). Manual only, on purpose: one click runs everything with the defaults.
+# Heavy server runs (docs/HARDENING-PLAN.md). Runs every night at 02:00 UTC when main has a commit no earlier run covered, and on demand (Run workflow, defaults need no input).
 on:
+  schedule:
+    - cron: '0 2 * * *'
   workflow_dispatch:
     inputs:
       mc_version:
@@ -30,7 +32,32 @@ env:
   MC_VERSION: ${{ inputs.mc_version || '26.2' }}
 
 jobs:
+  # Scheduled runs only test a commit that no earlier run of this workflow has covered (any event, any result); a manual run always runs
+  gate:
+    name: new commits
+    runs-on: ubuntu-latest
+    permissions: { actions: read, contents: read }
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          WF: extended.yml
+        run: |
+          run=true
+          if [ "$EVENT" = schedule ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WF/runs?status=completed&per_page=20" \
+              --jq '[.workflow_runs[] | select((.id | tostring) != $ENV.GITHUB_RUN_ID and .conclusion != "cancelled")][0].head_sha // ""')
+            if [ "$last" = "$GITHUB_SHA" ]; then run=false; fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [ "$run" = true ]; then echo "Testing ${GITHUB_SHA:0:8}" >> "$GITHUB_STEP_SUMMARY"; else echo "No new commits since the last run (${GITHUB_SHA:0:8}): skipped" >> "$GITHUB_STEP_SUMMARY"; fi
+
   jar:
+    needs: gate
+    if: ${{ needs.gate.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -156,8 +183,8 @@ jobs:
   # One place to look: every artifact of this run condensed into diagnosis.md (shown on the run summary page) and uploaded as ONE artifact
   diagnosis:
     name: diagnosis
-    if: ${{ always() }}
-    needs: [jar, seeded, dbimages]
+    if: ${{ always() && needs.gate.outputs.run == 'true' }}
+    needs: [gate, jar, seeded, dbimages]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

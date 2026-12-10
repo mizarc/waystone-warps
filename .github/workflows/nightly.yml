@@ -1,7 +1,9 @@
 name: Nightly (stress + mutation)
 
-# Manual only: Actions > Nightly (stress + mutation) > Run workflow. The defaults need no input, just press the button.
+# Runs every night at 03:00 UTC when main has a commit no earlier run covered, and on demand (Actions > Nightly (stress + mutation) > Run workflow; defaults need no input).
 on:
+  schedule:
+    - cron: '0 3 * * *'
   workflow_dispatch:
     inputs:
       repeat:
@@ -14,7 +16,32 @@ on:
         default: true
 
 jobs:
+  # Scheduled runs only test a commit that no earlier run of this workflow has covered (any event, any result); a manual run always runs
+  gate:
+    name: new commits
+    runs-on: ubuntu-latest
+    permissions: { actions: read, contents: read }
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          WF: nightly.yml
+        run: |
+          run=true
+          if [ "$EVENT" = schedule ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WF/runs?status=completed&per_page=20" \
+              --jq '[.workflow_runs[] | select((.id | tostring) != $ENV.GITHUB_RUN_ID and .conclusion != "cancelled")][0].head_sha // ""')
+            if [ "$last" = "$GITHUB_SHA" ]; then run=false; fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [ "$run" = true ]; then echo "Testing ${GITHUB_SHA:0:8}" >> "$GITHUB_STEP_SUMMARY"; else echo "No new commits since the last run (${GITHUB_SHA:0:8}): skipped" >> "$GITHUB_STEP_SUMMARY"; fi
+
   stress:
+    needs: gate
+    if: ${{ needs.gate.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions: { contents: read, packages: read }
@@ -23,10 +50,10 @@ jobs:
       - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'temurin' }
       - uses: gradle/actions/setup-gradle@v6
-      - name: Tests repeated ${{ inputs.repeat }}x
+      - name: Tests repeated ${{ inputs.repeat || '50' }}x
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPEAT: ${{ inputs.repeat }}
+          REPEAT: ${{ inputs.repeat || '50' }}
           GRADLE_LOG: diag/stress-gradle.log
         run: bash ci/gradle_retry.sh test "-PwwRepeat=$REPEAT"
       - uses: actions/upload-artifact@v7
@@ -40,7 +67,8 @@ jobs:
           if-no-files-found: ignore
 
   mutation:
-    if: ${{ inputs.mutation }}
+    needs: gate
+    if: ${{ needs.gate.outputs.run == 'true' && (github.event_name == 'schedule' || inputs.mutation) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     continue-on-error: true   # PIT on Java 25 is unverified
@@ -67,8 +95,8 @@ jobs:
   # One place to look: both jobs condensed into diagnosis.md (shown on the run summary page) and uploaded as ONE artifact
   diagnosis:
     name: diagnosis
-    if: ${{ always() }}
-    needs: [stress, mutation]
+    if: ${{ always() && needs.gate.outputs.run == 'true' }}
+    needs: [gate, stress, mutation]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
