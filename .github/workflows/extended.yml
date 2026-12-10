@@ -155,7 +155,7 @@ jobs:
 
   # One place to look: every artifact of this run condensed into diagnosis.md (shown on the run summary page) and uploaded as ONE artifact
   diagnosis:
-    name: diagnosis (the only artifact you need)
+    name: diagnosis
     if: ${{ always() }}
     needs: [jar, seeded, dbimages]
     runs-on: ubuntu-latest
