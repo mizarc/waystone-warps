@@ -22,7 +22,7 @@ internal object JdbcDrivers {
         return wanted.firstOrNull { isAvailable(it.className) }
             ?: throw IllegalStateException(
                 "No JDBC driver for ${choice.name} was found on this server " +
-                    "(looked for ${wanted.joinToString { it.className }}). Paper normally bundles both. " +
+                    "(looked for ${wanted.joinToString { it.className }}). Waystones loads both from Maven Central at start-up, so check that the server can reach it. " +
                     "Try changing database.mysql.driver."
             )
     }

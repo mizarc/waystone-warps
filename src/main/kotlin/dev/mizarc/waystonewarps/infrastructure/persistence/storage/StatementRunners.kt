@@ -27,7 +27,8 @@ internal class JdbcStatementRunner(private val database: TransactionalSqlDatabas
  * library has no transaction support here, so a batch uses ONE plain JDBC connection of its own, opened on first use.
  *
  * That connection is only used by the writer thread (batches never overlap each other or the single statements,
- * because one thread runs them all), and every write goes through the writer when async writes are on. Batching is
+ * because one thread runs them all), and every write goes through the writer when async writes are on. With async
+ * writes off, [run] and [runBatch] share one lock, so two of our own writes never reach SQLite at the same moment. Batching is
  * never used with async writes off. The file is in WAL mode on any server that has started before, so readers on the
  * pooled connections are not blocked by a batch; SQLite itself waits (its busy timeout) if two connections ever meet.
  *
@@ -40,6 +41,10 @@ internal class SqliteStatementRunner(
 ) : StatementRunner {
     private var batchConnection: Connection? = null
 
+    // Synchronized: with async writes off, region threads (Folia) or several callers write at once. SQLite has ONE
+    // writer, and two pooled connections that meet get SQLITE_BUSY once the busy timeout (3 s) runs out under load.
+    // A lock in front costs nothing (SQLite would serialise them anyway) and makes the busy error impossible between us.
+    @Synchronized
     override fun run(sql: String, params: Array<out Any?>) {
         idb.executeUpdate(sql, *params)
     }

@@ -62,7 +62,7 @@ jobs:
           WW_TEST_MYSQL_HOST: 127.0.0.1
           WW_TEST_MYSQL_PASSWORD: root
           WW_TEST_MYSQL_DRIVER: ${{ matrix.driver }}
-        run: ./gradlew test
+        run: bash ci/gradle_retry.sh test
 
       - name: Coverage line
         if: always() && matrix.name == 'mysql-8.4'

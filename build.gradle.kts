@@ -272,6 +272,8 @@ tasks.jacocoTestCoverageVerification {
 if (providers.gradleProperty("withPit").isPresent) {
     apply(plugin = "info.solidsoft.pitest")
     extensions.configure<info.solidsoft.gradle.pitest.PitestPluginExtension>("pitest") {
+        // PIT before 1.20.5 cannot read Java 25 class files (ASM: "Unsupported class file major version 69"); 1.20.5 has ASM 9.9, 1.20.6 fixes a slowdown
+        pitestVersion.set("1.20.6")
         junit5PluginVersion.set("1.2.1")
         targetClasses.set(listOf(
             "dev.mizarc.waystonewarps.domain.*",

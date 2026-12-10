@@ -32,7 +32,7 @@ jobs:
       - name: Build Gradle using shadowJar
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew shadowJar
+        run: bash ci/gradle_retry.sh shadowJar
 
       - name: Jar sanity checks
         run: bash ci/jar_sanity.sh "$(ls build/libs/Waystones-*.jar | head -1)"
