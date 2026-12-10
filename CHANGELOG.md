@@ -7,7 +7,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 Entries from 1.1.2 up are for this fork ("Waystones"). Entries from 1.1.0 down are the original Waystone Warps by Mizarc.
 There is no full release from 1.2.0 to 1.4.x: 1.2.0-pre1 was a pre-release, and development then jumped to 1.5.0.
 
-## [Unreleased]
+## [1.9.2] - Unreleased
 
 ### Fixed
 - A value with both a quote and a brace (for example `{}`) in a `%placeholder%` no longer breaks the message it is put in.
