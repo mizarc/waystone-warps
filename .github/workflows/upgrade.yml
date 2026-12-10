@@ -1,19 +1,43 @@
 name: Migration Test
 
+# Upgrades the jar under test from released versions (ci/upgrade.sh). On every push: the newest release. Run manually and the
+# default is every published release (oldest to newest), one job each; an old release that cannot start on this Minecraft
+# version is a warning, not a failure.
 on:
   push:
     branches: [main, 'release/*']
   workflow_dispatch:
+    inputs:
+      from:
+        description: 'Releases to upgrade from: newest, spread (oldest, middle, newest) or all'
+        type: choice
+        options: [all, spread, newest]
+        default: all
 
 env:
   MC_VERSION: '26.2'
+  FROM: ${{ inputs.from || 'newest' }}
 
 jobs:
-  upgrade:
+  plan:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
+    permissions: { contents: read }
+    outputs:
+      tags: ${{ steps.tags.outputs.tags }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          tags=$(bash ci/upgrade.sh --list "$FROM" | jq -R . | jq -sc .)
+          [ "$tags" = "[]" ] && tags='["none"]'   # no release yet: the job below turns "none" into a warning
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "Upgrade from ($FROM): $tags" >> "$GITHUB_STEP_SUMMARY"
+
+  jar:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -21,23 +45,47 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew shadowJar
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - uses: actions/upload-artifact@v4
+        with: { name: upgrade-jar, path: build/libs/ }
+
+  upgrade:
+    name: upgrade from ${{ matrix.tag }}
+    needs: [plan, jar]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ${{ fromJSON(needs.plan.outputs.tags) }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '25', distribution: 'temurin' }
+      - uses: actions/download-artifact@v4
+        with: { name: upgrade-jar, path: build/libs }
       - uses: actions/cache@v4
         with:
           path: .cache/servers
           key: servers-paper-${{ env.MC_VERSION }}
-      - name: Upgrade from the newest release
+      - name: Upgrade from ${{ matrix.tag }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          TAG: ${{ matrix.tag }}
+          # Only the newest release must start on this Minecraft version; older ones are skipped with a warning when they do not
+          OLD_FAILURE_IS_SKIP: ${{ env.FROM == 'newest' && '0' || '1' }}
         run: |
           set +e
           bash ci/upgrade.sh; rc=$?
-          if [ "$rc" = 78 ]; then echo "::warning::nothing to upgrade from"; exit 0; fi   # 78 = no release or no server build
+          if [ "$rc" = 78 ]; then echo "::warning::nothing to upgrade from ($TAG)"; echo "- \`$TAG\`: skipped (78: no release, no server build or the old release does not start here)" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           exit "$rc"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: upgrade-logs
+          name: upgrade-logs-${{ strategy.job-index }}
           path: |
             run/*/*.log
             run/*/plugins/Waystones/config.yml*
+            run/*/plugins/WaystoneWarps/config.yml*

@@ -16,10 +16,12 @@ jobs:
       - uses: actions/setup-java@v4
         with: { java-version: '25', distribution: 'temurin' }
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew shadowJar
+      - run: ./gradlew shadowJar ciHarnessJar   # ciHarnessJar = the CI-only harness plugin (H7), never released
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
       - uses: actions/upload-artifact@v4
         with: { name: smoke-jar, path: build/libs/ }
+      - uses: actions/upload-artifact@v4
+        with: { name: harness-jar, path: build/ci/ }
 
   smoke:
     name: ${{ matrix.server }} / ${{ matrix.mode }}
@@ -32,6 +34,10 @@ jobs:
         mode: [plain, plugins, restart]
         include:
           - { server: paper, mode: mysql }
+          - { server: paper, mode: oldconfig }   # every ci/fixtures/config/*.yml, H4
+          - { server: paper, mode: baddb }       # MySQL with a wrong password, H5
+          - { server: paper, mode: harness }     # real-server scenarios of the CI harness plugin, H7
+          - { server: folia, mode: harness }
     services:
       db:
         image: mysql:8.4
@@ -46,6 +52,10 @@ jobs:
         with: { java-version: '25', distribution: 'temurin' }
       - uses: actions/download-artifact@v4
         with: { name: smoke-jar, path: build/libs }
+      - name: Download the harness plugin
+        if: matrix.mode == 'harness'
+        uses: actions/download-artifact@v4
+        with: { name: harness-jar, path: build/ci }
       - name: Cache server jars
         uses: actions/cache@v4
         with:
@@ -58,11 +68,22 @@ jobs:
         id: smoke
         env:
           PLUGINS_DIR: ${{ github.workspace }}/optional-plugins
+          MIN_OPTIONAL_PLUGINS: ${{ vars.MIN_OPTIONAL_PLUGINS || '3' }}   # mode plugins fails when fewer of the optional plugins enabled
         run: |
           set +e
-          bash ci/smoke.sh "${{ matrix.server }}" "${{ matrix.mode }}"; rc=$?
-          # 78 = this server has no build for the version: a warning, not a failure
-          if [ "$rc" = 78 ]; then echo "::warning::no ${{ matrix.server }} build for $MC_VERSION"; exit 0; fi
+          # oldconfig runs once per fixture in ci/fixtures/config; every other mode runs once
+          if [ "${{ matrix.mode }}" = oldconfig ]; then
+            runs=(ci/fixtures/config/*.yml)
+          else
+            runs=("")
+          fi
+          rc=0
+          for f in "${runs[@]}"; do
+            if [ -n "$f" ]; then OLD_CONFIG="$PWD/$f" bash ci/smoke.sh "${{ matrix.server }}" "${{ matrix.mode }}"; r=$?
+            else bash ci/smoke.sh "${{ matrix.server }}" "${{ matrix.mode }}"; r=$?; fi
+            # 78 = this server has no build for the version: a warning, not a failure
+            if [ "$r" = 78 ]; then echo "::warning::no ${{ matrix.server }} build for $MC_VERSION"; elif [ "$r" != 0 ]; then rc=$r; fi
+          done
           exit "$rc"
       - name: Upload logs
         if: always()
@@ -71,5 +92,6 @@ jobs:
           name: smoke-logs-${{ matrix.server }}-${{ matrix.mode }}
           path: |
             run/*/*.log
+            run/*/summary.md
             run/*/logs/latest.log
-            run/*/plugins/Waystones/config.yml
+            run/*/plugins/Waystones/config.yml*

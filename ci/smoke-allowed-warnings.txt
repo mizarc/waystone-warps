@@ -1,0 +1,3 @@
+# WARN lines of ours that ci/smoke.sh accepts. One regex per line (Python `re.search` against the whole log line),
+# blank lines and lines starting with # are ignored. Every entry needs a comment above it saying WHY the warning is expected.
+# Empty on purpose: the first real run shows which warnings are legitimate; paste them to the agent, who adds them here.

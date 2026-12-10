@@ -17,16 +17,18 @@ import java.util.*
  * by PaidCosts, or null if it was free. It is what a refund gives back.
  * @property skinPaidCost What was paid for the current skin, in the same form (plus the payer), or null if it was free or unpaid, or `NONE` if it was deliberately changed for free in creative mode.
  */
-class Warp(val id: UUID, var playerId: UUID, val creationTime: Instant, var name: String, var worldId: UUID,
-           var position: Position3D, var icon: String, var iconMeta: IconMeta, var block: String,
-           var accessLevel: WarpAccess, var groupId: UUID? = null, var paidCost: String? = null,
-           var skinPaidCost: String? = null) {
-    var breakCount = 3
+class Warp(val id: UUID, @Volatile var playerId: UUID, val creationTime: Instant, @Volatile var name: String,
+           @Volatile var worldId: UUID, @Volatile var position: Position3D, @Volatile var icon: String,
+           @Volatile var iconMeta: IconMeta, @Volatile var block: String, @Volatile var accessLevel: WarpAccess,
+           @Volatile var groupId: UUID? = null, @Volatile var paidCost: String? = null,
+           @Volatile var skinPaidCost: String? = null) {
+    // The fields are @Volatile because Folia reads a waystone from other regions than the one that changes it (H10 audit)
+    @Volatile var breakCount = 3
 
     private val defaultBreakCount = 3
 
     /** When the current run of hits began (epoch milliseconds), or -1 if there has not been one. */
-    var breakWindowStart = -1L
+    @Volatile var breakWindowStart = -1L
 
     /**
      * Compiles a new warp based on the minimum details required.
